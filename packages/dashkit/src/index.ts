@@ -1,3 +1,6 @@
+export { DashkitRegistry } from './registry.ts'
+export type { DashkitRouterOptions } from './providers/dashkit_provider.ts'
+
 export type { DataSource, ListParams, Page } from './data_source/types.ts'
 export { LucidSource } from './data_source/lucid_source.ts'
 export type { LucidSourceConfig } from './data_source/lucid_source.ts'
