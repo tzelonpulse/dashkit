@@ -1,6 +1,6 @@
 import { test } from '@japa/runner'
 import vine from '@vinejs/vine'
-import { buildForm, defineResource, field, section } from '../src/index.ts'
+import { buildForm, defineResource, field, section, type DataSource } from '../src/index.ts'
 
 interface PostRow {
   id: number
@@ -28,6 +28,8 @@ const statusOptions = [
 function makePostResource() {
   return defineResource<PostRow>({
     name: 'posts',
+    // buildForm never touches the source — a bare stub keeps this a unit test
+    source: {} as DataSource<PostRow>,
     transformer: (post) => ({
       title: post.title,
       body: post.body,
