@@ -1,26 +1,14 @@
-# Dependencies and AdonisJS build
 node_modules
-build
-tmp/*
-!tmp/.gitkeep
-
-# Secrets
-.env
-.env.local
-.env.production.local
-.env.development.local
-
-# Frontend assets compiled code
-public/assets
-
-# Build tools specific
-npm-debug.log
-yarn-error.log
-
-# Editors specific
-.fleet
-.idea
-.vscode
-
-# Platform specific
 .DS_Store
+
+# build output
+packages/*/dist
+apps/*/build
+
+# generated / caches
+.adonisjs
+.vite
+apps/*/tmp
+
+# env
+.env

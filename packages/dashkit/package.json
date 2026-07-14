@@ -1,0 +1,53 @@
+{
+  "name": "dashkit",
+  "version": "0.1.0",
+  "description": "Filament-inspired fullstack admin panel toolkit for AdonisJS + Inertia + React",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./provider": "./dist/providers/dashkit_provider.js",
+    "./services/main": "./dist/services/main.js",
+    "./client": "./src/client/index.ts"
+  },
+  "files": [
+    "dist",
+    "src/client"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "test": "node --import=@poppinss/ts-exec bin/test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@adonisjs/core": "^7.0.0",
+    "@adonisjs/lucid": "^22.0.0",
+    "@inertiajs/react": "^3.4.0",
+    "@vinejs/vine": "^4.0.0",
+    "luxon": "^3.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@adonisjs/lucid": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@adonisjs/core": "^7.3.3",
+    "@adonisjs/lucid": "^22.4.2",
+    "@japa/assert": "^4.2.0",
+    "@japa/runner": "^5.3.0",
+    "@poppinss/ts-exec": "^1.4.4",
+    "@types/luxon": "^3.7.1",
+    "@types/node": "~25.9.1",
+    "@types/react": "^19.2.15",
+    "@vinejs/vine": "^4.4.0",
+    "luxon": "^3.7.2",
+    "typescript": "~6.0.3"
+  }
+}
