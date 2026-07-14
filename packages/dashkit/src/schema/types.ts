@@ -1,0 +1,64 @@
+import type { FieldHints } from './hints.ts'
+
+export type Operation = 'create' | 'edit' | 'view'
+
+export interface OptionSpec {
+  value: string | number | boolean | null
+  label: string
+}
+
+interface FieldNodeBase {
+  key: string
+  label: string
+  value: unknown
+  /** Server-computed each render. The client never infers it. */
+  visible: boolean
+  /** Change triggers an Inertia partial reload (schema recompute). */
+  reactive: boolean
+  span?: number
+  /** Derived from VineJS — advisory UX hints, never authority. */
+  validation?: FieldHints
+}
+
+export interface TextNode extends FieldNodeBase {
+  type: 'text'
+}
+
+export interface TextareaNode extends FieldNodeBase {
+  type: 'textarea'
+}
+
+export interface SelectNode extends FieldNodeBase {
+  type: 'select'
+  options: OptionSpec[]
+}
+
+export interface DatetimeNode extends FieldNodeBase {
+  type: 'datetime'
+}
+
+export type FieldNode = TextNode | TextareaNode | SelectNode | DatetimeNode
+
+export interface SectionNode {
+  type: 'section'
+  key: string
+  label: string
+  columns?: number
+  children: SchemaNode[]
+}
+
+export type LayoutNode = SectionNode
+export type SchemaNode = FieldNode | LayoutNode
+
+export interface FormSchema {
+  resource: string
+  operation: Operation
+  record: { id: string | number } | null
+  layout: SchemaNode[]
+  meta: {
+    submit: { method: 'post' | 'put'; url: string }
+    /** Field keys whose change triggers router.reload */
+    reloadOn: string[]
+    abilities: Record<string, boolean>
+  }
+}
