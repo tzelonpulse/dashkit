@@ -2,7 +2,14 @@
 @import 'dashkit/theme.css';
 @source '../../node_modules/dashkit/src/client';
 
-/* Starter styles, layered so Tailwind utilities can override them */
+/*
+ * Starter (marketing + auth) styles.
+ *
+ * Element-level rules (form/label/input/textarea/button) are SCOPED to the
+ * auth forms (.form-container) and the header — bare global selectors would
+ * bleed into every shadcn component dashkit renders. Tailwind's preflight
+ * already provides the box-sizing/margin reset, so no global `*` rule here.
+ */
 @layer base {
   :root {
     --gray-1: oklch(98.5% 0 0);
@@ -14,12 +21,6 @@
     --gray-8: oklch(37.1% 0 0);
     --gray-10: oklch(26.9% 0 0);
     --gray-12: oklch(14.5% 0 0);
-  }
-
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
   }
 
   html,
@@ -40,15 +41,6 @@
 
   [x-cloak] {
     display: none;
-  }
-
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    color: var(--gray-12);
   }
 
   /* Header */
@@ -76,19 +68,31 @@
   header nav a.current {
     color: var(--gray-12);
   }
+  header nav button {
+    border-radius: 4px;
+    font: inherit;
+    font-weight: 500;
+    background: var(--gray-12);
+    color: #fff;
+    border: none;
+    padding: 8px 14px;
+  }
+  header nav button:hover {
+    background: var(--gray-10);
+  }
 
-  /* Main */
+  /* Content wrapper (frames both marketing and admin pages) */
   main {
     max-width: 1440px;
     margin: 0 30px;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
     min-height: calc(100vh - 65px);
     background: #fff;
     border: 1px solid var(--gray-3);
   }
 
+  /* Marketing home page */
   .hero {
     padding: 100px 50px;
     max-width: 880px;
@@ -99,6 +103,7 @@
     font-weight: 600;
     letter-spacing: -1px;
     line-height: 1.05;
+    color: var(--gray-12);
   }
   .hero p {
     font-size: 22px;
@@ -131,12 +136,13 @@
     font-size: 20px;
     font-weight: 600;
     letter-spacing: -0.4px;
+    color: var(--gray-12);
   }
   .cards p {
     color: var(--gray-6);
   }
 
-  /* Form */
+  /* Auth forms — element styling scoped so it never touches shadcn */
   .form-container {
     display: flex;
     flex-direction: column;
@@ -148,55 +154,57 @@
     font-size: 32px;
     letter-spacing: -0.5px;
     margin: 5px 0;
+    color: var(--gray-12);
   }
   .form-container p {
     font-size: 18px;
     margin-bottom: 48px;
     color: var(--gray-6);
   }
-  form {
+  .form-container form {
     display: flex;
     flex-direction: column;
     gap: 24px;
   }
-  label {
+  .form-container label {
     margin-bottom: 4px;
     display: block;
     font-size: 14px;
     font-weight: 500;
   }
-  input,
-  textarea,
-  button {
+  .form-container input,
+  .form-container textarea {
     width: 100%;
     border-radius: 4px;
     font: inherit;
   }
-  input {
+  .form-container input {
     height: 40px;
     border: 1px solid var(--gray-4);
     padding: 0 16px;
   }
-  input[data-invalid='true'],
-  textarea[data-invalid='true'] {
+  .form-container input[data-invalid='true'],
+  .form-container textarea[data-invalid='true'] {
     border-color: #fb2c36;
   }
-  input[data-invalid='true'] + div,
-  textarea[data-invalid='true'] + div {
+  .form-container input[data-invalid='true'] + div,
+  .form-container textarea[data-invalid='true'] + div {
     color: #fb2c36;
     font-size: 14px;
     font-weight: 500;
     margin-top: 2px;
   }
-
-  button {
+  .form-container button {
+    width: 100%;
+    border-radius: 4px;
+    font: inherit;
+    font-weight: 500;
     background: var(--gray-12);
     color: #fff;
     border: none;
     padding: 10px;
-    font-weight: 500;
   }
-  button:hover {
+  .form-container button:hover {
     background: var(--gray-10);
   }
 
