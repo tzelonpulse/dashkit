@@ -10,6 +10,7 @@
 
 import CommentResource from '#admin/resources/comment_resource'
 import PostResource from '#admin/resources/post_resource'
+import ProductResource from '#admin/resources/product_resource'
 import dashkit from 'dashkit/services/main'
 
-dashkit.register([PostResource, CommentResource])
+dashkit.register([PostResource, CommentResource, ProductResource])

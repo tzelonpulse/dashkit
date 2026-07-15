@@ -1,0 +1,41 @@
+import vine from '@vinejs/vine'
+import { ApiSource, column, defineResource, field, section } from 'dashkit'
+
+const categoryOptions = [
+  { value: 'electronics', label: 'Electronics' },
+  { value: 'kitchen', label: 'Kitchen' },
+  { value: 'toys', label: 'Toys' },
+]
+
+/**
+ * API-backed resource (§2.5.4): rows live in the api-example service, not in
+ * this app's database. Everything below `source` is byte-for-byte the same
+ * DSL as a Lucid-backed resource.
+ */
+export default defineResource({
+  name: 'products',
+  source: new ApiSource(process.env.API_EXAMPLE_URL ?? 'http://localhost:3335/products'),
+  transformer: (product) => ({
+    name: product.name,
+    description: product.description,
+    category: product.category,
+    createdAt: product.createdAt,
+  }),
+  validator: vine.object({
+    name: vine.string().trim().minLength(1).maxLength(255),
+    description: vine.string().nullable().optional(),
+    category: vine.enum(['electronics', 'kitchen', 'toys']),
+  }),
+  form: () => [
+    section('Product', { columns: 2 }, [
+      field.text('name').span(2),
+      field.textarea('description').span(2),
+      field.select('category').options(categoryOptions),
+    ]),
+  ],
+  table: () => [
+    column('name').sortable(),
+    column('category').badge(),
+    column('createdAt').label('Created').dateTime().sortable(),
+  ],
+})

@@ -1,0 +1,174 @@
+import { createServer, type Server } from 'node:http'
+import { test } from '@japa/runner'
+import { ApiSource } from '../src/index.ts'
+
+interface ProductRow {
+  id: number
+  name: string
+  category: string
+}
+
+/**
+ * A tiny in-process API implementing the ApiSource REST conventions —
+ * the same contract apps/api-example exposes for real.
+ */
+function makeApi() {
+  let nextId = 4
+  const rows: ProductRow[] = [
+    { id: 1, name: 'Keyboard', category: 'electronics' },
+    { id: 2, name: 'Kettle', category: 'kitchen' },
+    { id: 3, name: 'Keychain', category: 'accessories' },
+  ]
+  const requests: Array<{ method: string; url: string }> = []
+
+  const server = createServer((req, res) => {
+    requests.push({ method: req.method!, url: req.url! })
+    const url = new URL(req.url!, 'http://localhost')
+    const idMatch = url.pathname.match(/^\/products\/(\d+)$/)
+
+    function json(status: number, body: unknown) {
+      res.writeHead(status, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(body))
+    }
+
+    async function readBody(): Promise<Record<string, unknown>> {
+      const chunks: Buffer[] = []
+      for await (const chunk of req) chunks.push(chunk as Buffer)
+      return JSON.parse(Buffer.concat(chunks).toString() || '{}')
+    }
+
+    if (req.method === 'GET' && url.pathname === '/products') {
+      const q = url.searchParams.get('q')?.toLowerCase()
+      let filtered = q ? rows.filter((row) => row.name.toLowerCase().includes(q)) : [...rows]
+      const sort = url.searchParams.get('sort')
+      if (sort) {
+        const dir = url.searchParams.get('dir') === 'desc' ? -1 : 1
+        filtered.sort((a, b) =>
+          String(a[sort as keyof ProductRow]).localeCompare(String(b[sort as keyof ProductRow])) * dir
+        )
+      }
+      const skip = Number(url.searchParams.get('skip') ?? 0)
+      const limit = Number(url.searchParams.get('limit') ?? 10)
+      return json(200, { items: filtered.slice(skip, skip + limit), total: filtered.length })
+    }
+
+    if (req.method === 'GET' && url.pathname.startsWith('/products/rel/')) {
+      return json(200, {
+        items: rows.map((row) => ({ value: row.id, label: row.name })),
+      })
+    }
+
+    if (req.method === 'GET' && idMatch) {
+      const row = rows.find((candidate) => candidate.id === Number(idMatch[1]))
+      return row ? json(200, row) : json(404, { message: 'not found' })
+    }
+
+    if (req.method === 'POST' && url.pathname === '/products') {
+      readBody().then((body) => {
+        const row = { id: nextId++, ...body } as ProductRow
+        rows.push(row)
+        json(201, row)
+      })
+      return
+    }
+
+    if (req.method === 'PUT' && idMatch) {
+      readBody().then((body) => {
+        const row = rows.find((candidate) => candidate.id === Number(idMatch[1]))
+        if (!row) return json(404, { message: 'not found' })
+        Object.assign(row, body)
+        json(200, row)
+      })
+      return
+    }
+
+    if (req.method === 'DELETE' && idMatch) {
+      const index = rows.findIndex((candidate) => candidate.id === Number(idMatch[1]))
+      if (index === -1) return json(404, { message: 'not found' })
+      rows.splice(index, 1)
+      return json(200, { deleted: true })
+    }
+
+    json(404, { message: 'no route' })
+  })
+
+  return { server, rows, requests }
+}
+
+async function listen(server: Server): Promise<string> {
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address() as { port: number }
+  return `http://127.0.0.1:${address.port}/products`
+}
+
+test.group('ApiSource', (group) => {
+  let server: Server
+  group.each.teardown(() => {
+    server?.close()
+  })
+
+  test('list maps ListParams to skip/limit/q/sort and reads items+total', async ({ assert }) => {
+    const api = makeApi()
+    server = api.server
+    const source = new ApiSource(await listen(server))
+
+    const page = await source.list({
+      page: 2,
+      perPage: 2,
+      search: 'ke',
+      sort: { key: 'name', dir: 'desc' },
+    })
+
+    assert.equal(page.total, 3)
+    assert.equal(page.page, 2)
+    assert.lengthOf(page.rows, 1)
+    // desc by name (locale order): Keychain, Keyboard | page 2 → Kettle
+    assert.equal((page.rows[0] as unknown as ProductRow).name, 'Kettle')
+
+    const listRequest = api.requests.find((request) => request.url.includes('skip='))
+    assert.include(listRequest!.url, 'skip=2')
+    assert.include(listRequest!.url, 'limit=2')
+    assert.include(listRequest!.url, 'q=ke')
+    assert.include(listRequest!.url, 'sort=name')
+    assert.include(listRequest!.url, 'dir=desc')
+  })
+
+  test('find returns the row, and null on 404', async ({ assert }) => {
+    const api = makeApi()
+    server = api.server
+    const source = new ApiSource(await listen(server))
+
+    const found = (await source.find(2)) as unknown as ProductRow
+    assert.equal(found.name, 'Kettle')
+    assert.isNull(await source.find(999))
+  })
+
+  test('create, update and delete round-trip against the upstream', async ({ assert }) => {
+    const api = makeApi()
+    server = api.server
+    const source = new ApiSource(await listen(server))
+
+    const created = (await source.create({
+      name: 'Kite',
+      category: 'toys',
+    })) as unknown as ProductRow
+    assert.equal(created.id, 4)
+
+    const updated = (await source.update(created.id, {
+      name: 'Box kite',
+    })) as unknown as ProductRow
+    assert.equal(updated.name, 'Box kite')
+
+    await source.delete(created.id)
+    assert.isNull(await source.find(created.id))
+  })
+
+  test('options hits the rel endpoint', async ({ assert }) => {
+    const api = makeApi()
+    server = api.server
+    const source = new ApiSource(await listen(server))
+
+    const options = await source.options('relatedId', 'ke')
+    assert.deepEqual(options[0], { value: 1, label: 'Keyboard' })
+  })
+})

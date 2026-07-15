@@ -1,15 +1,22 @@
-import type { DataSource, ListParams, Page } from './types.ts'
+import type { DataSource, ListParams, Page, RelationOption } from './types.ts'
 
 /**
- * API-backed DataSource — same contract as LucidSource, different guts.
+ * API-backed DataSource — same contract as LucidSource, different guts (§2.5.3).
  *
- * POC status: compile-proof stub shaped against DummyJSON-style endpoints
- * (`skip`/`limit` pagination, `total` in the payload). Not yet exercised by
- * the UI; exists to prove the DataSource contract holds for non-Lucid rows.
+ * Upstream REST conventions (what apps expose, e.g. api-example):
+ *   GET    base?skip&limit&q&sort&dir  → { items: T[], total: number }
+ *   GET    base/:id                    → T          (404 → find() returns null)
+ *   POST   base                        → T
+ *   PUT    base/:id                    → T
+ *   DELETE base/:id
+ *   GET    base/rel/:field?q           → { items: [{ value, label }] }
+ *
+ * Real cross-dataset pagination: `total` comes from the upstream, so the
+ * table paginates the WHOLE source — the thing Sushi-style emulation broke.
  */
 export interface ApiSourceConfig {
-  /** Maps a list response payload to rows + total */
-  parseList?: (payload: any) => { rows: Record<string, unknown>[]; total: number }
+  /** Extra headers on every request (auth tokens etc.) */
+  headers?: Record<string, string>
 }
 
 export class ApiSource implements DataSource {
@@ -19,19 +26,23 @@ export class ApiSource implements DataSource {
   ) {}
 
   async list(params: ListParams): Promise<Page<Record<string, unknown>>> {
-    const { page, perPage, search } = params
+    const { page, perPage, sort, search } = params
     const url = new URL(this.base)
     url.searchParams.set('skip', String((page - 1) * perPage))
     url.searchParams.set('limit', String(perPage))
     if (search) url.searchParams.set('q', search)
+    if (sort) {
+      url.searchParams.set('sort', sort.key)
+      url.searchParams.set('dir', sort.dir)
+    }
 
     const payload = await this.request(url.toString())
-    const parse =
-      this.config.parseList ??
-      ((body: any) => ({ rows: body.items ?? body.products ?? [], total: body.total ?? 0 }))
-    const { rows, total } = parse(payload)
-
-    return { rows, total, page, perPage }
+    return {
+      rows: (payload.items ?? []) as Record<string, unknown>[],
+      total: Number(payload.total ?? 0),
+      page,
+      perPage,
+    }
   }
 
   async find(id: string | number): Promise<Record<string, unknown> | null> {
@@ -43,15 +54,26 @@ export class ApiSource implements DataSource {
   }
 
   async create(input: Record<string, unknown>): Promise<Record<string, unknown>> {
-    return this.request(`${this.base}/add`, { method: 'POST', body: input })
+    return this.request(this.base, { method: 'POST', body: input })
   }
 
-  async update(id: string | number, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async update(
+    id: string | number,
+    input: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
     return this.request(`${this.base}/${id}`, { method: 'PUT', body: input })
   }
 
   async delete(id: string | number): Promise<void> {
     await this.request(`${this.base}/${id}`, { method: 'DELETE' })
+  }
+
+  /** relation-select options — the upstream does the lookup it can do (§8.2) */
+  async options(field: string, query: string): Promise<RelationOption[]> {
+    const url = new URL(`${this.base}/rel/${field}`)
+    if (query) url.searchParams.set('q', query)
+    const payload = await this.request(url.toString())
+    return (payload.items ?? []) as RelationOption[]
   }
 
   private async request(
@@ -60,7 +82,7 @@ export class ApiSource implements DataSource {
   ): Promise<any> {
     const response = await fetch(url, {
       method: init.method ?? 'GET',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...this.config.headers },
       body: init.body ? JSON.stringify(init.body) : undefined,
     })
 
