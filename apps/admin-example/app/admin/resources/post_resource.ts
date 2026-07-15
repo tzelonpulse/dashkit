@@ -10,6 +10,7 @@ import {
   column,
   defineResource,
   field,
+  filter,
   repeater,
   section,
 } from 'dashkit'
@@ -69,6 +70,7 @@ export default defineResource({
     column('status').badge(),
     column('publishedAt').label('Published at').dateTime().sortable(),
   ],
+  filters: () => [filter.select('status').options(statusOptions)],
   actions: () => [
     action<Post>('delete')
       .label('Delete')

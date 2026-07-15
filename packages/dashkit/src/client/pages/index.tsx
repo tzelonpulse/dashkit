@@ -13,8 +13,15 @@ import {
   TableHeader,
   TableRow,
 } from '../ui/table'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../ui/select'
 import { humanizeTitle } from '../title'
-import type { NavSchema, TableColumn, TableSchema } from '../types'
+import type { FilterSpec, NavSchema, TableColumn, TableSchema } from '../types'
 
 interface ResourceIndexPageProps {
   table: TableSchema
@@ -26,12 +33,46 @@ function visitIndex(table: TableSchema, overrides: Record<string, unknown>) {
     page: table.pagination.page,
     ...(table.sort && { sort: table.sort.key, dir: table.sort.dir }),
     ...(table.search && { q: table.search }),
+    ...(Object.keys(table.filters).length > 0 && { filter: table.filters }),
     ...overrides,
   }
   for (const [key, value] of Object.entries(query)) {
     if (value === undefined || value === null || value === '') delete query[key]
+    if (typeof value === 'object' && value !== null && Object.keys(value).length === 0) {
+      delete query[key]
+    }
   }
   router.get(table.meta.urls.index, query as Record<string, string>, { preserveScroll: true })
+}
+
+const ALL_SENTINEL = '__all__'
+
+function FilterSelect({ table, spec }: { table: TableSchema; spec: FilterSpec }) {
+  const applied = table.filters[spec.key]
+
+  function applyFilter(value: string) {
+    const nextFilters = { ...table.filters }
+    if (value === ALL_SENTINEL) delete nextFilters[spec.key]
+    else nextFilters[spec.key] = value
+    visitIndex(table, { filter: nextFilters, page: 1 })
+  }
+
+  return (
+    <Select value={applied ?? ALL_SENTINEL} onValueChange={applyFilter}>
+      <SelectTrigger size="sm" className="w-auto min-w-32">
+        <span className="text-muted-foreground">{spec.label}:</span>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL_SENTINEL}>All</SelectItem>
+        {spec.options.map((option) => (
+          <SelectItem key={String(option.value)} value={String(option.value)}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
 }
 
 function CellValue({ column, value }: { column: TableColumn; value: unknown }) {
@@ -95,12 +136,17 @@ export default function ResourceIndexPage({ table, nav }: ResourceIndexPageProps
         )}
       </div>
 
-      <Input
-        placeholder="Search…"
-        value={search}
-        onChange={(event) => handleSearchChange(event.target.value)}
-        className="max-w-xs"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          placeholder="Search…"
+          value={search}
+          onChange={(event) => handleSearchChange(event.target.value)}
+          className="max-w-xs"
+        />
+        {table.meta.filters.map((spec) => (
+          <FilterSelect key={spec.key} table={table} spec={spec} />
+        ))}
+      </div>
 
       <div className="rounded-md border">
         <Table>

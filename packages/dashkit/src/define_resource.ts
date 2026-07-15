@@ -1,6 +1,7 @@
 import type { ActionDef } from './actions.ts'
 import type { AuthorizeHook } from './authorization.ts'
 import type { ColumnDef } from './columns.ts'
+import type { FilterDef } from './filters.ts'
 import type { DataSource } from './data_source/types.ts'
 import type { FormDef } from './fields.ts'
 import type { IntrospectableValidator } from './schema/hints.ts'
@@ -29,6 +30,7 @@ export interface ResourceConfig<T> {
   validator: IntrospectableValidator
   form: () => FormDef[]
   table?: () => ColumnDef[]
+  filters?: () => FilterDef[]
   actions?: () => ActionDef<T>[]
   nav?: NavConfig
   /** Authorization seam — e.g. `bouncerPolicy(PostPolicy)`. Absent = allow all. */
@@ -44,6 +46,7 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   validator: IntrospectableValidator
   form: () => FormDef[]
   table?: () => ColumnDef[]
+  filters?: () => FilterDef[]
   actions?: () => ActionDef<T>[]
   nav?: NavConfig
   authorize?: AuthorizeHook
@@ -60,6 +63,7 @@ export function defineResource<T = Record<string, unknown>>(
     validator: normalizeValidator(config.validator),
     form: config.form,
     table: config.table,
+    filters: config.filters,
     actions: config.actions,
     nav: config.nav,
     authorize: config.authorize,

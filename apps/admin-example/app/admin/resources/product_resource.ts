@@ -1,5 +1,5 @@
 import vine from '@vinejs/vine'
-import { ApiSource, column, defineResource, field, section } from 'dashkit'
+import { ApiSource, column, defineResource, field, filter, section } from 'dashkit'
 
 const categoryOptions = [
   { value: 'electronics', label: 'Electronics' },
@@ -41,4 +41,5 @@ export default defineResource({
     column('category').badge(),
     column('createdAt').label('Created').dateTime().sortable(),
   ],
+  filters: () => [filter.select('category').options(categoryOptions)],
 })

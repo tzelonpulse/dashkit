@@ -26,6 +26,8 @@ export default class ProductsController {
 
     const query = Product.query()
     if (q) query.whereILike('name', `%${q}%`)
+    const category = String(request.input('category', ''))
+    if (category) query.where('category', category)
     if (sort && SORTABLE.has(sort)) query.orderBy(sort, dir)
 
     const [items, total] = await Promise.all([

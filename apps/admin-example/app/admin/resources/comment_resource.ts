@@ -1,7 +1,7 @@
 import vine from '@vinejs/vine'
 import Comment from '#models/comment'
 import Post from '#models/post'
-import { LucidSource, action, column, defineResource, field, section } from 'dashkit'
+import { LucidSource, action, column, defineResource, field, filter, section } from 'dashkit'
 
 const statusOptions = [
   { value: 'pending', label: 'Pending' },
@@ -54,6 +54,7 @@ export default defineResource<Comment>({
     column('status').badge(),
     column('createdAt').label('Created').dateTime().sortable(),
   ],
+  filters: () => [filter.select('status').options(statusOptions)],
   actions: () => [
     action<Comment>('approve')
       .label('Approve')

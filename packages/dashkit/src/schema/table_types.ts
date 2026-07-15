@@ -1,5 +1,12 @@
 import type { ColumnKind } from '../columns.ts'
-import type { ActionSpec } from './types.ts'
+import type { ActionSpec, OptionSpec } from './types.ts'
+
+export interface FilterSpec {
+  key: string
+  label: string
+  type: 'select'
+  options: OptionSpec[]
+}
 
 export interface TableColumn {
   key: string
@@ -28,11 +35,14 @@ export interface TableSchema {
   /** Applied sort, echoed back — null when none (or when rejected) */
   sort: { key: string; dir: 'asc' | 'desc' } | null
   search: string | null
+  /** Applied filter values, echoed back (only keys defined as filters) */
+  filters: Record<string, string>
   meta: {
     idKey: string
     urls: { index: string; create: string }
     abilities: Record<string, boolean>
     /** Row actions — confirm-style only (form actions need a record in scope) */
     actions: ActionSpec[]
+    filters: FilterSpec[]
   }
 }

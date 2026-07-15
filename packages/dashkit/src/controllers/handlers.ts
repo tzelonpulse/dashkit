@@ -260,11 +260,23 @@ export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
   const qs = ctx.request.qs()
 
   const dir = qs.dir === 'desc' ? 'desc' : 'asc'
+  // ?filter[status]=draft parses to qs.filter = { status: 'draft' }
+  const appliedFilters =
+    qs.filter && typeof qs.filter === 'object'
+      ? Object.fromEntries(
+          Object.entries(qs.filter as Record<string, unknown>).map(([key, value]) => [
+            key,
+            String(value),
+          ])
+        )
+      : null
+
   const table = await buildTable(resource, {
     page: Math.max(1, Number(qs.page) || 1),
     perPage: Math.min(100, Number(qs.perPage) || 15),
     sort: typeof qs.sort === 'string' && qs.sort !== '' ? { key: qs.sort, dir } : null,
     search: typeof qs.q === 'string' && qs.q !== '' ? qs.q : null,
+    filters: appliedFilters,
     prefix: registry.prefix,
     can: canFor(resource, ctx),
   })

@@ -45,9 +45,10 @@ export type { BuildFormOptions } from './schema/builder.ts'
 
 export { column, ColumnDef } from './columns.ts'
 export type { ColumnKind } from './columns.ts'
+export { filter, FilterDef } from './filters.ts'
 export { buildTable } from './schema/table_builder.ts'
 export type { BuildTableOptions } from './schema/table_builder.ts'
-export type { TableColumn, TableRow, TableSchema } from './schema/table_types.ts'
+export type { FilterSpec, TableColumn, TableRow, TableSchema } from './schema/table_types.ts'
 
 export type {
   ActionSpec,

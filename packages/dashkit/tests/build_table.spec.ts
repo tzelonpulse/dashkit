@@ -99,11 +99,13 @@ test.group('buildTable', () => {
       pagination: { page: 2, perPage: 10, total: 27, lastPage: 3 },
       sort: { key: 'title', dir: 'desc' },
       search: 'fir',
+      filters: {},
       meta: {
         idKey: 'id',
         urls: { index: '/admin/posts', create: '/admin/posts/create' },
         abilities: { create: true, update: true, delete: true },
         actions: [],
+        filters: [],
       },
     })
   })

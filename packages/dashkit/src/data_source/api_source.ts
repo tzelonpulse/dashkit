@@ -26,7 +26,7 @@ export class ApiSource implements DataSource {
   ) {}
 
   async list(params: ListParams): Promise<Page<Record<string, unknown>>> {
-    const { page, perPage, sort, search } = params
+    const { page, perPage, sort, search, filters } = params
     const url = new URL(this.base)
     url.searchParams.set('skip', String((page - 1) * perPage))
     url.searchParams.set('limit', String(perPage))
@@ -34,6 +34,11 @@ export class ApiSource implements DataSource {
     if (sort) {
       url.searchParams.set('sort', sort.key)
       url.searchParams.set('dir', sort.dir)
+    }
+    // filters are intent: forwarded as plain query params for the upstream
+    // to interpret (avoid filter keys colliding with skip/limit/q/sort/dir)
+    for (const [key, value] of Object.entries(filters ?? {})) {
+      if (value !== undefined && value !== null) url.searchParams.set(key, String(value))
     }
 
     const payload = await this.request(url.toString())

@@ -21,7 +21,7 @@ export type {
   TextareaNode,
 } from '../schema/types'
 
-export type { TableColumn, TableRow, TableSchema } from '../schema/table_types'
+export type { FilterSpec, TableColumn, TableRow, TableSchema } from '../schema/table_types'
 export type { NavItem, NavSchema } from '../schema/nav_types'
 
 export interface FieldProps {

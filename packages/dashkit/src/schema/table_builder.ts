@@ -2,7 +2,7 @@ import type { CanFn } from '../authorization.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { humanize } from '../fields.ts'
 import { buildActionSpec } from './builder.ts'
-import type { TableColumn, TableSchema } from './table_types.ts'
+import type { FilterSpec, TableColumn, TableSchema } from './table_types.ts'
 import type { ActionSpec } from './types.ts'
 
 export interface BuildTableOptions {
@@ -10,6 +10,8 @@ export interface BuildTableOptions {
   perPage: number
   sort?: { key: string; dir: 'asc' | 'desc' } | null
   search?: string | null
+  /** Applied filter values, keyed by filter key (raw user input) */
+  filters?: Record<string, string> | null
   /** URL prefix the dashkit routes are mounted under, e.g. "/admin" */
   prefix: string
   /** Ability check for meta.abilities. Absent = allow all. */
@@ -34,11 +36,26 @@ export async function buildTable<T>(
   const sortableKeys = new Set(columns.filter((col) => col.sortable).map((col) => col.key))
   const sort = options.sort && sortableKeys.has(options.sort.key) ? options.sort : null
 
+  const filterSpecs: FilterSpec[] = (resource.filters?.() ?? []).map((def) => ({
+    key: def.key,
+    label: def.labelText ?? humanize(def.key),
+    type: def.type,
+    options: def.optionsList,
+  }))
+
+  // Same rule as sort: only keys the table actually offers as filters
+  const filterKeys = new Set(filterSpecs.map((spec) => spec.key))
+  const filters: Record<string, string> = {}
+  for (const [key, value] of Object.entries(options.filters ?? {})) {
+    if (filterKeys.has(key) && value !== '') filters[key] = value
+  }
+
   const result = await resource.source.list({
     page,
     perPage,
     ...(sort && { sort }),
     ...(search && { search }),
+    ...(Object.keys(filters).length > 0 && { filters }),
   })
 
   const base = `${trimTrailingSlash(prefix)}/${resource.name}`
@@ -66,6 +83,7 @@ export async function buildTable<T>(
     },
     sort,
     search: search ?? null,
+    filters,
     meta: {
       idKey: resource.idKey,
       urls: { index: base, create: `${base}/create` },
@@ -75,6 +93,7 @@ export async function buildTable<T>(
         delete: true,
       },
       actions,
+      filters: filterSpecs,
     },
   }
 }
