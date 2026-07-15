@@ -1,5 +1,6 @@
 import { DatetimeField } from './fields/datetime_field'
 import { RelationSelectField } from './fields/relation_select_field'
+import { RepeaterField } from './fields/repeater_field'
 import { SelectField } from './fields/select_field'
 import { TextField } from './fields/text_field'
 import { TextareaField } from './fields/textarea_field'
@@ -22,6 +23,7 @@ export const FIELD_REGISTRY: FieldRegistry = {
   select: SelectField,
   datetime: DatetimeField,
   'relation-select': RelationSelectField,
+  repeater: RepeaterField,
 }
 
 export const LAYOUT_REGISTRY: LayoutRegistry = {
@@ -71,6 +73,7 @@ export function NodeResolver({ node, values, errors, disabled, onChange }: NodeR
       node={node}
       value={values[node.key]}
       error={errors[node.key]}
+      errors={errors}
       disabled={disabled}
       onChange={(value) => onChange(node.key, value)}
     />

@@ -7,13 +7,13 @@ export type { LucidSourceConfig, RelationSourceConfig } from './data_source/luci
 export { ApiSource } from './data_source/api_source.ts'
 export type { ApiSourceConfig } from './data_source/api_source.ts'
 
-export { deriveHints } from './schema/hints.ts'
+export { deriveHints, deriveItemHints } from './schema/hints.ts'
 export type { FieldHints, IntrospectableValidator } from './schema/hints.ts'
 
 export { normalizeTransformer } from './transformer.ts'
 export type { SerializeFn, TransformerClass, TransformerInput } from './transformer.ts'
 
-export { field, section, FieldDef, humanize } from './fields.ts'
+export { field, repeater, section, FieldDef, RepeaterDef, humanize } from './fields.ts'
 export type { FieldType, FormDef, SectionDef, GetFn, VisiblePredicate } from './fields.ts'
 
 export { defineResource } from './define_resource.ts'
@@ -48,6 +48,7 @@ export type {
   OptionSpec,
   Operation,
   RelationSelectNode,
+  RepeaterNode,
   SchemaNode,
   SectionNode,
   SelectNode,

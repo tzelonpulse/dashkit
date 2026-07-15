@@ -32,8 +32,7 @@ export interface IntrospectableValidator {
   toJSONSchema(): unknown
 }
 
-export function deriveHints(validator: IntrospectableValidator): Record<string, FieldHints> {
-  const schema = validator.toJSONSchema() as JsonSchemaObject
+function hintsFromObjectSchema(schema: JsonSchemaObject): Record<string, FieldHints> {
   const required = new Set(schema.required ?? [])
   const hints: Record<string, FieldHints> = {}
 
@@ -53,4 +52,23 @@ export function deriveHints(validator: IntrospectableValidator): Record<string, 
   }
 
   return hints
+}
+
+export function deriveHints(validator: IntrospectableValidator): Record<string, FieldHints> {
+  return hintsFromObjectSchema(validator.toJSONSchema() as JsonSchemaObject)
+}
+
+/**
+ * Hints for a repeater's template fields — read from the array items schema
+ * (`vine.array(vine.object({...}))` → properties[key].items). Same
+ * introspector, one level deeper (§10.6).
+ */
+export function deriveItemHints(
+  validator: IntrospectableValidator,
+  key: string
+): Record<string, FieldHints> {
+  const schema = validator.toJSONSchema() as JsonSchemaObject
+  const items = (schema.properties?.[key] as { items?: JsonSchemaObject } | undefined)?.items
+  if (!items) return {}
+  return hintsFromObjectSchema(items)
 }

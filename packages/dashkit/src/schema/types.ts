@@ -63,7 +63,25 @@ export interface RelationSelectNode extends FieldNodeBase {
   }
 }
 
-export type FieldNode = TextNode | TextareaNode | SelectNode | DatetimeNode | RelationSelectNode
+export interface RepeaterNode extends FieldNodeBase {
+  type: 'repeater'
+  min: number
+  max?: number
+  reorderable: boolean
+  itemLabel?: { field: string; fallback: string }
+  /** The per-row schema — relative keys, no values (values live in `value`) */
+  template: SchemaNode[]
+  /** Clean indexed array of row objects — never carries synthetic row ids */
+  value: Array<Record<string, unknown>>
+}
+
+export type FieldNode =
+  | TextNode
+  | TextareaNode
+  | SelectNode
+  | DatetimeNode
+  | RelationSelectNode
+  | RepeaterNode
 
 export interface SectionNode {
   type: 'section'

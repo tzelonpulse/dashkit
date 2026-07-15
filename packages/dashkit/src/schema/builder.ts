@@ -1,9 +1,10 @@
 import type { ActionDef } from '../actions.ts'
 import type { DataSource } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
-import { FieldDef, humanize, type FormDef, type GetFn } from '../fields.ts'
-import { deriveHints, type FieldHints } from './hints.ts'
-import type { ActionSpec, FieldNode, FormSchema, Operation, SchemaNode } from './types.ts'
+import { FieldDef, RepeaterDef, humanize, type FormDef, type GetFn } from '../fields.ts'
+import type { IntrospectableValidator } from './hints.ts'
+import { deriveHints, deriveItemHints, type FieldHints } from './hints.ts'
+import type { ActionSpec, FieldNode, FormSchema, Operation, RepeaterNode, SchemaNode } from './types.ts'
 
 export interface BuildFormOptions<T> {
   operation: Operation
@@ -23,6 +24,8 @@ interface BuildContext {
   source: DataSource<any>
   /** e.g. "/admin/posts" */
   base: string
+  /** Needed by repeaters to derive template hints from the array items schema */
+  validator?: IntrospectableValidator
 }
 
 export async function buildForm<T>(
@@ -42,6 +45,7 @@ export async function buildForm<T>(
     reloadOn: [],
     source: resource.source,
     base,
+    validator: resource.validator,
   }
 
   const layout: SchemaNode[] = []
@@ -129,6 +133,10 @@ async function buildNode(def: FormDef, context: BuildContext): Promise<SchemaNod
     return buildFieldNode(def, context)
   }
 
+  if (def instanceof RepeaterDef) {
+    return buildRepeaterNode(def, context)
+  }
+
   const children: SchemaNode[] = []
   for (const child of def.children) {
     children.push(await buildNode(child, context))
@@ -140,6 +148,37 @@ async function buildNode(def: FormDef, context: BuildContext): Promise<SchemaNod
     label: def.label,
     ...(def.columns !== undefined && { columns: def.columns }),
     children,
+  }
+}
+
+async function buildRepeaterNode(def: RepeaterDef, context: BuildContext): Promise<RepeaterNode> {
+  // The template is the schema for ONE row: relative keys, no values.
+  // Hints come from the validator's array items schema (§10.6).
+  const emptyScope: Record<string, unknown> = {}
+  const templateContext: BuildContext = {
+    ...context,
+    scope: emptyScope,
+    get: (key) => emptyScope[key],
+    hints: context.validator ? deriveItemHints(context.validator, def.key) : {},
+  }
+
+  const template: SchemaNode[] = []
+  for (const child of def.children) {
+    template.push(await buildNode(child, templateContext))
+  }
+
+  return {
+    type: 'repeater',
+    key: def.key,
+    label: def.labelText ?? humanize(def.key),
+    min: def.minValue,
+    ...(def.maxValue !== undefined && { max: def.maxValue }),
+    reorderable: def.isReorderable,
+    ...(def.itemLabelSpec && { itemLabel: def.itemLabelSpec }),
+    template,
+    value: (context.scope[def.key] as Array<Record<string, unknown>>) ?? [],
+    visible: true,
+    reactive: false,
   }
 }
 

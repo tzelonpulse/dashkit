@@ -75,7 +75,54 @@ export interface SectionDef {
   children: FormDef[]
 }
 
-export type FormDef = FieldDef | SectionDef
+/**
+ * Variable-length nested sub-form (§10). Its value is a clean indexed array
+ * of row objects; row identity lives client-side only (sidecar keys).
+ */
+export class RepeaterDef {
+  labelText?: string
+  minValue = 0
+  maxValue?: number
+  isReorderable = false
+  itemLabelSpec?: { field: string; fallback: string }
+
+  constructor(
+    readonly key: string,
+    readonly children: FormDef[]
+  ) {}
+
+  label(label: string): this {
+    this.labelText = label
+    return this
+  }
+
+  min(count: number): this {
+    this.minValue = count
+    return this
+  }
+
+  max(count: number): this {
+    this.maxValue = count
+    return this
+  }
+
+  reorderable(): this {
+    this.isReorderable = true
+    return this
+  }
+
+  /** Which child field supplies the row title, with a fallback text */
+  itemLabel(fieldKey: string, fallback: string): this {
+    this.itemLabelSpec = { field: fieldKey, fallback }
+    return this
+  }
+}
+
+export function repeater(key: string, children: FormDef[]): RepeaterDef {
+  return new RepeaterDef(key, children)
+}
+
+export type FormDef = FieldDef | SectionDef | RepeaterDef
 
 export const field = {
   text: (key: string) => new FieldDef('text', key),

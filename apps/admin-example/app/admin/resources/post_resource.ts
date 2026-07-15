@@ -2,11 +2,17 @@ import Post from '#models/post'
 import User from '#models/user'
 import PostTransformer from '#transformers/post_transformer'
 import { changeAuthorValidator, postValidator } from '#validators/post'
-import { LucidSource, action, column, defineResource, field, section } from 'dashkit'
+import { LucidSource, action, column, defineResource, field, repeater, section } from 'dashkit'
 
 const statusOptions = [
   { value: 'draft', label: 'Draft' },
   { value: 'published', label: 'Published' },
+]
+
+const blockTypeOptions = [
+  { value: 'quote', label: 'Quote' },
+  { value: 'image', label: 'Image' },
+  { value: 'text', label: 'Text' },
 ]
 
 export default defineResource({
@@ -30,6 +36,15 @@ export default defineResource({
         .visibleWhen((get) => get('status') === 'published'),
       field.relation('authorId').label('Author').searchable(),
     ]),
+    repeater('blocks', [
+      field.select('type').options(blockTypeOptions),
+      field.text('heading'),
+      field.textarea('body'),
+    ])
+      .label('Content blocks')
+      .max(20)
+      .reorderable()
+      .itemLabel('heading', 'Block'),
   ],
   table: () => [
     column('title').sortable(),

@@ -12,6 +12,7 @@ export type {
   OptionSpec,
   Operation,
   RelationSelectNode,
+  RepeaterNode,
   SchemaNode,
   SectionNode,
   SelectNode,
@@ -25,6 +26,8 @@ export interface FieldProps {
   node: FieldNode
   value: unknown
   error?: string
+  /** Full error map — repeaters slice it by path (`blocks.0.heading`) */
+  errors?: Record<string, string | undefined>
   /** True on the view operation — renderers must disable their input */
   disabled?: boolean
   onChange: (value: unknown) => void

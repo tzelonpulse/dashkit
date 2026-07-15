@@ -22,6 +22,12 @@ export default class Post extends BaseModel {
   @column()
   declare authorId: number | null
 
+  @column({
+    prepare: (value: unknown) => (value == null ? null : JSON.stringify(value)),
+    consume: (value: string | null) => (value ? JSON.parse(value) : []),
+  })
+  declare blocks: Array<{ type: string; heading: string; body: string | null }>
+
   @belongsTo(() => User, { foreignKey: 'authorId' })
   declare author: BelongsTo<typeof User>
 

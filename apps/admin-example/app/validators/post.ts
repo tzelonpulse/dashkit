@@ -12,6 +12,16 @@ export const postValidator = vine.object({
     })
     .nullable(),
   authorId: vine.number().positive().nullable().optional(),
+  blocks: vine
+    .array(
+      vine.object({
+        type: vine.enum(['quote', 'image', 'text']),
+        heading: vine.string().trim().minLength(1),
+        body: vine.string().nullable().optional(),
+      })
+    )
+    .maxLength(20)
+    .optional(),
 })
 
 export const changeAuthorValidator = vine.object({

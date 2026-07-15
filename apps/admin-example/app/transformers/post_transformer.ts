@@ -6,6 +6,7 @@ export default class PostTransformer extends BaseTransformer<Post> {
     return {
       ...this.pick(this.resource, ['id', 'title', 'body', 'status', 'authorId']),
       publishedAt: this.resource.publishedAt?.toISO() ?? null,
+      blocks: this.resource.blocks ?? [],
     }
   }
 }
