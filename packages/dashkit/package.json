@@ -12,7 +12,8 @@
     "./provider": "./dist/providers/dashkit_provider.js",
     "./services/main": "./dist/services/main.js",
     "./client": "./src/client/index.ts",
-    "./theme.css": "./src/client/theme.css"
+    "./theme.css": "./src/client/theme.css",
+    "./commands": "./dist/commands/main.js"
   },
   "files": [
     "dist",
