@@ -1,15 +1,15 @@
-import { DatetimeField } from './fields/datetime_field.tsx'
-import { SelectField } from './fields/select_field.tsx'
-import { TextField } from './fields/text_field.tsx'
-import { TextareaField } from './fields/textarea_field.tsx'
-import { SectionLayout } from './layouts/section_layout.tsx'
+import { DatetimeField } from './fields/datetime_field'
+import { SelectField } from './fields/select_field'
+import { TextField } from './fields/text_field'
+import { TextareaField } from './fields/textarea_field'
+import { SectionLayout } from './layouts/section_layout'
 import type {
   FieldRegistry,
   FormSchema,
   LayoutRegistry,
   NodeResolverProps,
   SchemaNode,
-} from './types.ts'
+} from './types'
 
 /**
  * The whole client contract: one entry per field type, one per layout type.

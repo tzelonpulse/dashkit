@@ -1,6 +1,6 @@
-import { Input } from '../ui/input.tsx'
-import type { FieldProps } from '../types.ts'
-import { FieldShell } from './field_shell.tsx'
+import { Input } from '../ui/input'
+import type { FieldProps } from '../types'
+import { FieldShell } from './field_shell'
 
 export function TextField({ node, value, error, onChange }: FieldProps) {
   return (

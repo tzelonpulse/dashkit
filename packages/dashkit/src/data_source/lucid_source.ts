@@ -1,5 +1,19 @@
 import type { LucidModel, LucidRow } from '@adonisjs/lucid/types/model'
+import { DateTime } from 'luxon'
 import type { DataSource, ListParams, Page } from './types.ts'
+
+/**
+ * VineJS validators emit JS Date instances; Lucid dateTime columns expect
+ * luxon DateTime. The source owns this impedance match so neither the
+ * validator nor the schema layer has to care.
+ */
+function coerceDates(input: Record<string, unknown>): Record<string, unknown> {
+  const coerced: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(input)) {
+    coerced[key] = value instanceof Date ? DateTime.fromJSDate(value) : value
+  }
+  return coerced
+}
 
 export interface LucidSourceConfig {
   /** Columns free-text search applies to */
@@ -52,13 +66,13 @@ export class LucidSource<M extends LucidModel> implements DataSource<InstanceTyp
   }
 
   async create(input: Record<string, unknown>): Promise<InstanceType<M>> {
-    const row = await this.model.create(input as Parameters<M['create']>[0])
+    const row = await this.model.create(coerceDates(input) as Parameters<M['create']>[0])
     return row as InstanceType<M>
   }
 
   async update(id: string | number, input: Record<string, unknown>): Promise<InstanceType<M>> {
     const row: LucidRow = await this.model.findOrFail(id)
-    row.merge(input)
+    row.merge(coerceDates(input))
     await row.save()
     return row as InstanceType<M>
   }

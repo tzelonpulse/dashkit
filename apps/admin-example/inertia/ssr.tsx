@@ -1,14 +1,10 @@
 import { client } from '~/client'
-import { type ReactNode } from 'react'
 import Layout from '~/layouts/default'
 import ReactDOMServer from 'react-dom/server'
 import { createInertiaApp, type ResolvedComponent } from '@inertiajs/react'
 import { TuyauProvider } from '@adonisjs/inertia/react'
 import { resolvePageComponent } from '@adonisjs/inertia/helpers'
-
-function renderDefaultLayout(page: ReactNode) {
-  return <Layout children={page} />
-}
+import { dashkitPages } from 'dashkit/client'
 
 export default function render(page: any) {
   return createInertiaApp({
@@ -16,9 +12,12 @@ export default function render(page: any) {
     render: ReactDOMServer.renderToString,
     resolve: (name) => {
       return resolvePageComponent<ResolvedComponent>(
-        `./pages/${name}.tsx`,
-        import.meta.glob<ResolvedComponent>('./pages/**/*.tsx', { eager: true }),
-        renderDefaultLayout
+        [`./pages/${name}.tsx`, name],
+        {
+          ...dashkitPages,
+          ...import.meta.glob<ResolvedComponent>('./pages/**/*.tsx', { eager: true }),
+        },
+        Layout
       )
     },
     setup: ({ App, props }) => {

@@ -4,9 +4,9 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../ui/select.tsx'
-import type { FieldProps, SelectNode } from '../types.ts'
-import { FieldShell } from './field_shell.tsx'
+} from '../ui/select'
+import type { FieldProps, SelectNode } from '../types'
+import { FieldShell } from './field_shell'
 
 export function SelectField({ node, value, error, onChange }: FieldProps) {
   const options = (node as SelectNode).options ?? []

@@ -1,6 +1,6 @@
-import { Textarea } from '../ui/textarea.tsx'
-import type { FieldProps } from '../types.ts'
-import { FieldShell } from './field_shell.tsx'
+import { Textarea } from '../ui/textarea'
+import type { FieldProps } from '../types'
+import { FieldShell } from './field_shell'
 
 export function TextareaField({ node, value, error, onChange }: FieldProps) {
   return (

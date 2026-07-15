@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import 'dashkit/theme.css';
 @source '../../node_modules/dashkit/src/client';
 
 /* Starter styles, layered so Tailwind utilities can override them */

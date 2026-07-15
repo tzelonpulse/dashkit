@@ -1,12 +1,12 @@
-export { FIELD_REGISTRY, LAYOUT_REGISTRY, NodeResolver, collectValues } from './resolver.tsx'
-export { dashkitPages } from './pages.ts'
+export { FIELD_REGISTRY, LAYOUT_REGISTRY, NodeResolver, collectValues } from './resolver'
+export { dashkitPages } from './pages'
 
-export { FieldShell } from './fields/field_shell.tsx'
-export { TextField } from './fields/text_field.tsx'
-export { TextareaField } from './fields/textarea_field.tsx'
-export { SelectField } from './fields/select_field.tsx'
-export { DatetimeField } from './fields/datetime_field.tsx'
-export { SectionLayout } from './layouts/section_layout.tsx'
+export { FieldShell } from './fields/field_shell'
+export { TextField } from './fields/text_field'
+export { TextareaField } from './fields/textarea_field'
+export { SelectField } from './fields/select_field'
+export { DatetimeField } from './fields/datetime_field'
+export { SectionLayout } from './layouts/section_layout'
 
 export type {
   DatetimeNode,
@@ -25,4 +25,4 @@ export type {
   SelectNode,
   TextNode,
   TextareaNode,
-} from './types.ts'
+} from './types'

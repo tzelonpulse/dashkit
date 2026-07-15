@@ -1,8 +1,8 @@
 import { useForm } from '@inertiajs/react'
-import { Button } from '../ui/button.tsx'
-import { NodeResolver, collectValues } from '../resolver.tsx'
-import { humanizeTitle } from '../title.ts'
-import type { FormSchema } from '../types.ts'
+import { Button } from '../ui/button'
+import { NodeResolver, collectValues } from '../resolver'
+import { humanizeTitle } from '../title'
+import type { FormSchema } from '../types'
 
 interface ResourceFormPageProps {
   schema: FormSchema

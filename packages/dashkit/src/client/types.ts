@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 // Type-only imports from the server half — erased at compile time, so no
 // server code ever reaches the browser bundle.
-import type { FieldNode, LayoutNode, SchemaNode } from '../schema/types.ts'
+import type { FieldNode, LayoutNode, SchemaNode } from '../schema/types'
 
 export type {
   DatetimeNode,
@@ -15,7 +15,7 @@ export type {
   SelectNode,
   TextNode,
   TextareaNode,
-} from '../schema/types.ts'
+} from '../schema/types'
 
 export interface FieldProps {
   node: FieldNode

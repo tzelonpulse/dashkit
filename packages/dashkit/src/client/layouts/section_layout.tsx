@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card.tsx'
-import type { LayoutProps, SectionNode } from '../types.ts'
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
+import type { LayoutProps, SectionNode } from '../types'
 
 function columnsStyle(node: SectionNode): CSSProperties {
   return { gridTemplateColumns: `repeat(${node.columns ?? 1}, minmax(0, 1fr))` }

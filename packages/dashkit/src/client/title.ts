@@ -1,4 +1,4 @@
-import type { Operation } from './types.ts'
+import type { Operation } from './types'
 
 const OPERATION_LABELS: Record<Operation, string> = {
   create: 'Create',

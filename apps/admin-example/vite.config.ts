@@ -19,6 +19,9 @@ export default defineConfig({
       '~/': `${import.meta.dirname}/inertia/`,
       '@generated': `${import.meta.dirname}/.adonisjs/client/`,
     },
+    // dashkit is a linked workspace package with its own node_modules —
+    // force a single React (and Inertia) instance across the boundary
+    dedupe: ['react', 'react-dom', '@inertiajs/react'],
   },
 
   server: {
