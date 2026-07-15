@@ -12,7 +12,10 @@
     "forceConsistentCasingInFileNames": true,
     "declaration": true,
     "noEmit": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/client/*"]
+    }
   },
   "include": ["src/**/*.ts", "bin/**/*.ts", "tests/**/*.ts"],
   "exclude": ["src/client"]
