@@ -7,6 +7,25 @@
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
+export class CommentSchema extends BaseModel {
+  static $columns = ['authorName', 'body', 'createdAt', 'id', 'postId', 'status', 'updatedAt'] as const
+  $columns = CommentSchema.$columns
+  @column()
+  declare authorName: string
+  @column()
+  declare body: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare postId: number
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}
+
 export class PostSchema extends BaseModel {
   static $columns = ['authorId', 'blocks', 'body', 'createdAt', 'id', 'publishedAt', 'status', 'title', 'updatedAt'] as const
   $columns = PostSchema.$columns

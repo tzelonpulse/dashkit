@@ -1,0 +1,65 @@
+import vine from '@vinejs/vine'
+import Comment from '#models/comment'
+import Post from '#models/post'
+import { LucidSource, action, column, defineResource, field, section } from 'dashkit'
+
+const statusOptions = [
+  { value: 'pending', label: 'Pending' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'spam', label: 'Spam' },
+]
+
+export default defineResource<Comment>({
+  name: 'comments',
+  source: new LucidSource(Comment, {
+    searchable: ['authorName', 'body'],
+    relations: {
+      postId: { model: () => Post, labelColumn: 'title' },
+    },
+  }),
+  transformer: (comment) => ({
+    authorName: comment.authorName,
+    body: comment.body,
+    status: comment.status,
+    postId: comment.postId,
+    createdAt: comment.createdAt?.toISO() ?? null,
+  }),
+  validator: vine.object({
+    authorName: vine.string().trim().maxLength(100),
+    body: vine.string().trim().minLength(1),
+    status: vine.enum(['pending', 'approved', 'spam']),
+    postId: vine.number().positive(),
+  }),
+  form: () => [
+    section('Comment', { columns: 2 }, [
+      field.text('authorName').label('Author name'),
+      field.relation('postId').label('Post').searchable(),
+      field.textarea('body').span(2),
+      field.select('status').options(statusOptions),
+    ]),
+  ],
+  table: () => [
+    column('authorName').label('Author').sortable(),
+    column('body'),
+    column('status').badge(),
+    column('createdAt').label('Created').dateTime().sortable(),
+  ],
+  actions: () => [
+    action<Comment>('approve')
+      .label('Approve')
+      .run(async ({ record, source, notify }) => {
+        await source.update(record!.id, { status: 'approved' })
+        notify.success('Comment approved')
+        return { refresh: true }
+      }),
+    action<Comment>('delete')
+      .label('Delete')
+      .color('danger')
+      .confirm({ heading: 'Delete comment?', submit: 'Delete' })
+      .run(async ({ record, source, notify }) => {
+        await source.delete(record!.id)
+        notify.success('Comment deleted')
+        return { redirect: '/admin/comments' }
+      }),
+  ],
+})

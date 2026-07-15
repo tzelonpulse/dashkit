@@ -8,7 +8,8 @@
 |
 */
 
+import CommentResource from '#admin/resources/comment_resource'
 import PostResource from '#admin/resources/post_resource'
 import dashkit from 'dashkit/services/main'
 
-dashkit.register([PostResource])
+dashkit.register([PostResource, CommentResource])

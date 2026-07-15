@@ -1,5 +1,6 @@
 import { BaseSeeder } from '@adonisjs/lucid/seeders'
 import { DateTime } from 'luxon'
+import Comment from '#models/comment'
 import Post from '#models/post'
 import User from '#models/user'
 
@@ -18,7 +19,7 @@ export default class extends BaseSeeder {
       { fullName: 'Sam Rivera', password: 'password' }
     )
 
-    await Post.updateOrCreateMany('title', [
+    const posts = await Post.updateOrCreateMany('title', [
       {
         title: 'Hello dashkit',
         body: 'The first schema-driven post.',
@@ -30,6 +31,21 @@ export default class extends BaseSeeder {
         body: 'Already published.',
         status: 'published',
         publishedAt: DateTime.now().minus({ days: 1 }),
+      },
+    ])
+
+    await Comment.updateOrCreateMany('body', [
+      {
+        authorName: 'Jordan Vaz',
+        body: 'Great first post!',
+        status: 'approved',
+        postId: posts[0].id,
+      },
+      {
+        authorName: 'Sam Rivera',
+        body: 'Looking forward to more.',
+        status: 'pending',
+        postId: posts[1].id,
       },
     ])
   }
