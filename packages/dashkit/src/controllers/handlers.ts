@@ -25,6 +25,22 @@ function inertiaOf(ctx: HttpContext): InertiaLike {
   return (ctx as HttpContext & { inertia: InertiaLike }).inertia
 }
 
+/**
+ * Success feedback via the standard session-flash → shared-props → toast
+ * pipeline. Structural so dashkit compiles without @adonisjs/session; a
+ * session-less host just gets no flash.
+ */
+function flashSuccess(ctx: HttpContext, message: string) {
+  const session = (ctx as HttpContext & { session?: { flash(key: string, value: string): void } })
+    .session
+  session?.flash('success', message)
+}
+
+function labelFor(resourceName: string): string {
+  const singular = resourceName.endsWith('s') ? resourceName.slice(0, -1) : resourceName
+  return singular.charAt(0).toUpperCase() + singular.slice(1)
+}
+
 /** Top-level file-field keys of a resource's form (repeater rows: deferred) */
 function fileFieldKeys(resource: ResourceDefinition<any>): string[] {
   const keys: string[] = []
@@ -240,6 +256,7 @@ export async function handleStore(
   const record = await resource.source.create(payload)
   const id = (record as Record<string, unknown>)[resource.idKey]
 
+  flashSuccess(ctx, `${labelFor(resource.name)} created`)
   return ctx.response
     .redirect()
     .toPath(`${registry.prefix}/${resource.name}/${id}/edit`)
@@ -276,6 +293,7 @@ export async function handleDestroy(ctx: HttpContext, registry: DashkitRegistry)
 
   await resource.source.delete(ctx.params.id)
 
+  flashSuccess(ctx, `${labelFor(resource.name)} deleted`)
   return ctx.response.redirect().toPath(`${registry.prefix}/${resource.name}`)
 }
 
@@ -333,6 +351,7 @@ export async function handleUpdate(
     await uploads.remove(key)
   }
 
+  flashSuccess(ctx, `${labelFor(resource.name)} saved`)
   return ctx.response
     .redirect()
     .toPath(`${registry.prefix}/${resource.name}/${ctx.params.id}/edit`)

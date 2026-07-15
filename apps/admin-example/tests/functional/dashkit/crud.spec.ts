@@ -110,6 +110,7 @@ test.group('Dashkit CRUD surface', (group) => {
       .json({ title: 'Brand new', body: null, status: 'draft', publishedAt: null })
 
     store.assertStatus(200)
+    assert.equal((store.inertiaProps as any).flash.success, 'Post created')
     const created = await Post.findByOrFail('title', 'Brand new')
     assert.equal(created.status, 'draft')
   })

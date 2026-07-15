@@ -119,6 +119,8 @@ test.group('Dashkit posts resource', (group) => {
       })
 
     response.assertStatus(200)
+    // the redirect carries a success flash the layout renders as a toast
+    assert.equal((response.inertiaProps as any).flash.success, 'Post saved')
 
     await post.refresh()
     assert.equal(post.title, 'Updated title')

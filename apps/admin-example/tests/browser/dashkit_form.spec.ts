@@ -36,6 +36,8 @@ test.group('Dashkit form (browser)', (group) => {
 
     await page.locator('#title').fill('Hello from the browser')
     await page.getByRole('button', { name: 'Save' }).click()
+    // success flash renders as a toast after the redirect
+    await page.getByText('Post saved').waitFor()
     await page.waitForLoadState('networkidle')
 
     await post.refresh()
