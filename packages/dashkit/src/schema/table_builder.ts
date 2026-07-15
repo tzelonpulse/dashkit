@@ -1,3 +1,4 @@
+import type { CanFn } from '../authorization.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { humanize } from '../fields.ts'
 import { buildActionSpec } from './builder.ts'
@@ -11,6 +12,8 @@ export interface BuildTableOptions {
   search?: string | null
   /** URL prefix the dashkit routes are mounted under, e.g. "/admin" */
   prefix: string
+  /** Ability check for meta.abilities. Absent = allow all. */
+  can?: CanFn
 }
 
 export async function buildTable<T>(
@@ -18,6 +21,7 @@ export async function buildTable<T>(
   options: BuildTableOptions
 ): Promise<TableSchema> {
   const { page, perPage, search, prefix } = options
+  const can: CanFn = options.can ?? (() => true)
 
   const columns: TableColumn[] = (resource.table?.() ?? []).map((def) => ({
     key: def.key,
@@ -65,7 +69,11 @@ export async function buildTable<T>(
     meta: {
       idKey: resource.idKey,
       urls: { index: base, create: `${base}/create` },
-      abilities: { create: true, update: true, delete: true },
+      abilities: {
+        create: await can('create'),
+        update: true,
+        delete: true,
+      },
       actions,
     },
   }

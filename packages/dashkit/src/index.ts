@@ -19,6 +19,9 @@ export type { SerializeFn, TransformerClass, TransformerInput } from './transfor
 export { field, repeater, section, FieldDef, RepeaterDef, humanize } from './fields.ts'
 export type { FieldType, FormDef, SectionDef, GetFn, VisiblePredicate } from './fields.ts'
 
+export { bouncerPolicy } from './authorization.ts'
+export type { AuthorizeContext, AuthorizeHook, CanFn, ResourceAbility } from './authorization.ts'
+
 export { defineResource } from './define_resource.ts'
 export type { NavConfig, ResourceConfig, ResourceDefinition } from './define_resource.ts'
 

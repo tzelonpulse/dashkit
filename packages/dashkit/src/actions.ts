@@ -38,6 +38,7 @@ export type ActionHandler<T> = (
 export class ActionDef<T = any> {
   labelText?: string
   colorValue: ActionColor = 'default'
+  abilityName?: string
   confirmSpec?: ConfirmSpec
   formDefs?: FormDef[]
   fillFn?: (context: { record: T }) => Record<string, unknown>
@@ -53,6 +54,12 @@ export class ActionDef<T = any> {
 
   color(color: ActionColor): this {
     this.colorValue = color
+    return this
+  }
+
+  /** Ability checked for this action; defaults to the action name */
+  ability(name: string): this {
+    this.abilityName = name
     return this
   }
 

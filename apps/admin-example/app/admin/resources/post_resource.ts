@@ -1,8 +1,18 @@
 import Post from '#models/post'
 import User from '#models/user'
+import PostPolicy from '#policies/post_policy'
 import PostTransformer from '#transformers/post_transformer'
 import { changeAuthorValidator, postValidator } from '#validators/post'
-import { LucidSource, action, column, defineResource, field, repeater, section } from 'dashkit'
+import {
+  LucidSource,
+  action,
+  bouncerPolicy,
+  column,
+  defineResource,
+  field,
+  repeater,
+  section,
+} from 'dashkit'
 
 const statusOptions = [
   { value: 'draft', label: 'Draft' },
@@ -18,6 +28,7 @@ const blockTypeOptions = [
 export default defineResource({
   name: 'posts',
   nav: { group: 'Content', sort: 1 },
+  authorize: bouncerPolicy(PostPolicy),
   source: new LucidSource(Post, {
     searchable: ['title'],
     relations: {

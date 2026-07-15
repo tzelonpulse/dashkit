@@ -1,4 +1,5 @@
 import type { ActionDef } from '../actions.ts'
+import type { CanFn } from '../authorization.ts'
 import type { DataSource } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { FieldDef, RepeaterDef, humanize, type FormDef, type GetFn } from '../fields.ts'
@@ -14,6 +15,8 @@ export interface BuildFormOptions<T> {
   input?: Record<string, unknown> | null
   /** URL prefix the dashkit routes are mounted under, e.g. "/admin" */
   prefix: string
+  /** Ability check for meta.abilities + action filtering. Absent = allow all. */
+  can?: CanFn
 }
 
 interface BuildContext {
@@ -35,6 +38,7 @@ export async function buildForm<T>(
   options: BuildFormOptions<T>
 ): Promise<FormSchema> {
   const { operation, record, input, prefix } = options
+  const can: CanFn = options.can ?? (() => true)
 
   const values = record ? resource.serialize(record) : {}
   const scope: Record<string, unknown> = { ...values, ...(input ?? {}) }
@@ -71,9 +75,13 @@ export async function buildForm<T>(
           ? { method: 'post', url: base }
           : { method: 'put', url: `${base}/${recordId}` },
       reloadOn: context.reloadOn,
-      abilities: { update: true },
+      // record-level abilities are only meaningful with a record in scope;
+      // the create page's submit is gated by the handler's 'create' check
+      abilities: record
+        ? { update: await can('update', record), delete: await can('delete', record) }
+        : { update: true, delete: false },
       actions: record
-        ? await buildActionSpecs(resource, record, base, context.prefix, resource.source)
+        ? await buildActionSpecs(resource, record, base, context.prefix, resource.source, can)
         : [],
     },
   }
@@ -89,11 +97,14 @@ export async function buildActionSpecs<T>(
   record: T,
   base: string,
   prefix: string,
-  source: DataSource<T>
+  source: DataSource<T>,
+  can: CanFn = () => true
 ): Promise<ActionSpec[]> {
   const specs: ActionSpec[] = []
 
   for (const def of resource.actions?.() ?? []) {
+    // unauthorized actions never reach the client (Filament hides buttons)
+    if (!(await can(def.abilityName ?? def.name, record))) continue
     specs.push(await buildActionSpec(def, base, prefix, { record, source }))
   }
 

@@ -201,7 +201,7 @@ test.group('buildForm', () => {
       meta: {
         submit: { method: 'put', url: '/admin/posts/42' },
         reloadOn: ['status'],
-        abilities: { update: true },
+        abilities: { update: true, delete: true },
         actions: [],
       },
     })

@@ -15,6 +15,8 @@ const categoryOptions = [
 export default defineResource({
   name: 'products',
   nav: { group: 'Catalog' },
+  // read-and-edit catalog: creating products is the upstream service's job
+  authorize: ({ ability }) => ability !== 'create',
   source: new ApiSource(process.env.API_EXAMPLE_URL ?? 'http://localhost:3335/products'),
   transformer: (product) => ({
     name: product.name,

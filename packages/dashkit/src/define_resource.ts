@@ -1,4 +1,5 @@
 import type { ActionDef } from './actions.ts'
+import type { AuthorizeHook } from './authorization.ts'
 import type { ColumnDef } from './columns.ts'
 import type { DataSource } from './data_source/types.ts'
 import type { FormDef } from './fields.ts'
@@ -30,6 +31,8 @@ export interface ResourceConfig<T> {
   table?: () => ColumnDef[]
   actions?: () => ActionDef<T>[]
   nav?: NavConfig
+  /** Authorization seam — e.g. `bouncerPolicy(PostPolicy)`. Absent = allow all. */
+  authorize?: AuthorizeHook
   /** Which record property is the identifier. Defaults to "id". */
   idKey?: string
 }
@@ -43,6 +46,7 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   table?: () => ColumnDef[]
   actions?: () => ActionDef<T>[]
   nav?: NavConfig
+  authorize?: AuthorizeHook
   idKey: string
 }
 
@@ -58,6 +62,7 @@ export function defineResource<T = Record<string, unknown>>(
     table: config.table,
     actions: config.actions,
     nav: config.nav,
+    authorize: config.authorize,
     idKey: config.idKey ?? 'id',
   }
 }

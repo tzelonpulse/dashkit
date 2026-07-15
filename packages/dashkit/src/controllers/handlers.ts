@@ -5,6 +5,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 // Type-only side effect: applies the HttpRequest.validateUsing augmentation
 import type {} from '@adonisjs/core/providers/vinejs_provider'
 import type { ActionResult, ToastSpec } from '../actions.ts'
+import type { CanFn, ResourceAbility } from '../authorization.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { FieldDef, RepeaterDef, type FormDef } from '../fields.ts'
 import type { DashkitRegistry } from '../registry.ts'
@@ -37,10 +38,40 @@ function flashSuccess(ctx: HttpContext, message: string) {
   session?.flash('success', message)
 }
 
-/** Nav rides every full page render; reactive partial reloads skip it. */
-async function navProps(registry: DashkitRegistry) {
+/** Per-request ability check bound to one resource's authorize hook */
+function canFor(resource: ResourceDefinition<any>, ctx: HttpContext): CanFn {
+  return (ability, record) =>
+    resource.authorize ? resource.authorize({ http: ctx, ability, record }) : true
+}
+
+/**
+ * Enforce an ability — the REAL gate; schema abilities/action filtering are
+ * only UI truth-telling. Returns false after sending the 403.
+ */
+async function ensureAuthorized(
+  ctx: HttpContext,
+  resource: ResourceDefinition<any>,
+  ability: ResourceAbility,
+  record?: unknown
+): Promise<boolean> {
+  if (await canFor(resource, ctx)(ability, record)) return true
+  ctx.response.forbidden({
+    message: `Not authorized to ${ability} on resource "${resource.name}"`,
+  })
+  return false
+}
+
+/**
+ * Nav rides every full page render; reactive partial reloads skip it.
+ * Resources failing viewAny disappear from the menu entirely.
+ */
+async function navProps(registry: DashkitRegistry, ctx: HttpContext) {
+  const visible: ResourceDefinition<any>[] = []
+  for (const resource of registry.all()) {
+    if (await canFor(resource, ctx)('viewAny')) visible.push(resource)
+  }
   return {
-    nav: await buildNav(registry.all(), { prefix: registry.prefix, brand: registry.brand }),
+    nav: await buildNav(visible, { prefix: registry.prefix, brand: registry.brand }),
   }
 }
 
@@ -182,6 +213,10 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
     })
   }
 
+  if (!(await ensureAuthorized(ctx, resource, definition.abilityName ?? definition.name, record))) {
+    return
+  }
+
   let collectedToast: ToastSpec | undefined
   const notify = {
     success: (message: string) => (collectedToast = { type: 'success', message }),
@@ -203,6 +238,7 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
 
 export async function handleRelationOptions(ctx: HttpContext, registry: DashkitRegistry) {
   const resource = registry.get(ctx.params.resource)
+  if (!(await ensureAuthorized(ctx, resource, 'viewAny'))) return
 
   if (!resource.source.options) {
     return ctx.response.badRequest({
@@ -220,6 +256,7 @@ export async function handleRelationOptions(ctx: HttpContext, registry: DashkitR
 
 export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
   const resource = registry.get(ctx.params.resource)
+  if (!(await ensureAuthorized(ctx, resource, 'viewAny'))) return
   const qs = ctx.request.qs()
 
   const dir = qs.dir === 'desc' ? 'desc' : 'asc'
@@ -229,13 +266,15 @@ export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
     sort: typeof qs.sort === 'string' && qs.sort !== '' ? { key: qs.sort, dir } : null,
     search: typeof qs.q === 'string' && qs.q !== '' ? qs.q : null,
     prefix: registry.prefix,
+    can: canFor(resource, ctx),
   })
 
-  return inertiaOf(ctx).render('dashkit/index', { table, ...(await navProps(registry)) })
+  return inertiaOf(ctx).render('dashkit/index', { table, ...(await navProps(registry, ctx)) })
 }
 
 export async function handleCreate(ctx: HttpContext, registry: DashkitRegistry) {
   const resource = registry.get(ctx.params.resource)
+  if (!(await ensureAuthorized(ctx, resource, 'create'))) return
 
   const queryString = ctx.request.qs()
   const input = Object.keys(queryString).length > 0 ? queryString : null
@@ -244,9 +283,10 @@ export async function handleCreate(ctx: HttpContext, registry: DashkitRegistry) 
     operation: 'create',
     input,
     prefix: registry.prefix,
+    can: canFor(resource, ctx),
   })
 
-  return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry)) })
+  return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry, ctx)) })
 }
 
 export async function handleStore(
@@ -255,6 +295,7 @@ export async function handleStore(
   uploads: UploadService
 ) {
   const resource = registry.get(ctx.params.resource)
+  if (!(await ensureAuthorized(ctx, resource, 'create'))) return
 
   const payload = (await ctx.request.validateUsing(resource.validator as any)) as Record<
     string,
@@ -280,13 +321,16 @@ export async function handleShow(ctx: HttpContext, registry: DashkitRegistry) {
     })
   }
 
+  if (!(await ensureAuthorized(ctx, resource, 'view', record))) return
+
   const schema = await buildForm(resource, {
     operation: 'view',
     record,
     prefix: registry.prefix,
+    can: canFor(resource, ctx),
   })
 
-  return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry)) })
+  return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry, ctx)) })
 }
 
 export async function handleDestroy(ctx: HttpContext, registry: DashkitRegistry) {
@@ -298,6 +342,8 @@ export async function handleDestroy(ctx: HttpContext, registry: DashkitRegistry)
       message: `Resource "${resource.name}" with id "${ctx.params.id}" not found`,
     })
   }
+
+  if (!(await ensureAuthorized(ctx, resource, 'delete', record))) return
 
   await resource.source.delete(ctx.params.id)
 
@@ -315,6 +361,8 @@ export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {
     })
   }
 
+  if (!(await ensureAuthorized(ctx, resource, 'update', record))) return
+
   // A reactive partial reload (router.reload({ only: ['schema'], data }))
   // arrives as a GET with the client's current form state in the query
   // string; visibleWhen predicates are re-evaluated against it.
@@ -326,9 +374,10 @@ export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {
     record,
     input,
     prefix: registry.prefix,
+    can: canFor(resource, ctx),
   })
 
-  return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry)) })
+  return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry, ctx)) })
 }
 
 export async function handleUpdate(
@@ -338,13 +387,14 @@ export async function handleUpdate(
 ) {
   const resource = registry.get(ctx.params.resource)
 
+  const existing = await resource.source.find(ctx.params.id)
+  if (!(await ensureAuthorized(ctx, resource, 'update', existing))) return
+
   // VineJS is the validation authority — schema hints were advisory only
   const payload = (await ctx.request.validateUsing(resource.validator as any)) as Record<
     string,
     unknown
   >
-
-  const existing = await resource.source.find(ctx.params.id)
   const staleKeys = await promoteFileFields(
     resource,
     payload,

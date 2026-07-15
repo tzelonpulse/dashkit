@@ -77,12 +77,23 @@ function variantFor(action: ActionSpec) {
   return action.color === 'danger' ? ('destructive' as const) : ('outline' as const)
 }
 
+/** Non-422 failures (403 authorization, 500s) surface as an error toast */
+function toastRequestError(error: unknown) {
+  const payload = (error as { response?: { status?: number; data?: { message?: string } } })
+    ?.response
+  toast.error(payload?.data?.message ?? 'Action failed')
+}
+
 function ConfirmActionButton({ action, recordId }: ActionButtonProps) {
   const http = useHttp<Record<string, any>, ActionResultPayload>({ recordId })
 
   async function run() {
-    const result = await http.post(action.url)
-    applyActionResult(result)
+    try {
+      const result = await http.post(action.url)
+      applyActionResult(result)
+    } catch (error) {
+      toastRequestError(error)
+    }
   }
 
   return (
@@ -127,7 +138,7 @@ function FormActionButton({ action, recordId }: ActionButtonProps) {
     } catch (error) {
       const mapped = mapValidationErrors(error)
       if (mapped) setErrors(mapped)
-      else throw error
+      else toastRequestError(error)
     }
   }
 
@@ -170,8 +181,12 @@ function PlainActionButton({ action, recordId }: ActionButtonProps) {
   const http = useHttp<Record<string, any>, ActionResultPayload>({ recordId })
 
   async function run() {
-    const result = await http.post(action.url)
-    applyActionResult(result)
+    try {
+      const result = await http.post(action.url)
+      applyActionResult(result)
+    } catch (error) {
+      toastRequestError(error)
+    }
   }
 
   return (
