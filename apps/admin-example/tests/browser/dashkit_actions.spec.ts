@@ -54,6 +54,9 @@ test.group('Dashkit actions (browser)', (group) => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
     await page.waitForURL(/\/admin\/posts$/)
 
+    // the toast must survive the redirect (layouts may dismiss toasts on URL change)
+    await page.getByText('Post deleted').waitFor()
+
     assert.isNull(await Post.find(post.id))
   })
 })

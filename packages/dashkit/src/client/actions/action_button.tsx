@@ -38,12 +38,20 @@ interface ActionResultPayload {
 
 function applyActionResult(result: ActionResultPayload | null) {
   if (!result) return
-  if (result.toast) toast[result.toast.type](result.toast.message)
+
+  function showToast() {
+    if (result!.toast) toast[result!.toast.type](result!.toast.message)
+  }
+
   if (result.download) window.location.href = result.download
+
   if (result.redirect) {
-    router.visit(result.redirect)
-  } else if (result.refresh) {
-    router.reload()
+    // Fire the toast only after the visit settles — layouts commonly dismiss
+    // toasts on URL change, which would eat a toast shown before navigating.
+    router.visit(result.redirect, { onFinish: () => setTimeout(showToast, 0) })
+  } else {
+    showToast()
+    if (result.refresh) router.reload()
   }
 }
 
