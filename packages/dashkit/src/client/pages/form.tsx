@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react'
+import { router, useForm } from '@inertiajs/react'
 import { Button } from '../ui/button'
 import { NodeResolver, collectValues } from '../resolver'
 import { humanizeTitle } from '../title'
@@ -20,7 +20,16 @@ export default function ResourceFormPage({ schema }: ResourceFormPageProps) {
 
   function handleChange(key: string, value: unknown) {
     form.setData(key, value)
-    // Reactive round-trip (schema.meta.reloadOn) lands in the next milestone.
+
+    if (schema.meta.reloadOn.includes(key)) {
+      // Server recomputes visibility/options against the current form state;
+      // only the schema prop is swapped — local values live in form state.
+      // (v3 reload preserves scroll and state by definition.)
+      router.reload({
+        only: ['schema'],
+        data: { ...form.data, [key]: value },
+      })
+    }
   }
 
   function handleSubmit(event: React.FormEvent) {

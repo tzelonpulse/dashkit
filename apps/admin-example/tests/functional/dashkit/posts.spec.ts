@@ -54,6 +54,34 @@ test.group('Dashkit posts resource', (group) => {
     assert.equal(byKey.publishedAt.visible, false)
   })
 
+  test('reactive reload: current input in the query string recomputes visibility', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await createAdmin()
+    const post = await createDraftPost()
+
+    // simulates router.reload({ only: ['schema'], data: values }) — a GET
+    // partial reload carrying the client's current form state as query params
+    const response = await client
+      .get(`/admin/posts/${post.id}/edit`)
+      .qs({ title: 'Hello', body: 'World', status: 'published', publishedAt: '' })
+      .withInertia()
+      .loginAs(admin)
+
+    response.assertStatus(200)
+
+    const schema = response.inertiaProps.schema as any
+    const byKey = Object.fromEntries(
+      schema.layout[0].children.map((child: any) => [child.key, child])
+    )
+
+    // the record still says draft, but the in-flight input says published
+    assert.equal(byKey.publishedAt.visible, true)
+    // input overrides record in the value scope too
+    assert.equal(byKey.status.value, 'published')
+  })
+
   test('edit requires authentication', async ({ client }) => {
     const post = await createDraftPost()
 

@@ -27,9 +27,16 @@ export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {
     })
   }
 
+  // A reactive partial reload (router.reload({ only: ['schema'], data }))
+  // arrives as a GET with the client's current form state in the query
+  // string; visibleWhen predicates are re-evaluated against it.
+  const queryString = ctx.request.qs()
+  const input = Object.keys(queryString).length > 0 ? queryString : null
+
   const schema = buildForm(resource, {
     operation: 'edit',
     record,
+    input,
     prefix: registry.prefix,
   })
 
