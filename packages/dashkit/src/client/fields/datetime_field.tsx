@@ -12,7 +12,7 @@ function toInputValue(value: unknown): string {
   return value.slice(0, 16)
 }
 
-export function DatetimeField({ node, value, error, onChange }: FieldProps) {
+export function DatetimeField({ node, value, error, disabled, onChange }: FieldProps) {
   return (
     <FieldShell node={node} error={error}>
       <Input
@@ -20,6 +20,7 @@ export function DatetimeField({ node, value, error, onChange }: FieldProps) {
         type="datetime-local"
         value={toInputValue(value)}
         aria-invalid={error ? true : undefined}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}
       />
     </FieldShell>

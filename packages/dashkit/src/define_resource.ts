@@ -1,3 +1,4 @@
+import type { ColumnDef } from './columns.ts'
 import type { DataSource } from './data_source/types.ts'
 import type { FormDef } from './fields.ts'
 import type { IntrospectableValidator } from './schema/hints.ts'
@@ -12,6 +13,7 @@ export interface ResourceConfig<T> {
   /** VineJS compiled validator — the single source of truth for validation */
   validator: IntrospectableValidator
   form: () => FormDef[]
+  table?: () => ColumnDef[]
   /** Which record property is the identifier. Defaults to "id". */
   idKey?: string
 }
@@ -22,6 +24,7 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   serialize: SerializeFn<T>
   validator: IntrospectableValidator
   form: () => FormDef[]
+  table?: () => ColumnDef[]
   idKey: string
 }
 
@@ -34,6 +37,7 @@ export function defineResource<T = Record<string, unknown>>(
     serialize: normalizeTransformer(config.transformer),
     validator: config.validator,
     form: config.form,
+    table: config.table,
     idKey: config.idKey ?? 'id',
   }
 }

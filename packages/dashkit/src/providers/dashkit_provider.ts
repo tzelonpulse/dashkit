@@ -1,5 +1,13 @@
 import type { ApplicationService } from '@adonisjs/core/types'
-import { handleEdit, handleUpdate } from '../controllers/handlers.ts'
+import {
+  handleCreate,
+  handleDestroy,
+  handleEdit,
+  handleIndex,
+  handleShow,
+  handleStore,
+  handleUpdate,
+} from '../controllers/handlers.ts'
 import { DashkitRegistry } from '../registry.ts'
 
 export interface DashkitRouterOptions {
@@ -37,8 +45,14 @@ export default class DashkitProvider {
       registry.prefix = prefix
 
       const group = this.group(() => {
+        this.get('/:resource', (ctx) => handleIndex(ctx, registry)).as('dashkit.index')
+        // "/create" must register before "/:id" or it would match as an id
+        this.get('/:resource/create', (ctx) => handleCreate(ctx, registry)).as('dashkit.create')
+        this.post('/:resource', (ctx) => handleStore(ctx, registry)).as('dashkit.store')
+        this.get('/:resource/:id', (ctx) => handleShow(ctx, registry)).as('dashkit.show')
         this.get('/:resource/:id/edit', (ctx) => handleEdit(ctx, registry)).as('dashkit.edit')
         this.put('/:resource/:id', (ctx) => handleUpdate(ctx, registry)).as('dashkit.update')
+        this.delete('/:resource/:id', (ctx) => handleDestroy(ctx, registry)).as('dashkit.destroy')
       }).prefix(prefix)
 
       if (options.middleware) {

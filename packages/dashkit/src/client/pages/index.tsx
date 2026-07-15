@@ -1,0 +1,209 @@
+import { Link, router } from '@inertiajs/react'
+import { useRef, useState } from 'react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '../ui/alert-dialog'
+import { Badge } from '../ui/badge'
+import { Button } from '../ui/button'
+import { Input } from '../ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../ui/table'
+import { humanizeTitle } from '../title'
+import type { TableColumn, TableRow as TableRowData, TableSchema } from '../types'
+
+interface ResourceIndexPageProps {
+  table: TableSchema
+}
+
+function visitIndex(table: TableSchema, overrides: Record<string, unknown>) {
+  const query: Record<string, unknown> = {
+    page: table.pagination.page,
+    ...(table.sort && { sort: table.sort.key, dir: table.sort.dir }),
+    ...(table.search && { q: table.search }),
+    ...overrides,
+  }
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null || value === '') delete query[key]
+  }
+  router.get(table.meta.urls.index, query as Record<string, string>, { preserveScroll: true })
+}
+
+function CellValue({ column, value }: { column: TableColumn; value: unknown }) {
+  if (value === null || value === undefined) {
+    return <span className="text-muted-foreground">—</span>
+  }
+  if (column.kind === 'badge') {
+    return <Badge variant="secondary">{String(value)}</Badge>
+  }
+  if (column.kind === 'datetime') {
+    return <span>{new Date(String(value)).toLocaleString()}</span>
+  }
+  return <span>{String(value)}</span>
+}
+
+function SortableHeader({ table, column }: { table: TableSchema; column: TableColumn }) {
+  if (!column.sortable) return <span>{column.label}</span>
+
+  const isActive = table.sort?.key === column.key
+  const nextDir = isActive && table.sort?.dir === 'asc' ? 'desc' : 'asc'
+  const indicator = isActive ? (table.sort?.dir === 'asc' ? ' ↑' : ' ↓') : ''
+
+  return (
+    <button
+      type="button"
+      className="font-medium text-foreground hover:underline bg-transparent w-auto"
+      onClick={() => visitIndex(table, { sort: column.key, dir: nextDir, page: 1 })}
+    >
+      {column.label}
+      {indicator}
+    </button>
+  )
+}
+
+function DeleteRowButton({ table, row }: { table: TableSchema; row: TableRowData }) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="ghost" size="sm" className="text-destructive w-auto">
+          Delete
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete this record?</AlertDialogTitle>
+          <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => router.delete(`${table.meta.urls.index}/${row.id}`)}
+          >
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+/** One generic list page for every resource. */
+export default function ResourceIndexPage({ table }: ResourceIndexPageProps) {
+  const [search, setSearch] = useState(table.search ?? '')
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  function handleSearchChange(value: string) {
+    setSearch(value)
+    clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => visitIndex(table, { q: value, page: 1 }), 300)
+  }
+
+  const { page, lastPage, total } = {
+    page: table.pagination.page,
+    lastPage: table.pagination.lastPage,
+    total: table.pagination.total,
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-6">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">{humanizeTitle('view', table.resource)}</h1>
+        {table.meta.abilities.create && (
+          <Button asChild className="w-auto">
+            <Link href={table.meta.urls.create}>New</Link>
+          </Button>
+        )}
+      </div>
+
+      <Input
+        placeholder="Search…"
+        value={search}
+        onChange={(event) => handleSearchChange(event.target.value)}
+        className="max-w-xs"
+      />
+
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {table.columns.map((col) => (
+                <TableHead key={col.key}>
+                  <SortableHeader table={table} column={col} />
+                </TableHead>
+              ))}
+              <TableHead className="w-32 text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {table.rows.length === 0 && (
+              <TableRow>
+                <TableCell
+                  colSpan={table.columns.length + 1}
+                  className="h-24 text-center text-muted-foreground"
+                >
+                  No records.
+                </TableCell>
+              </TableRow>
+            )}
+            {table.rows.map((row) => (
+              <TableRow key={String(row.id)}>
+                {table.columns.map((col) => (
+                  <TableCell key={col.key}>
+                    <CellValue column={col} value={row.values[col.key]} />
+                  </TableCell>
+                ))}
+                <TableCell className="text-right">
+                  <div className="flex justify-end gap-1">
+                    <Button variant="ghost" size="sm" className="w-auto" asChild>
+                      <Link href={`${table.meta.urls.index}/${row.id}/edit`}>Edit</Link>
+                    </Button>
+                    {table.meta.abilities.delete && <DeleteRowButton table={table} row={row} />}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      <div className="flex items-center justify-between text-sm text-muted-foreground">
+        <span>
+          {total} record{total === 1 ? '' : 's'} · page {page} of {lastPage}
+        </span>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-auto"
+            disabled={page <= 1}
+            onClick={() => visitIndex(table, { page: page - 1 })}
+          >
+            Previous
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-auto"
+            disabled={page >= lastPage}
+            onClick={() => visitIndex(table, { page: page + 1 })}
+          >
+            Next
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}

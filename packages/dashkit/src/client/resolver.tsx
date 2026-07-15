@@ -38,7 +38,7 @@ function UnknownNode({ type }: UnknownNodeProps) {
   )
 }
 
-export function NodeResolver({ node, values, errors, onChange }: NodeResolverProps) {
+export function NodeResolver({ node, values, errors, disabled, onChange }: NodeResolverProps) {
   if ('children' in node) {
     const Layout = LAYOUT_REGISTRY[node.type]
     if (!Layout) return <UnknownNode type={node.type} />
@@ -51,6 +51,7 @@ export function NodeResolver({ node, values, errors, onChange }: NodeResolverPro
             node={child}
             values={values}
             errors={errors}
+            disabled={disabled}
             onChange={onChange}
           />
         ))}
@@ -68,6 +69,7 @@ export function NodeResolver({ node, values, errors, onChange }: NodeResolverPro
       node={node}
       value={values[node.key]}
       error={errors[node.key]}
+      disabled={disabled}
       onChange={(value) => onChange(node.key, value)}
     />
   )

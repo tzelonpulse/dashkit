@@ -1,7 +1,7 @@
 import Post from '#models/post'
 import PostTransformer from '#transformers/post_transformer'
 import { postValidator } from '#validators/post'
-import { LucidSource, defineResource, field, section } from 'dashkit'
+import { LucidSource, column, defineResource, field, section } from 'dashkit'
 
 const statusOptions = [
   { value: 'draft', label: 'Draft' },
@@ -23,5 +23,10 @@ export default defineResource({
         .label('Publish at')
         .visibleWhen((get) => get('status') === 'published'),
     ]),
+  ],
+  table: () => [
+    column('title').sortable(),
+    column('status').badge(),
+    column('publishedAt').label('Published at').dateTime().sortable(),
   ],
 })

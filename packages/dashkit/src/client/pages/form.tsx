@@ -53,14 +53,17 @@ export default function ResourceFormPage({ schema }: ResourceFormPageProps) {
             node={node}
             values={form.data}
             errors={form.errors as Record<string, string | undefined>}
+            disabled={schema.operation === 'view'}
             onChange={handleChange}
           />
         ))}
-        <div className="flex justify-end">
-          <Button type="submit" disabled={form.processing || !schema.meta.abilities.update}>
-            Save
-          </Button>
-        </div>
+        {schema.operation !== 'view' && (
+          <div className="flex justify-end">
+            <Button type="submit" disabled={form.processing || !schema.meta.abilities.update}>
+              Save
+            </Button>
+          </div>
+        )}
       </form>
     </div>
   )

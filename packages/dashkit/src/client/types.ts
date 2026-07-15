@@ -17,10 +17,14 @@ export type {
   TextareaNode,
 } from '../schema/types'
 
+export type { TableColumn, TableRow, TableSchema } from '../schema/table_types'
+
 export interface FieldProps {
   node: FieldNode
   value: unknown
   error?: string
+  /** True on the view operation — renderers must disable their input */
+  disabled?: boolean
   onChange: (value: unknown) => void
 }
 
@@ -33,6 +37,7 @@ export interface NodeResolverProps {
   node: SchemaNode
   values: Record<string, unknown>
   errors: Record<string, string | undefined>
+  disabled?: boolean
   onChange: (key: string, value: unknown) => void
 }
 

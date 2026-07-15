@@ -1,0 +1,35 @@
+import type { ColumnKind } from '../columns.ts'
+
+export interface TableColumn {
+  key: string
+  label: string
+  sortable: boolean
+  kind: ColumnKind
+}
+
+export interface TableRow {
+  /** The record identifier (resource.idKey), regardless of transformer output */
+  id: string | number
+  /** Serialized cell values keyed by column key */
+  values: Record<string, unknown>
+}
+
+export interface TableSchema {
+  resource: string
+  columns: TableColumn[]
+  rows: TableRow[]
+  pagination: {
+    page: number
+    perPage: number
+    total: number
+    lastPage: number
+  }
+  /** Applied sort, echoed back — null when none (or when rejected) */
+  sort: { key: string; dir: 'asc' | 'desc' } | null
+  search: string | null
+  meta: {
+    idKey: string
+    urls: { index: string; create: string }
+    abilities: Record<string, boolean>
+  }
+}

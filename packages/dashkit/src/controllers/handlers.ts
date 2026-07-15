@@ -3,6 +3,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import type {} from '@adonisjs/core/providers/vinejs_provider'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildForm } from '../schema/builder.ts'
+import { buildTable } from '../schema/table_builder.ts'
 
 /**
  * Local structural type for ctx.inertia so dashkit compiles against any
@@ -15,6 +16,83 @@ interface InertiaLike {
 
 function inertiaOf(ctx: HttpContext): InertiaLike {
   return (ctx as HttpContext & { inertia: InertiaLike }).inertia
+}
+
+export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
+  const resource = registry.get(ctx.params.resource)
+  const qs = ctx.request.qs()
+
+  const dir = qs.dir === 'desc' ? 'desc' : 'asc'
+  const table = await buildTable(resource, {
+    page: Math.max(1, Number(qs.page) || 1),
+    perPage: Math.min(100, Number(qs.perPage) || 15),
+    sort: typeof qs.sort === 'string' && qs.sort !== '' ? { key: qs.sort, dir } : null,
+    search: typeof qs.q === 'string' && qs.q !== '' ? qs.q : null,
+    prefix: registry.prefix,
+  })
+
+  return inertiaOf(ctx).render('dashkit/index', { table })
+}
+
+export async function handleCreate(ctx: HttpContext, registry: DashkitRegistry) {
+  const resource = registry.get(ctx.params.resource)
+
+  const queryString = ctx.request.qs()
+  const input = Object.keys(queryString).length > 0 ? queryString : null
+
+  const schema = buildForm(resource, {
+    operation: 'create',
+    input,
+    prefix: registry.prefix,
+  })
+
+  return inertiaOf(ctx).render('dashkit/form', { schema })
+}
+
+export async function handleStore(ctx: HttpContext, registry: DashkitRegistry) {
+  const resource = registry.get(ctx.params.resource)
+
+  const payload = await ctx.request.validateUsing(resource.validator as any)
+  const record = await resource.source.create(payload as Record<string, unknown>)
+  const id = (record as Record<string, unknown>)[resource.idKey]
+
+  return ctx.response
+    .redirect()
+    .toPath(`${registry.prefix}/${resource.name}/${id}/edit`)
+}
+
+export async function handleShow(ctx: HttpContext, registry: DashkitRegistry) {
+  const resource = registry.get(ctx.params.resource)
+  const record = await resource.source.find(ctx.params.id)
+
+  if (!record) {
+    return ctx.response.notFound({
+      message: `Resource "${resource.name}" with id "${ctx.params.id}" not found`,
+    })
+  }
+
+  const schema = buildForm(resource, {
+    operation: 'view',
+    record,
+    prefix: registry.prefix,
+  })
+
+  return inertiaOf(ctx).render('dashkit/form', { schema })
+}
+
+export async function handleDestroy(ctx: HttpContext, registry: DashkitRegistry) {
+  const resource = registry.get(ctx.params.resource)
+  const record = await resource.source.find(ctx.params.id)
+
+  if (!record) {
+    return ctx.response.notFound({
+      message: `Resource "${resource.name}" with id "${ctx.params.id}" not found`,
+    })
+  }
+
+  await resource.source.delete(ctx.params.id)
+
+  return ctx.response.redirect().toPath(`${registry.prefix}/${resource.name}`)
 }
 
 export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {

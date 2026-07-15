@@ -22,6 +22,12 @@ export type { ResourceConfig, ResourceDefinition } from './define_resource.ts'
 export { buildForm } from './schema/builder.ts'
 export type { BuildFormOptions } from './schema/builder.ts'
 
+export { column, ColumnDef } from './columns.ts'
+export type { ColumnKind } from './columns.ts'
+export { buildTable } from './schema/table_builder.ts'
+export type { BuildTableOptions } from './schema/table_builder.ts'
+export type { TableColumn, TableRow, TableSchema } from './schema/table_types.ts'
+
 export type {
   DatetimeNode,
   FieldNode,

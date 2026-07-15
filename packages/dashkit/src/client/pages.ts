@@ -16,4 +16,6 @@ import type { ResolvedComponent } from '@inertiajs/react'
 export const dashkitPages: Record<string, () => Promise<ResolvedComponent>> = {
   'dashkit/form': () =>
     import('./pages/form') as unknown as Promise<ResolvedComponent>,
+  'dashkit/index': () =>
+    import('./pages/index') as unknown as Promise<ResolvedComponent>,
 }
