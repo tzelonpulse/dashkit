@@ -1,5 +1,7 @@
 import { DateTime } from 'luxon'
-import { BaseModel, column } from '@adonisjs/lucid/orm'
+import { BaseModel, belongsTo, column } from '@adonisjs/lucid/orm'
+import type { BelongsTo } from '@adonisjs/lucid/types/relations'
+import User from '#models/user'
 
 export default class Post extends BaseModel {
   @column({ isPrimary: true })
@@ -16,6 +18,12 @@ export default class Post extends BaseModel {
 
   @column.dateTime()
   declare publishedAt: DateTime | null
+
+  @column()
+  declare authorId: number | null
+
+  @belongsTo(() => User, { foreignKey: 'authorId' })
+  declare author: BelongsTo<typeof User>
 
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime

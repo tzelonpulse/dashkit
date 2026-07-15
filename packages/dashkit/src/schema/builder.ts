@@ -1,3 +1,4 @@
+import type { DataSource } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { FieldDef, humanize, type FormDef, type GetFn } from '../fields.ts'
 import { deriveHints, type FieldHints } from './hints.ts'
@@ -13,22 +14,43 @@ export interface BuildFormOptions<T> {
   prefix: string
 }
 
-export function buildForm<T>(
+interface BuildContext {
+  scope: Record<string, unknown>
+  get: GetFn
+  hints: Record<string, FieldHints>
+  reloadOn: string[]
+  source: DataSource<any>
+  /** e.g. "/admin/posts" */
+  base: string
+}
+
+export async function buildForm<T>(
   resource: ResourceDefinition<T>,
   options: BuildFormOptions<T>
-): FormSchema {
+): Promise<FormSchema> {
   const { operation, record, input, prefix } = options
 
   const values = record ? resource.serialize(record) : {}
   const scope: Record<string, unknown> = { ...values, ...(input ?? {}) }
-  const get: GetFn = (key) => scope[key]
-  const hints = deriveHints(resource.validator)
-
-  const reloadOn: string[] = []
-  const layout = resource.form().map((def) => buildNode(def, scope, get, hints, reloadOn))
-
-  const recordId = record ? ((record as Record<string, unknown>)[resource.idKey] as string | number) : null
   const base = `${trimTrailingSlash(prefix)}/${resource.name}`
+
+  const context: BuildContext = {
+    scope,
+    get: (key) => scope[key],
+    hints: deriveHints(resource.validator),
+    reloadOn: [],
+    source: resource.source,
+    base,
+  }
+
+  const layout: SchemaNode[] = []
+  for (const def of resource.form()) {
+    layout.push(await buildNode(def, context))
+  }
+
+  const recordId = record
+    ? ((record as Record<string, unknown>)[resource.idKey] as string | number)
+    : null
 
   return {
     resource: resource.name,
@@ -40,21 +62,20 @@ export function buildForm<T>(
         operation === 'create'
           ? { method: 'post', url: base }
           : { method: 'put', url: `${base}/${recordId}` },
-      reloadOn,
+      reloadOn: context.reloadOn,
       abilities: { update: true },
     },
   }
 }
 
-function buildNode(
-  def: FormDef,
-  scope: Record<string, unknown>,
-  get: GetFn,
-  hints: Record<string, FieldHints>,
-  reloadOn: string[]
-): SchemaNode {
+async function buildNode(def: FormDef, context: BuildContext): Promise<SchemaNode> {
   if (def instanceof FieldDef) {
-    return buildFieldNode(def, scope, get, hints, reloadOn)
+    return buildFieldNode(def, context)
+  }
+
+  const children: SchemaNode[] = []
+  for (const child of def.children) {
+    children.push(await buildNode(child, context))
   }
 
   return {
@@ -62,20 +83,18 @@ function buildNode(
     key: def.key,
     label: def.label,
     ...(def.columns !== undefined && { columns: def.columns }),
-    children: def.children.map((child) => buildNode(child, scope, get, hints, reloadOn)),
+    children,
   }
 }
 
-function buildFieldNode(
-  def: FieldDef,
-  scope: Record<string, unknown>,
-  get: GetFn,
-  hints: Record<string, FieldHints>,
-  reloadOn: string[]
-): FieldNode {
+async function buildFieldNode(def: FieldDef, context: BuildContext): Promise<FieldNode> {
+  const { scope, get, hints, reloadOn, source, base } = context
+
   if (def.isReactive) {
     reloadOn.push(def.key)
   }
+
+  const value = scope[def.key] ?? null
 
   const node = {
     type: def.type,
@@ -83,7 +102,18 @@ function buildFieldNode(
     label: def.labelText ?? humanize(def.key),
     ...(def.spanValue !== undefined && { span: def.spanValue }),
     ...(def.optionsList !== undefined && { options: def.optionsList }),
-    value: scope[def.key] ?? null,
+    value,
+    ...(def.type === 'relation-select' && {
+      valueLabel:
+        value !== null && source.optionLabel ? await source.optionLabel(def.key, value) : null,
+      multiple: false,
+      searchable: def.isSearchable,
+      source: {
+        endpoint: `${base}/rel/${def.key}`,
+        minChars: def.minCharsValue,
+        debounceMs: def.debounceMsValue,
+      },
+    }),
     visible: def.visiblePredicate ? Boolean(def.visiblePredicate(get)) : true,
     reactive: def.isReactive,
     ...(hints[def.key] !== undefined && { validation: hints[def.key] }),

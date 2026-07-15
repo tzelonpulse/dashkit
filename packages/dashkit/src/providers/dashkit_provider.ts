@@ -4,6 +4,7 @@ import {
   handleDestroy,
   handleEdit,
   handleIndex,
+  handleRelationOptions,
   handleShow,
   handleStore,
   handleUpdate,
@@ -46,8 +47,11 @@ export default class DashkitProvider {
 
       const group = this.group(() => {
         this.get('/:resource', (ctx) => handleIndex(ctx, registry)).as('dashkit.index')
-        // "/create" must register before "/:id" or it would match as an id
+        // "/create" and "/rel/*" must register before "/:id" routes
         this.get('/:resource/create', (ctx) => handleCreate(ctx, registry)).as('dashkit.create')
+        this.get('/:resource/rel/:field', (ctx) => handleRelationOptions(ctx, registry)).as(
+          'dashkit.relationOptions'
+        )
         this.post('/:resource', (ctx) => handleStore(ctx, registry)).as('dashkit.store')
         this.get('/:resource/:id', (ctx) => handleShow(ctx, registry)).as('dashkit.show')
         this.get('/:resource/:id/edit', (ctx) => handleEdit(ctx, registry)).as('dashkit.edit')

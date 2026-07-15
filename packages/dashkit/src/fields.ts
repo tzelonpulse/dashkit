@@ -3,7 +3,7 @@ import type { OptionSpec } from './schema/types.ts'
 export type GetFn = (key: string) => unknown
 export type VisiblePredicate = (get: GetFn) => boolean
 
-export type FieldType = 'text' | 'textarea' | 'select' | 'datetime'
+export type FieldType = 'text' | 'textarea' | 'select' | 'datetime' | 'relation-select'
 
 /**
  * Chainable definition for a single field. This is pure data + server-side
@@ -15,6 +15,9 @@ export class FieldDef {
   isReactive = false
   optionsList?: OptionSpec[]
   visiblePredicate?: VisiblePredicate
+  isSearchable = false
+  minCharsValue = 1
+  debounceMsValue = 250
 
   constructor(
     readonly type: FieldType,
@@ -46,6 +49,22 @@ export class FieldDef {
     this.visiblePredicate = predicate
     return this
   }
+
+  /** relation-select: enable free-text search against source.options() */
+  searchable(): this {
+    this.isSearchable = true
+    return this
+  }
+
+  minChars(count: number): this {
+    this.minCharsValue = count
+    return this
+  }
+
+  debounceMs(ms: number): this {
+    this.debounceMsValue = ms
+    return this
+  }
 }
 
 export interface SectionDef {
@@ -63,6 +82,7 @@ export const field = {
   textarea: (key: string) => new FieldDef('textarea', key),
   select: (key: string) => new FieldDef('select', key),
   datetime: (key: string) => new FieldDef('datetime', key),
+  relation: (key: string) => new FieldDef('relation-select', key),
 }
 
 export function section(

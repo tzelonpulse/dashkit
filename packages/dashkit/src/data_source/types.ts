@@ -19,6 +19,11 @@ export interface Page<T> {
   perPage: number
 }
 
+export interface RelationOption {
+  value: unknown
+  label: string
+}
+
 export interface DataSource<T = Record<string, unknown>> {
   list(params: ListParams): Promise<Page<T>>
   find(id: string | number): Promise<T | null>
@@ -26,5 +31,7 @@ export interface DataSource<T = Record<string, unknown>> {
   update(id: string | number, input: Record<string, unknown>): Promise<T>
   delete(id: string | number): Promise<void>
   /** Async options for relation-select / dependent fields */
-  options?(field: string, query: string): Promise<Array<{ value: unknown; label: string }>>
+  options?(field: string, query: string): Promise<RelationOption[]>
+  /** Resolve the display label for a current value (schema build time) */
+  optionLabel?(field: string, value: unknown): Promise<string | null>
 }

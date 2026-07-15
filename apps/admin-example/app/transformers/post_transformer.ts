@@ -4,7 +4,7 @@ import { BaseTransformer } from '@adonisjs/core/transformers'
 export default class PostTransformer extends BaseTransformer<Post> {
   toObject() {
     return {
-      ...this.pick(this.resource, ['id', 'title', 'body', 'status']),
+      ...this.pick(this.resource, ['id', 'title', 'body', 'status', 'authorId']),
       publishedAt: this.resource.publishedAt?.toISO() ?? null,
     }
   }

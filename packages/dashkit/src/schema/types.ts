@@ -37,7 +37,20 @@ export interface DatetimeNode extends FieldNodeBase {
   type: 'datetime'
 }
 
-export type FieldNode = TextNode | TextareaNode | SelectNode | DatetimeNode
+export interface RelationSelectNode extends FieldNodeBase {
+  type: 'relation-select'
+  /** Server pre-resolved label so first paint shows a name, not an id */
+  valueLabel: string | null
+  multiple: boolean
+  searchable: boolean
+  source: {
+    endpoint: string
+    minChars: number
+    debounceMs: number
+  }
+}
+
+export type FieldNode = TextNode | TextareaNode | SelectNode | DatetimeNode | RelationSelectNode
 
 export interface SectionNode {
   type: 'section'

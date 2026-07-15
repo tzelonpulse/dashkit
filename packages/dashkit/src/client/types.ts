@@ -10,6 +10,7 @@ export type {
   LayoutNode,
   OptionSpec,
   Operation,
+  RelationSelectNode,
   SchemaNode,
   SectionNode,
   SelectNode,

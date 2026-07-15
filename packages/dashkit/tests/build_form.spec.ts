@@ -61,10 +61,52 @@ const record: PostRow = {
 }
 
 test.group('buildForm', () => {
-  test('reactive reload: current input overrides record values when evaluating visibility', ({
+  test('relation-select: pre-resolves valueLabel and points at the rel endpoint', async ({
     assert,
   }) => {
-    const schema = buildForm(makePostResource(), {
+    const authors = new Map<number, string>([[7, 'Jordan Vaz']])
+    const source = {
+      async options(field: string, query: string) {
+        return [{ value: 7, label: `match:${field}:${query}` }]
+      },
+      async optionLabel(field: string, value: unknown) {
+        return field === 'authorId' ? (authors.get(value as number) ?? null) : null
+      },
+    } as unknown as DataSource<{ id: number; authorId: number | null }>
+
+    const resource = defineResource<{ id: number; authorId: number | null }>({
+      name: 'posts',
+      source,
+      transformer: (post) => ({ authorId: post.authorId }),
+      validator: vine.compile(vine.object({ authorId: vine.number() })),
+      form: () => [field.relation('authorId').label('Author').searchable()],
+    })
+
+    const schema = await buildForm(resource, {
+      operation: 'edit',
+      record: { id: 42, authorId: 7 },
+      prefix: '/admin',
+    })
+
+    assert.deepEqual(schema.layout[0], {
+      type: 'relation-select',
+      key: 'authorId',
+      label: 'Author',
+      value: 7,
+      valueLabel: 'Jordan Vaz',
+      multiple: false,
+      searchable: true,
+      source: { endpoint: '/admin/posts/rel/authorId', minChars: 1, debounceMs: 250 },
+      visible: true,
+      reactive: false,
+      validation: { required: true },
+    })
+  })
+
+  test('reactive reload: current input overrides record values when evaluating visibility', async ({
+    assert,
+  }) => {
+    const schema = await buildForm(makePostResource(), {
       operation: 'edit',
       record,
       input: { title: 'Hello', body: 'World', status: 'published', published_at: null },
@@ -80,8 +122,8 @@ test.group('buildForm', () => {
     assert.equal(publishedAt?.visible, true)
   })
 
-  test('create operation: null values, POST submit url, no record', ({ assert }) => {
-    const schema = buildForm(makePostResource(), {
+  test('create operation: null values, POST submit url, no record', async ({ assert }) => {
+    const schema = await buildForm(makePostResource(), {
       operation: 'create',
       prefix: '/admin',
     })
@@ -97,10 +139,10 @@ test.group('buildForm', () => {
     )
   })
 
-  test('builds the edit FormSchema from resource definition, record and validator', ({
+  test('builds the edit FormSchema from resource definition, record and validator', async ({
     assert,
   }) => {
-    const schema = buildForm(makePostResource(), {
+    const schema = await buildForm(makePostResource(), {
       operation: 'edit',
       record,
       prefix: '/admin',

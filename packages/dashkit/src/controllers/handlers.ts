@@ -18,6 +18,23 @@ function inertiaOf(ctx: HttpContext): InertiaLike {
   return (ctx as HttpContext & { inertia: InertiaLike }).inertia
 }
 
+export async function handleRelationOptions(ctx: HttpContext, registry: DashkitRegistry) {
+  const resource = registry.get(ctx.params.resource)
+
+  if (!resource.source.options) {
+    return ctx.response.badRequest({
+      message: `Resource "${resource.name}" source does not implement options()`,
+    })
+  }
+
+  const options = await resource.source.options(
+    ctx.params.field,
+    String(ctx.request.input('q', ''))
+  )
+
+  return ctx.response.json(options)
+}
+
 export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
   const resource = registry.get(ctx.params.resource)
   const qs = ctx.request.qs()
@@ -40,7 +57,7 @@ export async function handleCreate(ctx: HttpContext, registry: DashkitRegistry) 
   const queryString = ctx.request.qs()
   const input = Object.keys(queryString).length > 0 ? queryString : null
 
-  const schema = buildForm(resource, {
+  const schema = await buildForm(resource, {
     operation: 'create',
     input,
     prefix: registry.prefix,
@@ -71,7 +88,7 @@ export async function handleShow(ctx: HttpContext, registry: DashkitRegistry) {
     })
   }
 
-  const schema = buildForm(resource, {
+  const schema = await buildForm(resource, {
     operation: 'view',
     record,
     prefix: registry.prefix,
@@ -111,7 +128,7 @@ export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {
   const queryString = ctx.request.qs()
   const input = Object.keys(queryString).length > 0 ? queryString : null
 
-  const schema = buildForm(resource, {
+  const schema = await buildForm(resource, {
     operation: 'edit',
     record,
     input,

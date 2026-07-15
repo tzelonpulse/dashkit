@@ -11,5 +11,6 @@ export const postValidator = vine.compile(
         formats: ['YYYY-MM-DD[T]HH:mm', 'YYYY-MM-DD[T]HH:mm:ss', 'YYYY-MM-DD[T]HH:mm:ss.SSSZ'],
       })
       .nullable(),
+    authorId: vine.number().positive().nullable().optional(),
   })
 )

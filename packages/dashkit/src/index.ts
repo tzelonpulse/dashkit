@@ -1,9 +1,9 @@
 export { DashkitRegistry } from './registry.ts'
 export type { DashkitRouterOptions } from './providers/dashkit_provider.ts'
 
-export type { DataSource, ListParams, Page } from './data_source/types.ts'
+export type { DataSource, ListParams, Page, RelationOption } from './data_source/types.ts'
 export { LucidSource } from './data_source/lucid_source.ts'
-export type { LucidSourceConfig } from './data_source/lucid_source.ts'
+export type { LucidSourceConfig, RelationSourceConfig } from './data_source/lucid_source.ts'
 export { ApiSource } from './data_source/api_source.ts'
 export type { ApiSourceConfig } from './data_source/api_source.ts'
 
@@ -35,6 +35,7 @@ export type {
   LayoutNode,
   OptionSpec,
   Operation,
+  RelationSelectNode,
   SchemaNode,
   SectionNode,
   SelectNode,

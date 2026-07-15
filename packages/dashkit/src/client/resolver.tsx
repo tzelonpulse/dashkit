@@ -1,4 +1,5 @@
 import { DatetimeField } from './fields/datetime_field'
+import { RelationSelectField } from './fields/relation_select_field'
 import { SelectField } from './fields/select_field'
 import { TextField } from './fields/text_field'
 import { TextareaField } from './fields/textarea_field'
@@ -20,6 +21,7 @@ export const FIELD_REGISTRY: FieldRegistry = {
   textarea: TextareaField,
   select: SelectField,
   datetime: DatetimeField,
+  'relation-select': RelationSelectField,
 }
 
 export const LAYOUT_REGISTRY: LayoutRegistry = {

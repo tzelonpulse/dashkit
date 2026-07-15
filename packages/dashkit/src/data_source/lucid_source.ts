@@ -1,6 +1,6 @@
 import type { LucidModel, LucidRow } from '@adonisjs/lucid/types/model'
 import { DateTime } from 'luxon'
-import type { DataSource, ListParams, Page } from './types.ts'
+import type { DataSource, ListParams, Page, RelationOption } from './types.ts'
 
 /**
  * VineJS validators emit JS Date instances; Lucid dateTime columns expect
@@ -15,9 +15,18 @@ function coerceDates(input: Record<string, unknown>): Record<string, unknown> {
   return coerced
 }
 
+export interface RelationSourceConfig {
+  /** Lazy to avoid circular imports between models */
+  model: () => LucidModel
+  /** Model property used as the option label */
+  labelColumn: string
+}
+
 export interface LucidSourceConfig {
   /** Columns free-text search applies to */
   searchable?: string[]
+  /** relation-select backing, keyed by the form field key */
+  relations?: Record<string, RelationSourceConfig>
 }
 
 export class LucidSource<M extends LucidModel> implements DataSource<InstanceType<M>> {
@@ -80,5 +89,40 @@ export class LucidSource<M extends LucidModel> implements DataSource<InstanceTyp
   async delete(id: string | number): Promise<void> {
     const row = await this.model.findOrFail(id)
     await row.delete()
+  }
+
+  /** Search options for a relation-select — SQL whereILike, never a join */
+  async options(field: string, query: string): Promise<RelationOption[]> {
+    const relation = this.relationConfig(field)
+    const relatedModel = relation.model()
+
+    const rows = await relatedModel
+      .query()
+      .if(query, (builder) => builder.whereILike(relation.labelColumn, `%${query}%`))
+      .orderBy(relation.labelColumn, 'asc')
+      .limit(20)
+
+    return rows.map((row) => ({
+      value: row.$primaryKeyValue,
+      label: String((row as unknown as Record<string, unknown>)[relation.labelColumn] ?? row.$primaryKeyValue),
+    }))
+  }
+
+  /** Resolve the label for the current value (build-time first paint) */
+  async optionLabel(field: string, value: unknown): Promise<string | null> {
+    const relation = this.relationConfig(field)
+    const row = await relation.model().find(value as string | number)
+    if (!row) return null
+    return String((row as unknown as Record<string, unknown>)[relation.labelColumn] ?? row.$primaryKeyValue)
+  }
+
+  private relationConfig(field: string): RelationSourceConfig {
+    const relation = this.config.relations?.[field]
+    if (!relation) {
+      throw new Error(
+        `LucidSource: no relation configured for field "${field}". Add it to the source's relations config.`
+      )
+    }
+    return relation
   }
 }

@@ -1,4 +1,5 @@
 import Post from '#models/post'
+import User from '#models/user'
 import PostTransformer from '#transformers/post_transformer'
 import { postValidator } from '#validators/post'
 import { LucidSource, column, defineResource, field, section } from 'dashkit'
@@ -10,7 +11,12 @@ const statusOptions = [
 
 export default defineResource({
   name: 'posts',
-  source: new LucidSource(Post, { searchable: ['title'] }),
+  source: new LucidSource(Post, {
+    searchable: ['title'],
+    relations: {
+      authorId: { model: () => User, labelColumn: 'fullName' },
+    },
+  }),
   transformer: PostTransformer,
   validator: postValidator,
   form: () => [
@@ -22,6 +28,7 @@ export default defineResource({
         .datetime('publishedAt')
         .label('Publish at')
         .visibleWhen((get) => get('status') === 'published'),
+      field.relation('authorId').label('Author').searchable(),
     ]),
   ],
   table: () => [

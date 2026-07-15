@@ -8,8 +8,10 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
 export class PostSchema extends BaseModel {
-  static $columns = ['body', 'createdAt', 'id', 'publishedAt', 'status', 'title', 'updatedAt'] as const
+  static $columns = ['authorId', 'body', 'createdAt', 'id', 'publishedAt', 'status', 'title', 'updatedAt'] as const
   $columns = PostSchema.$columns
+  @column()
+  declare authorId: number | null
   @column()
   declare body: string | null
   @column.dateTime({ autoCreate: true })

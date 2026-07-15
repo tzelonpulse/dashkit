@@ -9,6 +9,14 @@ export default class extends BaseSeeder {
       { email: 'admin@example.com' },
       { fullName: 'Admin', password: 'password' }
     )
+    await User.updateOrCreate(
+      { email: 'jordan@example.com' },
+      { fullName: 'Jordan Vaz', password: 'password' }
+    )
+    await User.updateOrCreate(
+      { email: 'sam@example.com' },
+      { fullName: 'Sam Rivera', password: 'password' }
+    )
 
     await Post.updateOrCreateMany('title', [
       {
