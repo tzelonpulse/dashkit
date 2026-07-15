@@ -105,6 +105,7 @@ test.group('buildTable', () => {
         urls: { index: '/admin/posts', create: '/admin/posts/create' },
         abilities: { create: true, update: true, delete: true },
         actions: [],
+        bulkActions: [],
         filters: [],
       },
     })

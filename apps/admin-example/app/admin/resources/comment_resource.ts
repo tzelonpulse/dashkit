@@ -63,6 +63,16 @@ export default defineResource<Comment>({
         notify.success('Comment approved')
         return { refresh: true }
       }),
+    action<Comment>('bulkApprove')
+      .label('Approve selected')
+      .bulk()
+      .run(async ({ records, source, notify }) => {
+        for (const comment of records!) {
+          await source.update(comment.id, { status: 'approved' })
+        }
+        notify.success(`${records!.length} comment(s) approved`)
+        return { refresh: true }
+      }),
     action<Comment>('delete')
       .label('Delete')
       .color('danger')

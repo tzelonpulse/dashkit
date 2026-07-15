@@ -24,6 +24,8 @@ export interface Notifier {
 export interface ActionContext<T = Record<string, unknown>> {
   /** null for header/bulk actions */
   record: T | null
+  /** present for bulk actions — already filtered to authorized records */
+  records?: T[]
   /** validated modal-form input (empty object when the action has no form) */
   data: Record<string, unknown>
   source: DataSource<T>
@@ -39,6 +41,7 @@ export class ActionDef<T = any> {
   labelText?: string
   colorValue: ActionColor = 'default'
   abilityName?: string
+  isBulk = false
   confirmSpec?: ConfirmSpec
   formDefs?: FormDef[]
   fillFn?: (context: { record: T }) => Record<string, unknown>
@@ -60,6 +63,12 @@ export class ActionDef<T = any> {
   /** Ability checked for this action; defaults to the action name */
   ability(name: string): this {
     this.abilityName = name
+    return this
+  }
+
+  /** Operates on a selection: handler receives records (recordIds[] in the body) */
+  bulk(): this {
+    this.isBulk = true
     return this
   }
 

@@ -81,6 +81,19 @@ export default defineResource({
         notify.success('Post deleted')
         return { redirect: '/admin/posts' }
       }),
+    action<Post>('bulkDelete')
+      .label('Delete selected')
+      .color('danger')
+      .bulk()
+      .ability('delete')
+      .confirm({ heading: 'Delete selected posts?', body: 'Published posts will be skipped.' })
+      .run(async ({ records, source, notify }) => {
+        for (const post of records!) {
+          await source.delete(post.id)
+        }
+        notify.success(`${records!.length} post(s) deleted`)
+        return { refresh: true }
+      }),
     action<Post>('changeAuthor')
       .label('Change author')
       .form([field.relation('authorId').label('New author').searchable()])

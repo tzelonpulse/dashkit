@@ -26,7 +26,15 @@ import type { ActionSpec, SchemaNode } from '../types'
 
 interface ActionButtonProps {
   action: ActionSpec
-  recordId: string | number | null
+  recordId?: string | number | null
+  /** for bulk actions — POSTs { recordIds } instead of { recordId } */
+  recordIds?: Array<string | number>
+  /** called after a successful run (e.g. clear the table selection) */
+  onDone?: () => void
+}
+
+function actionBody({ action, recordId, recordIds }: ActionButtonProps): Record<string, any> {
+  return action.bulk ? { recordIds } : { recordId }
 }
 
 interface ActionResultPayload {
@@ -34,6 +42,8 @@ interface ActionResultPayload {
   redirect?: string
   download?: string
   toast?: { type: 'success' | 'info' | 'error'; message: string }
+  /** bulk: records skipped by per-record authorization */
+  skipped?: number
 }
 
 function applyActionResult(result: ActionResultPayload | null) {
@@ -41,6 +51,7 @@ function applyActionResult(result: ActionResultPayload | null) {
 
   function showToast() {
     if (result!.toast) toast[result!.toast.type](result!.toast.message)
+    if (result!.skipped) toast.info(`${result!.skipped} record(s) skipped (not authorized)`)
   }
 
   if (result.download) window.location.href = result.download
@@ -84,12 +95,14 @@ function toastRequestError(error: unknown) {
   toast.error(payload?.data?.message ?? 'Action failed')
 }
 
-function ConfirmActionButton({ action, recordId }: ActionButtonProps) {
-  const http = useHttp<Record<string, any>, ActionResultPayload>({ recordId })
+function ConfirmActionButton(props: ActionButtonProps) {
+  const { action } = props
+  const http = useHttp<Record<string, any>, ActionResultPayload>(actionBody(props))
 
   async function run() {
     try {
       const result = await http.post(action.url)
+      props.onDone?.()
       applyActionResult(result)
     } catch (error) {
       toastRequestError(error)
@@ -121,11 +134,12 @@ function ConfirmActionButton({ action, recordId }: ActionButtonProps) {
   )
 }
 
-function FormActionButton({ action, recordId }: ActionButtonProps) {
+function FormActionButton(props: ActionButtonProps) {
+  const { action } = props
   const [open, setOpen] = useState(false)
   const [errors, setErrors] = useState<Record<string, string | undefined>>({})
   const http = useHttp<Record<string, any>, ActionResultPayload>({
-    recordId,
+    ...actionBody(props),
     ...collectFormValues(action.form!),
   })
 
@@ -134,6 +148,7 @@ function FormActionButton({ action, recordId }: ActionButtonProps) {
     try {
       const result = await http.post(action.url)
       setOpen(false)
+      props.onDone?.()
       applyActionResult(result)
     } catch (error) {
       const mapped = mapValidationErrors(error)
@@ -177,12 +192,14 @@ function FormActionButton({ action, recordId }: ActionButtonProps) {
   )
 }
 
-function PlainActionButton({ action, recordId }: ActionButtonProps) {
-  const http = useHttp<Record<string, any>, ActionResultPayload>({ recordId })
+function PlainActionButton(props: ActionButtonProps) {
+  const { action } = props
+  const http = useHttp<Record<string, any>, ActionResultPayload>(actionBody(props))
 
   async function run() {
     try {
       const result = await http.post(action.url)
+      props.onDone?.()
       applyActionResult(result)
     } catch (error) {
       toastRequestError(error)

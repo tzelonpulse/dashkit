@@ -205,16 +205,45 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
       >)
     : {}
 
-  const recordId = ctx.request.input('recordId')
-  const record = recordId ? await resource.source.find(recordId) : null
-  if (recordId && !record) {
-    return ctx.response.notFound({
-      message: `Resource "${resource.name}" with id "${recordId}" not found`,
-    })
-  }
+  const ability = definition.abilityName ?? definition.name
+  const can = canFor(resource, ctx)
 
-  if (!(await ensureAuthorized(ctx, resource, definition.abilityName ?? definition.name, record))) {
-    return
+  let record: unknown = null
+  let records: unknown[] | undefined
+  let skipped = 0
+
+  if (definition.isBulk) {
+    const recordIds = (ctx.request.input('recordIds') ?? []) as Array<string | number>
+    if (!Array.isArray(recordIds) || recordIds.length === 0) {
+      return ctx.response.badRequest({ message: 'Bulk action requires recordIds' })
+    }
+
+    // per-record authorization: unauthorized records are skipped, not fatal
+    records = []
+    for (const id of recordIds) {
+      const row = await resource.source.find(id)
+      if (!row) continue
+      if (await can(ability, row)) records.push(row)
+      else skipped += 1
+    }
+
+    if (records.length === 0) {
+      return ctx.response.forbidden({
+        message: `Not authorized to ${ability} any of the selected records`,
+      })
+    }
+  } else {
+    const recordId = ctx.request.input('recordId')
+    record = recordId ? await resource.source.find(recordId) : null
+    if (recordId && !record) {
+      return ctx.response.notFound({
+        message: `Resource "${resource.name}" with id "${recordId}" not found`,
+      })
+    }
+
+    if (!(await ensureAuthorized(ctx, resource, ability, record))) {
+      return
+    }
   }
 
   let collectedToast: ToastSpec | undefined
@@ -227,13 +256,18 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
   const result: ActionResult =
     (await definition.handler({
       record,
+      records,
       data,
       source: resource.source,
       notify,
       http: ctx,
     })) ?? {}
 
-  return ctx.response.json({ ...result, toast: result.toast ?? collectedToast })
+  return ctx.response.json({
+    ...result,
+    toast: result.toast ?? collectedToast,
+    ...(skipped > 0 && { skipped }),
+  })
 }
 
 export async function handleRelationOptions(ctx: HttpContext, registry: DashkitRegistry) {

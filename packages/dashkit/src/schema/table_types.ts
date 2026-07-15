@@ -43,6 +43,8 @@ export interface TableSchema {
     abilities: Record<string, boolean>
     /** Row actions — confirm-style only (form actions need a record in scope) */
     actions: ActionSpec[]
+    /** Actions operating on the row selection */
+    bulkActions: ActionSpec[]
     filters: FilterSpec[]
   }
 }

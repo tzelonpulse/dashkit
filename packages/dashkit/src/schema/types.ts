@@ -114,6 +114,8 @@ export interface ActionSpec {
   confirm?: ConfirmSpec
   /** Modal form nodes, built with fill() values when a record is in scope */
   form?: SchemaNode[]
+  /** Bulk actions POST { recordIds } instead of { recordId } */
+  bulk?: boolean
 }
 
 export interface FormSchema {

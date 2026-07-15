@@ -1,8 +1,10 @@
 import { Link, router } from '@inertiajs/react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ActionBar } from '../actions/action_bar'
+import { ActionButton } from '../actions/action_button'
 import { AdminShell } from '../admin_shell'
 import { Badge } from '../ui/badge'
+import { Checkbox } from '../ui/checkbox'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import {
@@ -112,6 +114,20 @@ export default function ResourceIndexPage({ table, nav }: ResourceIndexPageProps
   const [search, setSearch] = useState(table.search ?? '')
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
+  // Row selection for bulk actions — reset whenever the row set changes
+  const selectable = table.meta.bulkActions.length > 0
+  const [selected, setSelected] = useState<Array<string | number>>([])
+  const rowIdsKey = table.rows.map((row) => String(row.id)).join(',')
+  useEffect(() => setSelected([]), [rowIdsKey])
+
+  function toggleRow(id: string | number, checked: boolean) {
+    setSelected((current) => (checked ? [...current, id] : current.filter((x) => x !== id)))
+  }
+
+  function toggleAll(checked: boolean) {
+    setSelected(checked ? table.rows.map((row) => row.id) : [])
+  }
+
   function handleSearchChange(value: string) {
     setSearch(value)
     clearTimeout(debounceRef.current)
@@ -148,10 +164,34 @@ export default function ResourceIndexPage({ table, nav }: ResourceIndexPageProps
         ))}
       </div>
 
+      {selected.length > 0 && (
+        <div className="flex items-center gap-3 rounded-md border bg-muted/50 px-3 py-2">
+          <span className="text-sm text-muted-foreground">{selected.length} selected</span>
+          {table.meta.bulkActions.map((action) => (
+            <ActionButton
+              // useHttp captures data at mount — remount when the selection changes
+              key={`${action.name}:${selected.join(',')}`}
+              action={action}
+              recordIds={selected}
+              onDone={() => setSelected([])}
+            />
+          ))}
+        </div>
+      )}
+
       <div className="rounded-md border">
         <Table>
           <TableHeader>
             <TableRow>
+              {selectable && (
+                <TableHead className="w-10">
+                  <Checkbox
+                    aria-label="Select all"
+                    checked={selected.length > 0 && selected.length === table.rows.length}
+                    onCheckedChange={(checked) => toggleAll(checked === true)}
+                  />
+                </TableHead>
+              )}
               {table.columns.map((col) => (
                 <TableHead key={col.key}>
                   <SortableHeader table={table} column={col} />
@@ -164,7 +204,7 @@ export default function ResourceIndexPage({ table, nav }: ResourceIndexPageProps
             {table.rows.length === 0 && (
               <TableRow>
                 <TableCell
-                  colSpan={table.columns.length + 1}
+                  colSpan={table.columns.length + (selectable ? 2 : 1)}
                   className="h-24 text-center text-muted-foreground"
                 >
                   No records.
@@ -172,7 +212,16 @@ export default function ResourceIndexPage({ table, nav }: ResourceIndexPageProps
               </TableRow>
             )}
             {table.rows.map((row) => (
-              <TableRow key={String(row.id)}>
+              <TableRow key={String(row.id)} data-state={selected.includes(row.id) ? 'selected' : undefined}>
+                {selectable && (
+                  <TableCell>
+                    <Checkbox
+                      aria-label={`Select row ${row.id}`}
+                      checked={selected.includes(row.id)}
+                      onCheckedChange={(checked) => toggleRow(row.id, checked === true)}
+                    />
+                  </TableCell>
+                )}
                 {table.columns.map((col) => (
                   <TableCell key={col.key}>
                     <CellValue column={col} value={row.values[col.key]} />

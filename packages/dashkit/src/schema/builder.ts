@@ -103,6 +103,9 @@ export async function buildActionSpecs<T>(
   const specs: ActionSpec[] = []
 
   for (const def of resource.actions?.() ?? []) {
+    // bulk actions operate on a selection — they belong to the table, not
+    // a single record's header
+    if (def.isBulk) continue
     // unauthorized actions never reach the client (Filament hides buttons)
     if (!(await can(def.abilityName ?? def.name, record))) continue
     specs.push(await buildActionSpec(def, base, prefix, { record, source }))

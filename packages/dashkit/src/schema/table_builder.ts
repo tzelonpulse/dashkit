@@ -63,9 +63,12 @@ export async function buildTable<T>(
   // Row actions: only confirm-style — form actions need a record in scope
   // to resolve fill(), which rows don't have at build time.
   const actions: ActionSpec[] = []
+  const bulkActions: ActionSpec[] = []
   for (const def of resource.actions?.() ?? []) {
     if (def.formDefs) continue
-    actions.push(await buildActionSpec(def, base, trimTrailingSlash(prefix)))
+    const spec = await buildActionSpec(def, base, trimTrailingSlash(prefix))
+    if (def.isBulk) bulkActions.push({ ...spec, bulk: true })
+    else actions.push(spec)
   }
 
   return {
@@ -93,6 +96,7 @@ export async function buildTable<T>(
         delete: true,
       },
       actions,
+      bulkActions,
       filters: filterSpecs,
     },
   }
