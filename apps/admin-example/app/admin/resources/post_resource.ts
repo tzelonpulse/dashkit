@@ -1,8 +1,8 @@
 import Post from '#models/post'
 import User from '#models/user'
 import PostTransformer from '#transformers/post_transformer'
-import { postValidator } from '#validators/post'
-import { LucidSource, column, defineResource, field, section } from 'dashkit'
+import { changeAuthorValidator, postValidator } from '#validators/post'
+import { LucidSource, action, column, defineResource, field, section } from 'dashkit'
 
 const statusOptions = [
   { value: 'draft', label: 'Draft' },
@@ -35,5 +35,26 @@ export default defineResource({
     column('title').sortable(),
     column('status').badge(),
     column('publishedAt').label('Published at').dateTime().sortable(),
+  ],
+  actions: () => [
+    action<Post>('delete')
+      .label('Delete')
+      .color('danger')
+      .confirm({ heading: 'Delete post?', body: 'This cannot be undone.', submit: 'Delete' })
+      .run(async ({ record, source, notify }) => {
+        await source.delete(record!.id)
+        notify.success('Post deleted')
+        return { redirect: '/admin/posts' }
+      }),
+    action<Post>('changeAuthor')
+      .label('Change author')
+      .form([field.relation('authorId').label('New author').searchable()])
+      .fill(({ record }) => ({ authorId: record.authorId }))
+      .validate(changeAuthorValidator)
+      .run(async ({ record, data, source, notify }) => {
+        await source.update(record!.id, { authorId: data.authorId })
+        notify.success('Author updated')
+        return { refresh: true }
+      }),
   ],
 })

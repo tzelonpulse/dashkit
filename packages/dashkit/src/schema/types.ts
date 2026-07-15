@@ -1,5 +1,18 @@
 import type { FieldHints } from './hints.ts'
 
+export interface ConfirmSpec {
+  heading: string
+  body?: string
+  submit?: string
+}
+
+export type ActionColor = 'default' | 'danger'
+
+export interface ToastSpec {
+  type: 'success' | 'info' | 'error'
+  message: string
+}
+
 export type Operation = 'create' | 'edit' | 'view'
 
 export interface OptionSpec {
@@ -63,6 +76,18 @@ export interface SectionNode {
 export type LayoutNode = SectionNode
 export type SchemaNode = FieldNode | LayoutNode
 
+/** Client-facing description of one action — behavior stays on the server */
+export interface ActionSpec {
+  name: string
+  label: string
+  color: ActionColor
+  /** POST target; body is { recordId, ...formFields } */
+  url: string
+  confirm?: ConfirmSpec
+  /** Modal form nodes, built with fill() values when a record is in scope */
+  form?: SchemaNode[]
+}
+
 export interface FormSchema {
   resource: string
   operation: Operation
@@ -73,5 +98,6 @@ export interface FormSchema {
     /** Field keys whose change triggers router.reload */
     reloadOn: string[]
     abilities: Record<string, boolean>
+    actions: ActionSpec[]
   }
 }

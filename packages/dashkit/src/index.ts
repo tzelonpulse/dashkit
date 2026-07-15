@@ -19,6 +19,17 @@ export type { FieldType, FormDef, SectionDef, GetFn, VisiblePredicate } from './
 export { defineResource } from './define_resource.ts'
 export type { ResourceConfig, ResourceDefinition } from './define_resource.ts'
 
+export { action, ActionDef } from './actions.ts'
+export type {
+  ActionColor,
+  ActionContext,
+  ActionHandler,
+  ActionResult,
+  ConfirmSpec,
+  Notifier,
+  ToastSpec,
+} from './actions.ts'
+
 export { buildForm } from './schema/builder.ts'
 export type { BuildFormOptions } from './schema/builder.ts'
 
@@ -29,6 +40,7 @@ export type { BuildTableOptions } from './schema/table_builder.ts'
 export type { TableColumn, TableRow, TableSchema } from './schema/table_types.ts'
 
 export type {
+  ActionSpec,
   DatetimeNode,
   FieldNode,
   FormSchema,

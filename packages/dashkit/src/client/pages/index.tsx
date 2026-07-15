@@ -1,16 +1,6 @@
 import { Link, router } from '@inertiajs/react'
 import { useRef, useState } from 'react'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '../ui/alert-dialog'
+import { ActionBar } from '../actions/action_bar'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
@@ -23,7 +13,7 @@ import {
   TableRow,
 } from '../ui/table'
 import { humanizeTitle } from '../title'
-import type { TableColumn, TableRow as TableRowData, TableSchema } from '../types'
+import type { TableColumn, TableSchema } from '../types'
 
 interface ResourceIndexPageProps {
   table: TableSchema
@@ -71,32 +61,6 @@ function SortableHeader({ table, column }: { table: TableSchema; column: TableCo
       {column.label}
       {indicator}
     </button>
-  )
-}
-
-function DeleteRowButton({ table, row }: { table: TableSchema; row: TableRowData }) {
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="text-destructive w-auto">
-          Delete
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete this record?</AlertDialogTitle>
-          <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => router.delete(`${table.meta.urls.index}/${row.id}`)}
-          >
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   )
 }
 
@@ -170,7 +134,7 @@ export default function ResourceIndexPage({ table }: ResourceIndexPageProps) {
                     <Button variant="ghost" size="sm" className="w-auto" asChild>
                       <Link href={`${table.meta.urls.index}/${row.id}/edit`}>Edit</Link>
                     </Button>
-                    {table.meta.abilities.delete && <DeleteRowButton table={table} row={row} />}
+                    <ActionBar actions={table.meta.actions} recordId={row.id} />
                   </div>
                 </TableCell>
               </TableRow>

@@ -202,6 +202,7 @@ test.group('buildForm', () => {
         submit: { method: 'put', url: '/admin/posts/42' },
         reloadOn: ['status'],
         abilities: { update: true },
+        actions: [],
       },
     })
   })

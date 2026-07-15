@@ -1,8 +1,9 @@
+import type { ActionDef } from '../actions.ts'
 import type { DataSource } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { FieldDef, humanize, type FormDef, type GetFn } from '../fields.ts'
 import { deriveHints, type FieldHints } from './hints.ts'
-import type { FieldNode, FormSchema, Operation, SchemaNode } from './types.ts'
+import type { ActionSpec, FieldNode, FormSchema, Operation, SchemaNode } from './types.ts'
 
 export interface BuildFormOptions<T> {
   operation: Operation
@@ -64,8 +65,63 @@ export async function buildForm<T>(
           : { method: 'put', url: `${base}/${recordId}` },
       reloadOn: context.reloadOn,
       abilities: { update: true },
+      actions: record ? await buildActionSpecs(resource, record, base, resource.source) : [],
     },
   }
+}
+
+/**
+ * ActionSpecs for a record in scope: confirm passes through; a modal form is
+ * built like any schema — fill() supplies values, the action's own VineJS
+ * validator supplies hints.
+ */
+export async function buildActionSpecs<T>(
+  resource: ResourceDefinition<T>,
+  record: T,
+  base: string,
+  source: DataSource<T>
+): Promise<ActionSpec[]> {
+  const specs: ActionSpec[] = []
+
+  for (const def of resource.actions?.() ?? []) {
+    specs.push(await buildActionSpec(def, base, { record, source }))
+  }
+
+  return specs
+}
+
+export async function buildActionSpec<T>(
+  def: ActionDef<T>,
+  base: string,
+  binding?: { record: T; source: DataSource<T> }
+): Promise<ActionSpec> {
+  const spec: ActionSpec = {
+    name: def.name,
+    label: def.labelText ?? humanize(def.name),
+    color: def.colorValue,
+    url: `${base}/actions/${def.name}`,
+    ...(def.confirmSpec && { confirm: def.confirmSpec }),
+  }
+
+  if (def.formDefs && binding) {
+    const scope = def.fillFn ? def.fillFn({ record: binding.record }) : {}
+    const context: BuildContext = {
+      scope,
+      get: (key) => scope[key],
+      hints: def.validatorRef ? deriveHints(def.validatorRef) : {},
+      reloadOn: [],
+      source: binding.source,
+      base,
+    }
+
+    const form: SchemaNode[] = []
+    for (const fieldDef of def.formDefs) {
+      form.push(await buildNode(fieldDef, context))
+    }
+    spec.form = form
+  }
+
+  return spec
 }
 
 async function buildNode(def: FormDef, context: BuildContext): Promise<SchemaNode> {

@@ -1,5 +1,6 @@
 import type { ApplicationService } from '@adonisjs/core/types'
 import {
+  handleAction,
   handleCreate,
   handleDestroy,
   handleEdit,
@@ -51,6 +52,9 @@ export default class DashkitProvider {
         this.get('/:resource/create', (ctx) => handleCreate(ctx, registry)).as('dashkit.create')
         this.get('/:resource/rel/:field', (ctx) => handleRelationOptions(ctx, registry)).as(
           'dashkit.relationOptions'
+        )
+        this.post('/:resource/actions/:name', (ctx) => handleAction(ctx, registry)).as(
+          'dashkit.action'
         )
         this.post('/:resource', (ctx) => handleStore(ctx, registry)).as('dashkit.store')
         this.get('/:resource/:id', (ctx) => handleShow(ctx, registry)).as('dashkit.show')

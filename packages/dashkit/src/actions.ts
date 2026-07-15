@@ -1,0 +1,91 @@
+import type { HttpContext } from '@adonisjs/core/http'
+import type { DataSource } from './data_source/types.ts'
+import type { FormDef } from './fields.ts'
+import type { IntrospectableValidator } from './schema/hints.ts'
+import type { ActionColor, ConfirmSpec, ToastSpec } from './schema/types.ts'
+import { normalizeValidator } from './validator.ts'
+
+export type { ActionColor, ConfirmSpec, ToastSpec }
+
+export interface ActionResult {
+  refresh?: boolean
+  redirect?: string
+  download?: string
+  toast?: ToastSpec
+}
+
+/** Returns toast instructions to the client — not a server-side logger */
+export interface Notifier {
+  success(message: string): void
+  info(message: string): void
+  error(message: string): void
+}
+
+export interface ActionContext<T = Record<string, unknown>> {
+  /** null for header/bulk actions */
+  record: T | null
+  /** validated modal-form input (empty object when the action has no form) */
+  data: Record<string, unknown>
+  source: DataSource<T>
+  notify: Notifier
+  http: HttpContext
+}
+
+export type ActionHandler<T> = (
+  context: ActionContext<T>
+) => Promise<ActionResult | void> | ActionResult | void
+
+export class ActionDef<T = any> {
+  labelText?: string
+  colorValue: ActionColor = 'default'
+  confirmSpec?: ConfirmSpec
+  formDefs?: FormDef[]
+  fillFn?: (context: { record: T }) => Record<string, unknown>
+  validatorRef?: IntrospectableValidator
+  handler?: ActionHandler<T>
+
+  constructor(readonly name: string) {}
+
+  label(label: string): this {
+    this.labelText = label
+    return this
+  }
+
+  color(color: ActionColor): this {
+    this.colorValue = color
+    return this
+  }
+
+  confirm(spec: ConfirmSpec): this {
+    this.confirmSpec = spec
+    return this
+  }
+
+  /** Modal form — reuses the same field schema system as resource forms */
+  form(defs: FormDef[]): this {
+    this.formDefs = defs
+    return this
+  }
+
+  /** Initial modal-form values, computed from the record server-side */
+  fill(fn: (context: { record: T }) => Record<string, unknown>): this {
+    this.fillFn = fn
+    return this
+  }
+
+  /** Per-action VineJS validator — server stays the validation authority.
+   *  Accepts a raw schema or a pre-compiled validator. */
+  validate(validator: IntrospectableValidator): this {
+    this.validatorRef = normalizeValidator(validator)
+    return this
+  }
+
+  run(handler: ActionHandler<T>): this {
+    this.handler = handler
+    return this
+  }
+}
+
+export function action<T = any>(name: string): ActionDef<T> {
+  return new ActionDef<T>(name)
+}

@@ -4,6 +4,7 @@ import type { ComponentType, ReactNode } from 'react'
 import type { FieldNode, LayoutNode, SchemaNode } from '../schema/types'
 
 export type {
+  ActionSpec,
   DatetimeNode,
   FieldNode,
   FormSchema,

@@ -1,0 +1,186 @@
+import { router, useHttp } from '@inertiajs/react'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '../ui/alert-dialog'
+import { Button } from '../ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '../ui/dialog'
+import { NodeResolver } from '../resolver'
+import type { ActionSpec, SchemaNode } from '../types'
+
+interface ActionButtonProps {
+  action: ActionSpec
+  recordId: string | number | null
+}
+
+interface ActionResultPayload {
+  refresh?: boolean
+  redirect?: string
+  download?: string
+  toast?: { type: 'success' | 'info' | 'error'; message: string }
+}
+
+function applyActionResult(result: ActionResultPayload | null) {
+  if (!result) return
+  if (result.toast) toast[result.toast.type](result.toast.message)
+  if (result.download) window.location.href = result.download
+  if (result.redirect) {
+    router.visit(result.redirect)
+  } else if (result.refresh) {
+    router.reload()
+  }
+}
+
+function collectFormValues(nodes: SchemaNode[]): Record<string, any> {
+  const values: Record<string, any> = {}
+  for (const node of nodes) {
+    if ('children' in node) Object.assign(values, collectFormValues(node.children))
+    else values[node.key] = node.value
+  }
+  return values
+}
+
+/** Adonis/Vine 422 payload → { field: message } */
+function mapValidationErrors(error: unknown): Record<string, string> | null {
+  const payload = (error as { response?: { status?: number; data?: any } })?.response
+  if (payload?.status !== 422) return null
+  const entries = payload.data?.errors
+  if (!Array.isArray(entries)) return {}
+  return Object.fromEntries(entries.map((entry: any) => [entry.field, entry.message]))
+}
+
+function variantFor(action: ActionSpec) {
+  return action.color === 'danger' ? ('destructive' as const) : ('outline' as const)
+}
+
+function ConfirmActionButton({ action, recordId }: ActionButtonProps) {
+  const http = useHttp<Record<string, any>, ActionResultPayload>({ recordId })
+
+  async function run() {
+    const result = await http.post(action.url)
+    applyActionResult(result)
+  }
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant={variantFor(action)} size="sm" className="w-auto">
+          {action.label}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{action.confirm!.heading}</AlertDialogTitle>
+          {action.confirm!.body && (
+            <AlertDialogDescription>{action.confirm!.body}</AlertDialogDescription>
+          )}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction disabled={http.processing} onClick={run}>
+            {action.confirm!.submit ?? action.label}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+function FormActionButton({ action, recordId }: ActionButtonProps) {
+  const [open, setOpen] = useState(false)
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({})
+  const http = useHttp<Record<string, any>, ActionResultPayload>({
+    recordId,
+    ...collectFormValues(action.form!),
+  })
+
+  async function run() {
+    setErrors({})
+    try {
+      const result = await http.post(action.url)
+      setOpen(false)
+      applyActionResult(result)
+    } catch (error) {
+      const mapped = mapValidationErrors(error)
+      if (mapped) setErrors(mapped)
+      else throw error
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant={variantFor(action)} size="sm" className="w-auto">
+          {action.label}
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{action.label}</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          {action.form!.map((node) => (
+            <NodeResolver
+              key={node.key}
+              node={node}
+              values={http.data}
+              errors={errors}
+              onChange={(key, value) => http.setData(key, value)}
+            />
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" className="w-auto" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+          <Button className="w-auto" disabled={http.processing} onClick={run}>
+            {action.label}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function PlainActionButton({ action, recordId }: ActionButtonProps) {
+  const http = useHttp<Record<string, any>, ActionResultPayload>({ recordId })
+
+  async function run() {
+    const result = await http.post(action.url)
+    applyActionResult(result)
+  }
+
+  return (
+    <Button
+      variant={variantFor(action)}
+      size="sm"
+      className="w-auto"
+      disabled={http.processing}
+      onClick={run}
+    >
+      {action.label}
+    </Button>
+  )
+}
+
+export function ActionButton(props: ActionButtonProps) {
+  if (props.action.form) return <FormActionButton {...props} />
+  if (props.action.confirm) return <ConfirmActionButton {...props} />
+  return <PlainActionButton {...props} />
+}

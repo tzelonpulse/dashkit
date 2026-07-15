@@ -1,4 +1,5 @@
 import type { ColumnKind } from '../columns.ts'
+import type { ActionSpec } from './types.ts'
 
 export interface TableColumn {
   key: string
@@ -31,5 +32,7 @@ export interface TableSchema {
     idKey: string
     urls: { index: string; create: string }
     abilities: Record<string, boolean>
+    /** Row actions — confirm-style only (form actions need a record in scope) */
+    actions: ActionSpec[]
   }
 }

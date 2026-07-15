@@ -1,4 +1,5 @@
 import { router, useForm } from '@inertiajs/react'
+import { ActionBar } from '../actions/action_bar'
 import { Button } from '../ui/button'
 import { NodeResolver, collectValues } from '../resolver'
 import { humanizeTitle } from '../title'
@@ -43,9 +44,12 @@ export default function ResourceFormPage({ schema }: ResourceFormPageProps) {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="text-2xl font-semibold">
-        {humanizeTitle(schema.operation, schema.resource, schema.record?.id)}
-      </h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">
+          {humanizeTitle(schema.operation, schema.resource, schema.record?.id)}
+        </h1>
+        <ActionBar actions={schema.meta.actions} recordId={schema.record?.id ?? null} />
+      </div>
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
         {schema.layout.map((node) => (
           <NodeResolver

@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 // Type-only side effect: applies the HttpRequest.validateUsing augmentation
 import type {} from '@adonisjs/core/providers/vinejs_provider'
+import type { ActionResult, ToastSpec } from '../actions.ts'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildForm } from '../schema/builder.ts'
 import { buildTable } from '../schema/table_builder.ts'
@@ -16,6 +17,56 @@ interface InertiaLike {
 
 function inertiaOf(ctx: HttpContext): InertiaLike {
   return (ctx as HttpContext & { inertia: InertiaLike }).inertia
+}
+
+/**
+ * POST :prefix/:resource/actions/:name — body { recordId?, ...formFields }.
+ * The action's own VineJS validator is the authority for form input (vine
+ * strips unknown keys, so recordId never leaks into data). The response is
+ * JSON ActionResult, not a redirect — the client interprets it (§9.5).
+ */
+export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) {
+  const resource = registry.get(ctx.params.resource)
+  const definition = resource.actions?.().find((def) => def.name === ctx.params.name)
+
+  if (!definition?.handler) {
+    return ctx.response.notFound({
+      message: `Unknown action "${ctx.params.name}" on resource "${resource.name}"`,
+    })
+  }
+
+  const data = definition.validatorRef
+    ? ((await ctx.request.validateUsing(definition.validatorRef as any)) as Record<
+        string,
+        unknown
+      >)
+    : {}
+
+  const recordId = ctx.request.input('recordId')
+  const record = recordId ? await resource.source.find(recordId) : null
+  if (recordId && !record) {
+    return ctx.response.notFound({
+      message: `Resource "${resource.name}" with id "${recordId}" not found`,
+    })
+  }
+
+  let collectedToast: ToastSpec | undefined
+  const notify = {
+    success: (message: string) => (collectedToast = { type: 'success', message }),
+    info: (message: string) => (collectedToast = { type: 'info', message }),
+    error: (message: string) => (collectedToast = { type: 'error', message }),
+  }
+
+  const result: ActionResult =
+    (await definition.handler({
+      record,
+      data,
+      source: resource.source,
+      notify,
+      http: ctx,
+    })) ?? {}
+
+  return ctx.response.json({ ...result, toast: result.toast ?? collectedToast })
 }
 
 export async function handleRelationOptions(ctx: HttpContext, registry: DashkitRegistry) {

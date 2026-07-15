@@ -1,6 +1,8 @@
 import type { ResourceDefinition } from '../define_resource.ts'
 import { humanize } from '../fields.ts'
+import { buildActionSpec } from './builder.ts'
 import type { TableColumn, TableSchema } from './table_types.ts'
+import type { ActionSpec } from './types.ts'
 
 export interface BuildTableOptions {
   page: number
@@ -37,6 +39,14 @@ export async function buildTable<T>(
 
   const base = `${trimTrailingSlash(prefix)}/${resource.name}`
 
+  // Row actions: only confirm-style — form actions need a record in scope
+  // to resolve fill(), which rows don't have at build time.
+  const actions: ActionSpec[] = []
+  for (const def of resource.actions?.() ?? []) {
+    if (def.formDefs) continue
+    actions.push(await buildActionSpec(def, base))
+  }
+
   return {
     resource: resource.name,
     columns,
@@ -56,6 +66,7 @@ export async function buildTable<T>(
       idKey: resource.idKey,
       urls: { index: base, create: `${base}/create` },
       abilities: { create: true, update: true, delete: true },
+      actions,
     },
   }
 }
