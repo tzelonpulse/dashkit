@@ -1,6 +1,7 @@
 import { Link, router } from '@inertiajs/react'
 import { useRef, useState } from 'react'
 import { ActionBar } from '../actions/action_bar'
+import { AdminShell } from '../admin_shell'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
@@ -13,10 +14,11 @@ import {
   TableRow,
 } from '../ui/table'
 import { humanizeTitle } from '../title'
-import type { TableColumn, TableSchema } from '../types'
+import type { NavSchema, TableColumn, TableSchema } from '../types'
 
 interface ResourceIndexPageProps {
   table: TableSchema
+  nav?: NavSchema
 }
 
 function visitIndex(table: TableSchema, overrides: Record<string, unknown>) {
@@ -65,7 +67,7 @@ function SortableHeader({ table, column }: { table: TableSchema; column: TableCo
 }
 
 /** One generic list page for every resource. */
-export default function ResourceIndexPage({ table }: ResourceIndexPageProps) {
+export default function ResourceIndexPage({ table, nav }: ResourceIndexPageProps) {
   const [search, setSearch] = useState(table.search ?? '')
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -82,7 +84,8 @@ export default function ResourceIndexPage({ table }: ResourceIndexPageProps) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-6">
+    <AdminShell nav={nav}>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">{humanizeTitle('view', table.resource)}</h1>
         {table.meta.abilities.create && (
@@ -168,6 +171,7 @@ export default function ResourceIndexPage({ table }: ResourceIndexPageProps) {
           </Button>
         </div>
       </div>
-    </div>
+      </div>
+    </AdminShell>
   )
 }

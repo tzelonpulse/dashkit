@@ -6,6 +6,18 @@ import type { IntrospectableValidator } from './schema/hints.ts'
 import { normalizeTransformer, type SerializeFn, type TransformerInput } from './transformer.ts'
 import { normalizeValidator } from './validator.ts'
 
+export interface NavConfig {
+  /** Menu label; defaults to the humanized resource name */
+  label?: string
+  /** Collapasible-group heading the item sits under */
+  group?: string
+  /** Menu position; defaults to registration order */
+  sort?: number
+  /** Server-computed badge (e.g. a pending count), resolved per render */
+  badge?: () => Promise<string | number | null> | string | number | null
+  hidden?: boolean
+}
+
 export interface ResourceConfig<T> {
   /** URL slug and registry key, e.g. "posts" */
   name: string
@@ -17,6 +29,7 @@ export interface ResourceConfig<T> {
   form: () => FormDef[]
   table?: () => ColumnDef[]
   actions?: () => ActionDef<T>[]
+  nav?: NavConfig
   /** Which record property is the identifier. Defaults to "id". */
   idKey?: string
 }
@@ -29,6 +42,7 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   form: () => FormDef[]
   table?: () => ColumnDef[]
   actions?: () => ActionDef<T>[]
+  nav?: NavConfig
   idKey: string
 }
 
@@ -43,6 +57,7 @@ export function defineResource<T = Record<string, unknown>>(
     form: config.form,
     table: config.table,
     actions: config.actions,
+    nav: config.nav,
     idKey: config.idKey ?? 'id',
   }
 }

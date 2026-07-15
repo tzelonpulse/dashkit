@@ -11,6 +11,16 @@ const statusOptions = [
 
 export default defineResource<Comment>({
   name: 'comments',
+  nav: {
+    group: 'Content',
+    sort: 2,
+    // moderation queue size, recomputed per render
+    badge: async () => {
+      const [{ $extras }] = await Comment.query().where('status', 'pending').count('* as total')
+      const pending = Number($extras.total)
+      return pending > 0 ? pending : null
+    },
+  },
   source: new LucidSource(Comment, {
     searchable: ['authorName', 'body'],
     relations: {

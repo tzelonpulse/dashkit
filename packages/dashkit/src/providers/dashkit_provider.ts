@@ -19,6 +19,8 @@ import { UploadService } from '../uploads/upload_service.ts'
 export interface DashkitRouterOptions {
   /** URL prefix for all dashkit routes. Defaults to "/admin". */
   prefix?: string
+  /** Panel title shown in the navigation. Defaults to "Admin". */
+  brand?: string
   /** Middleware stack applied to the whole dashkit route group */
   middleware?: unknown
 }
@@ -62,6 +64,7 @@ export default class DashkitProvider {
     Router.macro('dashkit', function (this: InstanceType<typeof Router>, options: DashkitRouterOptions = {}) {
       const prefix = options.prefix ?? '/admin'
       registry.prefix = prefix
+      if (options.brand) registry.brand = options.brand
 
       const group = this.group(() => {
         // static segments register before "/:resource" so they never match

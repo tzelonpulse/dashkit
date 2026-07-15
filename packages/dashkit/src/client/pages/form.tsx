@@ -1,12 +1,14 @@
 import { router, useForm } from '@inertiajs/react'
 import { ActionBar } from '../actions/action_bar'
+import { AdminShell } from '../admin_shell'
 import { Button } from '../ui/button'
 import { NodeResolver, collectValues } from '../resolver'
 import { humanizeTitle } from '../title'
-import type { FormSchema } from '../types'
+import type { FormSchema, NavSchema } from '../types'
 
 interface ResourceFormPageProps {
   schema: FormSchema
+  nav?: NavSchema
 }
 
 /**
@@ -16,7 +18,7 @@ interface ResourceFormPageProps {
 type FormValues = Record<string, any>
 
 /** One generic page for every resource — no per-resource React. */
-export default function ResourceFormPage({ schema }: ResourceFormPageProps) {
+export default function ResourceFormPage({ schema, nav }: ResourceFormPageProps) {
   const form = useForm<FormValues>(collectValues(schema) as FormValues)
 
   function handleChange(key: string, value: unknown) {
@@ -43,7 +45,8 @@ export default function ResourceFormPage({ schema }: ResourceFormPageProps) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <AdminShell nav={nav}>
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">
           {humanizeTitle(schema.operation, schema.resource, schema.record?.id)}
@@ -69,6 +72,7 @@ export default function ResourceFormPage({ schema }: ResourceFormPageProps) {
           </div>
         )}
       </form>
-    </div>
+      </div>
+    </AdminShell>
   )
 }

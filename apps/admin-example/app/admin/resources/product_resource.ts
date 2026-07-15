@@ -14,6 +14,7 @@ const categoryOptions = [
  */
 export default defineResource({
   name: 'products',
+  nav: { group: 'Catalog' },
   source: new ApiSource(process.env.API_EXAMPLE_URL ?? 'http://localhost:3335/products'),
   transformer: (product) => ({
     name: product.name,

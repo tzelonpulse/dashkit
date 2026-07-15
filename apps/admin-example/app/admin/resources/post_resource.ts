@@ -17,6 +17,7 @@ const blockTypeOptions = [
 
 export default defineResource({
   name: 'posts',
+  nav: { group: 'Content', sort: 1 },
   source: new LucidSource(Post, {
     searchable: ['title'],
     relations: {

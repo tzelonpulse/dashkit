@@ -6,6 +6,9 @@ export class DashkitRegistry {
   /** URL prefix dashkit routes are mounted under; set by router.dashkit() */
   prefix = '/admin'
 
+  /** Panel title shown in the nav; set by router.dashkit() */
+  brand = 'Admin'
+
   register(resources: ResourceDefinition<any>[]): void {
     for (const resource of resources) {
       this.#resources.set(resource.name, resource)
@@ -24,5 +27,9 @@ export class DashkitRegistry {
 
   has(name: string): boolean {
     return this.#resources.has(name)
+  }
+
+  all(): ResourceDefinition<any>[] {
+    return [...this.#resources.values()]
   }
 }

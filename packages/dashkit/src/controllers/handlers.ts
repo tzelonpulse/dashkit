@@ -9,6 +9,7 @@ import type { ResourceDefinition } from '../define_resource.ts'
 import { FieldDef, RepeaterDef, type FormDef } from '../fields.ts'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildForm } from '../schema/builder.ts'
+import { buildNav } from '../schema/nav_builder.ts'
 import { buildTable } from '../schema/table_builder.ts'
 import type { UploadService } from '../uploads/upload_service.ts'
 
@@ -34,6 +35,13 @@ function flashSuccess(ctx: HttpContext, message: string) {
   const session = (ctx as HttpContext & { session?: { flash(key: string, value: string): void } })
     .session
   session?.flash('success', message)
+}
+
+/** Nav rides every full page render; reactive partial reloads skip it. */
+async function navProps(registry: DashkitRegistry) {
+  return {
+    nav: await buildNav(registry.all(), { prefix: registry.prefix, brand: registry.brand }),
+  }
 }
 
 function labelFor(resourceName: string): string {
@@ -223,7 +231,7 @@ export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
     prefix: registry.prefix,
   })
 
-  return inertiaOf(ctx).render('dashkit/index', { table })
+  return inertiaOf(ctx).render('dashkit/index', { table, ...(await navProps(registry)) })
 }
 
 export async function handleCreate(ctx: HttpContext, registry: DashkitRegistry) {
@@ -238,7 +246,7 @@ export async function handleCreate(ctx: HttpContext, registry: DashkitRegistry) 
     prefix: registry.prefix,
   })
 
-  return inertiaOf(ctx).render('dashkit/form', { schema })
+  return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry)) })
 }
 
 export async function handleStore(
@@ -278,7 +286,7 @@ export async function handleShow(ctx: HttpContext, registry: DashkitRegistry) {
     prefix: registry.prefix,
   })
 
-  return inertiaOf(ctx).render('dashkit/form', { schema })
+  return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry)) })
 }
 
 export async function handleDestroy(ctx: HttpContext, registry: DashkitRegistry) {
@@ -320,7 +328,7 @@ export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {
     prefix: registry.prefix,
   })
 
-  return inertiaOf(ctx).render('dashkit/form', { schema })
+  return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry)) })
 }
 
 export async function handleUpdate(

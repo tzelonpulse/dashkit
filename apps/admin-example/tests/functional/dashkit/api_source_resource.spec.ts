@@ -76,6 +76,7 @@ test.group('Dashkit resource over ApiSource (no Lucid anywhere)', (group) => {
     dashkit.register([
       defineResource({
         name: 'products-test',
+        nav: { hidden: true },
         source: new ApiSource(`http://127.0.0.1:${port}/products`),
         transformer: (product) => ({ name: product.name, category: product.category }),
         validator: vine.object({

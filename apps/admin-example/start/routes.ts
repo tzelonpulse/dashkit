@@ -29,4 +29,4 @@ router
   })
   .use(middleware.auth())
 
-router.dashkit({ prefix: '/admin', middleware: middleware.auth() })
+router.dashkit({ prefix: '/admin', brand: 'Dashkit Demo', middleware: middleware.auth() })

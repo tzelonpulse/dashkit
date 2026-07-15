@@ -20,7 +20,11 @@ export { field, repeater, section, FieldDef, RepeaterDef, humanize } from './fie
 export type { FieldType, FormDef, SectionDef, GetFn, VisiblePredicate } from './fields.ts'
 
 export { defineResource } from './define_resource.ts'
-export type { ResourceConfig, ResourceDefinition } from './define_resource.ts'
+export type { NavConfig, ResourceConfig, ResourceDefinition } from './define_resource.ts'
+
+export { buildNav } from './schema/nav_builder.ts'
+export type { BuildNavOptions } from './schema/nav_builder.ts'
+export type { NavItem, NavSchema } from './schema/nav_types.ts'
 
 export { action, ActionDef } from './actions.ts'
 export type {
