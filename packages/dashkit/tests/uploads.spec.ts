@@ -1,0 +1,118 @@
+import { mkdtemp, readFile, writeFile, access, mkdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from '@japa/runner'
+import { UploadService } from '../src/index.ts'
+
+async function makeService(ttlMs = 60_000) {
+  const root = await mkdtemp(join(tmpdir(), 'dashkit-uploads-'))
+  return {
+    service: new UploadService({
+      tmpDir: join(root, 'tmp'),
+      permanentDir: join(root, 'files'),
+      ttlMs,
+    }),
+    root,
+  }
+}
+
+async function exists(path: string) {
+  try {
+    await access(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+test.group('UploadService', () => {
+  test('store issues a token and keeps sidecar metadata; info() reads it back', async ({
+    assert,
+  }) => {
+    const { service, root } = await makeService()
+    await mkdir(join(root, 'incoming'), { recursive: true })
+    const incoming = join(root, 'incoming', 'photo.jpg')
+    await writeFile(incoming, 'fake-image-bytes')
+
+    const stored = await service.store(incoming, {
+      name: 'photo.jpg',
+      mime: 'image/jpeg',
+      size: 16,
+    })
+
+    assert.match(stored.token, /^upl_/)
+    assert.isTrue(service.isTempToken(stored.token))
+    assert.isFalse(service.isTempToken('avatars/abc.jpg'))
+
+    const info = await service.info(stored.token)
+    assert.equal(info?.name, 'photo.jpg')
+    assert.equal(info?.mime, 'image/jpeg')
+    assert.isTrue(await exists(info!.path))
+  })
+
+  test('promote moves temp → permanent, returns the key, and is a no-op on permanent keys', async ({
+    assert,
+  }) => {
+    const { service, root } = await makeService()
+    await mkdir(join(root, 'incoming'), { recursive: true })
+    const incoming = join(root, 'incoming', 'photo.jpg')
+    await writeFile(incoming, 'fake-image-bytes')
+    const stored = await service.store(incoming, {
+      name: 'photo.jpg',
+      mime: 'image/jpeg',
+      size: 16,
+    })
+
+    const key = await service.promote(stored.token, { dir: 'avatars' })
+
+    assert.match(key, /^avatars\//)
+    assert.equal(await readFile(join(root, 'files', key), 'utf-8'), 'fake-image-bytes')
+    // temp metadata gone → token no longer resolvable
+    assert.isNull(await service.info(stored.token))
+
+    // permanent keys pass through untouched (unchanged on edit)
+    assert.equal(await service.promote(key, { dir: 'avatars' }), key)
+  })
+
+  test('promote throws loudly for an unknown or expired token', async ({ assert }) => {
+    const { service } = await makeService()
+    await assert.rejects(() => service.promote('upl_nonsense', { dir: 'avatars' }))
+  })
+
+  test('pruneExpired deletes expired temp files, keeps fresh ones', async ({ assert }) => {
+    const { service, root } = await makeService(50)
+    await mkdir(join(root, 'incoming'), { recursive: true })
+    const oldFile = join(root, 'incoming', 'old.jpg')
+    await writeFile(oldFile, 'old')
+    const expired = await service.store(oldFile, { name: 'old.jpg', mime: 'image/jpeg', size: 3 })
+
+    await new Promise((resolve) => setTimeout(resolve, 80))
+
+    const freshFile = join(root, 'incoming', 'fresh.jpg')
+    await writeFile(freshFile, 'fresh')
+    const fresh = await service.store(freshFile, {
+      name: 'fresh.jpg',
+      mime: 'image/jpeg',
+      size: 5,
+    })
+
+    const pruned = await service.pruneExpired()
+
+    assert.equal(pruned, 1)
+    assert.isNull(await service.info(expired.token))
+    assert.isNotNull(await service.info(fresh.token))
+  })
+
+  test('remove deletes a permanent file by key', async ({ assert }) => {
+    const { service, root } = await makeService()
+    await mkdir(join(root, 'incoming'), { recursive: true })
+    const incoming = join(root, 'incoming', 'photo.jpg')
+    await writeFile(incoming, 'bytes')
+    const stored = await service.store(incoming, { name: 'p.jpg', mime: 'image/jpeg', size: 5 })
+    const key = await service.promote(stored.token, { dir: 'avatars' })
+
+    await service.remove(key)
+
+    assert.isFalse(await exists(join(root, 'files', key)))
+  })
+})

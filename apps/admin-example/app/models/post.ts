@@ -22,6 +22,9 @@ export default class Post extends BaseModel {
   @column()
   declare authorId: number | null
 
+  @column()
+  declare coverImage: string | null
+
   @column({
     prepare: (value: unknown) => (value == null ? null : JSON.stringify(value)),
     consume: (value: string | null) => (value ? JSON.parse(value) : []),

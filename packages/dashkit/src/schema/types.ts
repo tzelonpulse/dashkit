@@ -75,6 +75,15 @@ export interface RepeaterNode extends FieldNodeBase {
   value: Array<Record<string, unknown>>
 }
 
+export interface FileNode extends FieldNodeBase {
+  type: 'file'
+  /** value is ALWAYS a string (temp token or permanent key) or null — §11.2 */
+  valuePreviewUrl: string | null
+  accept?: string[]
+  maxSizeKb?: number
+  upload: { endpoint: string }
+}
+
 export type FieldNode =
   | TextNode
   | TextareaNode
@@ -82,6 +91,7 @@ export type FieldNode =
   | DatetimeNode
   | RelationSelectNode
   | RepeaterNode
+  | FileNode
 
 export interface SectionNode {
   type: 'section'

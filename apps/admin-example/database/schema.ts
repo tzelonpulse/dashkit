@@ -27,7 +27,7 @@ export class CommentSchema extends BaseModel {
 }
 
 export class PostSchema extends BaseModel {
-  static $columns = ['authorId', 'blocks', 'body', 'createdAt', 'id', 'publishedAt', 'status', 'title', 'updatedAt'] as const
+  static $columns = ['authorId', 'blocks', 'body', 'coverImage', 'createdAt', 'id', 'publishedAt', 'status', 'title', 'updatedAt'] as const
   $columns = PostSchema.$columns
   @column()
   declare authorId: number | null
@@ -35,6 +35,8 @@ export class PostSchema extends BaseModel {
   declare blocks: any | null
   @column()
   declare body: string | null
+  @column()
+  declare coverImage: string | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column({ isPrimary: true })

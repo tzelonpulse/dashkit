@@ -7,6 +7,7 @@ export type {
   ActionSpec,
   DatetimeNode,
   FieldNode,
+  FileNode,
   FormSchema,
   LayoutNode,
   OptionSpec,

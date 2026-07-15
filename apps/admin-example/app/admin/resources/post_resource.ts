@@ -35,6 +35,12 @@ export default defineResource({
         .label('Publish at')
         .visibleWhen((get) => get('status') === 'published'),
       field.relation('authorId').label('Author').searchable(),
+      field
+        .file('coverImage')
+        .label('Cover image')
+        .accept(['image/png', 'image/jpeg'])
+        .maxSizeKb(5120)
+        .span(2),
     ]),
     repeater('blocks', [
       field.select('type').options(blockTypeOptions),

@@ -24,6 +24,8 @@ interface BuildContext {
   source: DataSource<any>
   /** e.g. "/admin/posts" */
   base: string
+  /** e.g. "/admin" — for resource-agnostic urls (uploads, files) */
+  prefix: string
   /** Needed by repeaters to derive template hints from the array items schema */
   validator?: IntrospectableValidator
 }
@@ -45,6 +47,7 @@ export async function buildForm<T>(
     reloadOn: [],
     source: resource.source,
     base,
+    prefix: trimTrailingSlash(prefix),
     validator: resource.validator,
   }
 
@@ -69,7 +72,9 @@ export async function buildForm<T>(
           : { method: 'put', url: `${base}/${recordId}` },
       reloadOn: context.reloadOn,
       abilities: { update: true },
-      actions: record ? await buildActionSpecs(resource, record, base, resource.source) : [],
+      actions: record
+        ? await buildActionSpecs(resource, record, base, context.prefix, resource.source)
+        : [],
     },
   }
 }
@@ -83,12 +88,13 @@ export async function buildActionSpecs<T>(
   resource: ResourceDefinition<T>,
   record: T,
   base: string,
+  prefix: string,
   source: DataSource<T>
 ): Promise<ActionSpec[]> {
   const specs: ActionSpec[] = []
 
   for (const def of resource.actions?.() ?? []) {
-    specs.push(await buildActionSpec(def, base, { record, source }))
+    specs.push(await buildActionSpec(def, base, prefix, { record, source }))
   }
 
   return specs
@@ -97,6 +103,7 @@ export async function buildActionSpecs<T>(
 export async function buildActionSpec<T>(
   def: ActionDef<T>,
   base: string,
+  prefix: string,
   binding?: { record: T; source: DataSource<T> }
 ): Promise<ActionSpec> {
   const spec: ActionSpec = {
@@ -116,6 +123,7 @@ export async function buildActionSpec<T>(
       reloadOn: [],
       source: binding.source,
       base,
+      prefix,
     }
 
     const form: SchemaNode[] = []
@@ -208,6 +216,15 @@ async function buildFieldNode(def: FieldDef, context: BuildContext): Promise<Fie
         minChars: def.minCharsValue,
         debounceMs: def.debounceMsValue,
       },
+    }),
+    ...(def.type === 'file' && {
+      valuePreviewUrl:
+        typeof value === 'string' && value !== '' && !value.startsWith('upl_')
+          ? `${context.prefix}/files/${value}`
+          : null,
+      ...(def.acceptList !== undefined && { accept: def.acceptList }),
+      ...(def.maxSizeKbValue !== undefined && { maxSizeKb: def.maxSizeKbValue }),
+      upload: { endpoint: `${context.prefix}/uploads` },
     }),
     visible: def.visiblePredicate ? Boolean(def.visiblePredicate(get)) : true,
     reactive: def.isReactive,

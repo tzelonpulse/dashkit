@@ -1,4 +1,5 @@
 import { DatetimeField } from './fields/datetime_field'
+import { FileField } from './fields/file_field'
 import { RelationSelectField } from './fields/relation_select_field'
 import { RepeaterField } from './fields/repeater_field'
 import { SelectField } from './fields/select_field'
@@ -24,6 +25,7 @@ export const FIELD_REGISTRY: FieldRegistry = {
   datetime: DatetimeField,
   'relation-select': RelationSelectField,
   repeater: RepeaterField,
+  file: FileField,
 }
 
 export const LAYOUT_REGISTRY: LayoutRegistry = {

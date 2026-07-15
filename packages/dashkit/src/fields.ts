@@ -3,7 +3,7 @@ import type { OptionSpec } from './schema/types.ts'
 export type GetFn = (key: string) => unknown
 export type VisiblePredicate = (get: GetFn) => boolean
 
-export type FieldType = 'text' | 'textarea' | 'select' | 'datetime' | 'relation-select'
+export type FieldType = 'text' | 'textarea' | 'select' | 'datetime' | 'relation-select' | 'file'
 
 /**
  * Chainable definition for a single field. This is pure data + server-side
@@ -18,6 +18,8 @@ export class FieldDef {
   isSearchable = false
   minCharsValue = 1
   debounceMsValue = 250
+  acceptList?: string[]
+  maxSizeKbValue?: number
 
   constructor(
     readonly type: FieldType,
@@ -63,6 +65,18 @@ export class FieldDef {
 
   debounceMs(ms: number): this {
     this.debounceMsValue = ms
+    return this
+  }
+
+  /** file: accepted mime types, e.g. ['image/png', 'image/jpeg'] */
+  accept(mimes: string[]): this {
+    this.acceptList = mimes
+    return this
+  }
+
+  /** file: client-side size hint; the server enforces its own limit */
+  maxSizeKb(kb: number): this {
+    this.maxSizeKbValue = kb
     return this
   }
 }
@@ -130,6 +144,7 @@ export const field = {
   select: (key: string) => new FieldDef('select', key),
   datetime: (key: string) => new FieldDef('datetime', key),
   relation: (key: string) => new FieldDef('relation-select', key),
+  file: (key: string) => new FieldDef('file', key),
 }
 
 export function section(

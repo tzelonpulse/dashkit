@@ -44,7 +44,7 @@ export async function buildTable<T>(
   const actions: ActionSpec[] = []
   for (const def of resource.actions?.() ?? []) {
     if (def.formDefs) continue
-    actions.push(await buildActionSpec(def, base))
+    actions.push(await buildActionSpec(def, base, trimTrailingSlash(prefix)))
   }
 
   return {

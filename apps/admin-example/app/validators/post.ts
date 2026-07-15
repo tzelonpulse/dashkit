@@ -12,6 +12,8 @@ export const postValidator = vine.object({
     })
     .nullable(),
   authorId: vine.number().positive().nullable().optional(),
+  // temp token (upl_…) or permanent key — always a string (§11.2)
+  coverImage: vine.string().nullable().optional(),
   blocks: vine
     .array(
       vine.object({

@@ -1,3 +1,6 @@
+export { UploadService } from './uploads/upload_service.ts'
+export type { StoredUpload, TempUploadInfo, UploadServiceConfig } from './uploads/upload_service.ts'
+
 export { DashkitRegistry } from './registry.ts'
 export type { DashkitRouterOptions } from './providers/dashkit_provider.ts'
 
@@ -43,6 +46,7 @@ export type {
   ActionSpec,
   DatetimeNode,
   FieldNode,
+  FileNode,
   FormSchema,
   LayoutNode,
   OptionSpec,

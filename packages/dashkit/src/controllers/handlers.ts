@@ -1,10 +1,16 @@
+import { createReadStream } from 'node:fs'
+import { normalize } from 'node:path'
+import { stat } from 'node:fs/promises'
 import type { HttpContext } from '@adonisjs/core/http'
 // Type-only side effect: applies the HttpRequest.validateUsing augmentation
 import type {} from '@adonisjs/core/providers/vinejs_provider'
 import type { ActionResult, ToastSpec } from '../actions.ts'
+import type { ResourceDefinition } from '../define_resource.ts'
+import { FieldDef, RepeaterDef, type FormDef } from '../fields.ts'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildForm } from '../schema/builder.ts'
 import { buildTable } from '../schema/table_builder.ts'
+import type { UploadService } from '../uploads/upload_service.ts'
 
 /**
  * Local structural type for ctx.inertia so dashkit compiles against any
@@ -17,6 +23,108 @@ interface InertiaLike {
 
 function inertiaOf(ctx: HttpContext): InertiaLike {
   return (ctx as HttpContext & { inertia: InertiaLike }).inertia
+}
+
+/** Top-level file-field keys of a resource's form (repeater rows: deferred) */
+function fileFieldKeys(resource: ResourceDefinition<any>): string[] {
+  const keys: string[] = []
+
+  function walk(defs: FormDef[]) {
+    for (const def of defs) {
+      if (def instanceof FieldDef) {
+        if (def.type === 'file') keys.push(def.key)
+      } else if (!(def instanceof RepeaterDef)) {
+        walk(def.children)
+      }
+    }
+  }
+
+  walk(resource.form())
+  return keys
+}
+
+/**
+ * Promote temp tokens in the validated payload to permanent keys (§11.5).
+ * Runs after validation, before persist. Returns the old keys to delete
+ * once the persist succeeds (explicit replace/remove — never GC, §11.6).
+ */
+async function promoteFileFields(
+  resource: ResourceDefinition<any>,
+  payload: Record<string, unknown>,
+  uploads: UploadService,
+  existing?: Record<string, unknown> | null
+): Promise<string[]> {
+  const staleKeys: string[] = []
+
+  for (const key of fileFieldKeys(resource)) {
+    if (!(key in payload)) continue
+    const next = payload[key]
+    const previous = existing?.[key]
+
+    if (typeof next === 'string' && uploads.isTempToken(next)) {
+      payload[key] = await uploads.promote(next, { dir: resource.name })
+    }
+
+    if (typeof previous === 'string' && previous !== '' && previous !== payload[key]) {
+      staleKeys.push(previous)
+    }
+  }
+
+  return staleKeys
+}
+
+/** POST :prefix/uploads — out-of-band multipart; the form only ever sees the token */
+export async function handleUpload(ctx: HttpContext, uploads: UploadService) {
+  const file = ctx.request.file('file', { size: '25mb' })
+  if (!file || !file.tmpPath) {
+    return ctx.response.badRequest({ message: 'Expected a single "file" upload' })
+  }
+
+  // opportunistic sweep — cancelled forms need no cleanup code (§11.4)
+  uploads.pruneExpired().catch(() => {})
+
+  const auth = (ctx as HttpContext & { auth?: { user?: { id: string | number } } }).auth
+  const stored = await uploads.store(file.tmpPath, {
+    name: file.clientName,
+    mime: `${file.type ?? 'application'}/${file.subtype ?? 'octet-stream'}`,
+    size: file.size,
+    userId: auth?.user?.id,
+  })
+
+  const prefix = ctx.request.url().replace(/\/uploads$/, '')
+  return ctx.response.json({
+    ...stored,
+    previewUrl: `${prefix}/uploads/${stored.token}/preview`,
+  })
+}
+
+/** GET :prefix/uploads/:token/preview — stream a temp upload back */
+export async function handleUploadPreview(ctx: HttpContext, uploads: UploadService) {
+  const info = await uploads.info(ctx.params.token)
+  if (!info) {
+    return ctx.response.notFound({ message: 'Unknown or expired upload token' })
+  }
+
+  // temp files are stored extension-less, so download() can't infer the
+  // type — stream with the mime recorded at upload time
+  ctx.response.header('content-type', info.mime)
+  return ctx.response.stream(createReadStream(info.path))
+}
+
+/** GET :prefix/files/* — serve a promoted file by its permanent key */
+export async function handleFile(ctx: HttpContext, uploads: UploadService) {
+  const key = normalize((ctx.params['*'] as string[]).join('/'))
+  if (key.startsWith('..') || key.startsWith('/')) {
+    return ctx.response.badRequest({ message: 'Invalid file key' })
+  }
+
+  const path = uploads.absolutePathFor(key)
+  const exists = await stat(path).catch(() => null)
+  if (!exists) {
+    return ctx.response.notFound({ message: 'File not found' })
+  }
+
+  return ctx.response.download(path)
 }
 
 /**
@@ -117,11 +225,19 @@ export async function handleCreate(ctx: HttpContext, registry: DashkitRegistry) 
   return inertiaOf(ctx).render('dashkit/form', { schema })
 }
 
-export async function handleStore(ctx: HttpContext, registry: DashkitRegistry) {
+export async function handleStore(
+  ctx: HttpContext,
+  registry: DashkitRegistry,
+  uploads: UploadService
+) {
   const resource = registry.get(ctx.params.resource)
 
-  const payload = await ctx.request.validateUsing(resource.validator as any)
-  const record = await resource.source.create(payload as Record<string, unknown>)
+  const payload = (await ctx.request.validateUsing(resource.validator as any)) as Record<
+    string,
+    unknown
+  >
+  await promoteFileFields(resource, payload, uploads)
+  const record = await resource.source.create(payload)
   const id = (record as Record<string, unknown>)[resource.idKey]
 
   return ctx.response
@@ -189,12 +305,33 @@ export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {
   return inertiaOf(ctx).render('dashkit/form', { schema })
 }
 
-export async function handleUpdate(ctx: HttpContext, registry: DashkitRegistry) {
+export async function handleUpdate(
+  ctx: HttpContext,
+  registry: DashkitRegistry,
+  uploads: UploadService
+) {
   const resource = registry.get(ctx.params.resource)
 
   // VineJS is the validation authority — schema hints were advisory only
-  const payload = await ctx.request.validateUsing(resource.validator as any)
-  await resource.source.update(ctx.params.id, payload as Record<string, unknown>)
+  const payload = (await ctx.request.validateUsing(resource.validator as any)) as Record<
+    string,
+    unknown
+  >
+
+  const existing = await resource.source.find(ctx.params.id)
+  const staleKeys = await promoteFileFields(
+    resource,
+    payload,
+    uploads,
+    existing ? resource.serialize(existing) : null
+  )
+
+  await resource.source.update(ctx.params.id, payload)
+
+  // only after a successful persist do replaced/removed files get deleted
+  for (const key of staleKeys) {
+    await uploads.remove(key)
+  }
 
   return ctx.response
     .redirect()

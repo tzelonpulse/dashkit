@@ -4,13 +4,17 @@ import {
   handleCreate,
   handleDestroy,
   handleEdit,
+  handleFile,
   handleIndex,
   handleRelationOptions,
   handleShow,
   handleStore,
   handleUpdate,
+  handleUpload,
+  handleUploadPreview,
 } from '../controllers/handlers.ts'
 import { DashkitRegistry } from '../registry.ts'
+import { UploadService } from '../uploads/upload_service.ts'
 
 export interface DashkitRouterOptions {
   /** URL prefix for all dashkit routes. Defaults to "/admin". */
@@ -22,6 +26,7 @@ export interface DashkitRouterOptions {
 declare module '@adonisjs/core/types' {
   interface ContainerBindings {
     'dashkit.registry': DashkitRegistry
+    'dashkit.uploads': UploadService
   }
 }
 
@@ -31,15 +36,27 @@ declare module '@adonisjs/core/http' {
   }
 }
 
+const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000
+
 export default class DashkitProvider {
   constructor(protected app: ApplicationService) {}
 
   register() {
     this.app.container.singleton('dashkit.registry', () => new DashkitRegistry())
+    this.app.container.singleton(
+      'dashkit.uploads',
+      () =>
+        new UploadService({
+          tmpDir: this.app.tmpPath('dashkit_uploads'),
+          permanentDir: this.app.makePath('storage/uploads'),
+          ttlMs: UPLOAD_TTL_MS,
+        })
+    )
   }
 
   async boot() {
     const registry = await this.app.container.make('dashkit.registry')
+    const uploads = await this.app.container.make('dashkit.uploads')
     const { Router } = await import('@adonisjs/core/http')
 
     Router.macro('dashkit', function (this: InstanceType<typeof Router>, options: DashkitRouterOptions = {}) {
@@ -47,6 +64,14 @@ export default class DashkitProvider {
       registry.prefix = prefix
 
       const group = this.group(() => {
+        // static segments register before "/:resource" so they never match
+        // as a resource name
+        this.post('/uploads', (ctx) => handleUpload(ctx, uploads)).as('dashkit.upload')
+        this.get('/uploads/:token/preview', (ctx) => handleUploadPreview(ctx, uploads)).as(
+          'dashkit.uploadPreview'
+        )
+        this.get('/files/*', (ctx) => handleFile(ctx, uploads)).as('dashkit.file')
+
         this.get('/:resource', (ctx) => handleIndex(ctx, registry)).as('dashkit.index')
         // "/create" and "/rel/*" must register before "/:id" routes
         this.get('/:resource/create', (ctx) => handleCreate(ctx, registry)).as('dashkit.create')
@@ -56,10 +81,12 @@ export default class DashkitProvider {
         this.post('/:resource/actions/:name', (ctx) => handleAction(ctx, registry)).as(
           'dashkit.action'
         )
-        this.post('/:resource', (ctx) => handleStore(ctx, registry)).as('dashkit.store')
+        this.post('/:resource', (ctx) => handleStore(ctx, registry, uploads)).as('dashkit.store')
         this.get('/:resource/:id', (ctx) => handleShow(ctx, registry)).as('dashkit.show')
         this.get('/:resource/:id/edit', (ctx) => handleEdit(ctx, registry)).as('dashkit.edit')
-        this.put('/:resource/:id', (ctx) => handleUpdate(ctx, registry)).as('dashkit.update')
+        this.put('/:resource/:id', (ctx) => handleUpdate(ctx, registry, uploads)).as(
+          'dashkit.update'
+        )
         this.delete('/:resource/:id', (ctx) => handleDestroy(ctx, registry)).as('dashkit.destroy')
       }).prefix(prefix)
 
