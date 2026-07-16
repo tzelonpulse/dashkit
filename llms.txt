@@ -1,0 +1,31 @@
+# dashkit
+
+> Filament-inspired admin panel toolkit for AdonisJS v7 + Inertia (React) + shadcn/Tailwind v4. A Resource is data: one declarative file per entity; the server builds JSON schemas (FormSchema/TableSchema/NavSchema); one generic React resolver renders them. Data sources are an interface (Lucid ORM or remote REST — identical CRUD).
+
+## Docs
+
+- [Docs index](docs/README.md): table of contents + orientation for agents
+- [Getting started](docs/getting-started.md): install from git, provider/routes/CSS/pages wiring, first resource
+- [Resources](docs/resources.md): defineResource anatomy — source, transformer, validator, nav, authorize
+- [Forms & fields](docs/forms.md): 12 field types, sections, server-side visibleWhen, reactive reloads, validation hints
+- [Tables](docs/tables.md): columns, sort/search/filters/pagination, row selection — server-driven, URL-addressable
+- [Actions](docs/actions.md): plain/confirm/modal-form/bulk actions, ActionContext, JSON ActionResult
+- [Data sources](docs/data-sources.md): the DataSource contract, LucidSource, ApiSource REST conventions, custom sources
+- [Authorization](docs/authorization.md): authorize hook, bouncerPolicy, ability vocabulary, enforcement model
+- [Navigation](docs/navigation.md): sidebar groups, sort, live badges, brand
+- [File uploads](docs/uploads.md): upload-first/token/promote lifecycle, endpoints, storage layout
+- [Architecture](docs/architecture.md): schema contracts (JSON shapes), request flow, full endpoint table, client registries, extension points
+
+## Reference
+
+- [Filament gap analysis](docs/filament-gap-analysis.md): researched feature map vs Filament v5; the roadmap
+- [README](README.md): install + integration quick reference
+
+## Code orientation
+
+- packages/dashkit/src: library server half (schema builders, handlers, sources, uploads, provider)
+- packages/dashkit/src/client: library client half (uncompiled TSX; registries, pages, vendored shadcn)
+- packages/dashkit/src/schema/types.ts: FormSchema/node type definitions (source of truth for shapes)
+- apps/admin-example/app/admin/resources: three complete working resource definitions (Lucid ×2, API ×1)
+- apps/admin-example/tests: functional + browser suites — executable behavior specification
+- apps/api-example: reference REST upstream for ApiSource

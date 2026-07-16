@@ -35,6 +35,10 @@ Data sources are an interface, not an assumption: `LucidSource` (Lucid ORM) and 
 (remote REST) drive **identical** CRUD/validation/pagination — everything below `source`
 is byte-for-byte the same.
 
+## Documentation
+
+Full guides live in [`docs/`](docs/README.md) — getting started, resources, forms, tables, actions, data sources, authorization, navigation, uploads, and an [architecture deep-dive](docs/architecture.md) covering the schema contracts and extension points. Agents: start from [`llms.txt`](llms.txt).
+
 ## Repo layout
 
 | Path | What |

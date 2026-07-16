@@ -1,0 +1,90 @@
+# Forms & fields
+
+The resource's `form: () => FormDef[]` declares the create/edit/view UI. The server compiles it (plus the record and validator) into a `FormSchema` JSON; the client's `NodeResolver` maps each node to a shadcn component. The **same definition** renders three ways: editable form (create/edit), and a read-only infolist (view).
+
+## Field types
+
+```ts
+import { field, repeater, section } from 'dashkit'
+```
+
+| Factory | Renders as | Value | Extra chainables |
+|---|---|---|---|
+| `field.text(key)` | Input | string | — |
+| `field.textarea(key)` | Textarea | string | — |
+| `field.select(key)` | Select | string | `.options([{value,label}])` |
+| `field.datetime(key)` | datetime-local input | ISO-ish string \| null | — |
+| `field.relation(key)` | async-search combobox | related id | `.searchable()` `.minChars(n)` `.debounceMs(ms)` — see below |
+| `field.file(key)` | file picker + preview | upload token or permanent key (string) \| null | `.accept(mimes[])` `.maxSizeKb(n)` — see [uploads](uploads.md) |
+| `field.checkbox(key)` | inline checkbox | boolean | — |
+| `field.toggle(key)` | switch | boolean | — |
+| `field.radio(key)` | radio group | string | `.options([...])` |
+| `field.checkboxList(key)` | checkbox list | array of option values | `.options([...])` |
+| `field.hidden(key)` | nothing (value rides form state and submits) | anything JSON-safe | — |
+| `repeater(key, children)` | add/remove/reorder row cards | array of row objects | `.min(n)` `.max(n)` `.reorderable()` `.itemLabel(field, fallback)` |
+
+Common chainables on every field: `.label('…')` (default: humanized key — camelCase and snake_case both split), `.span(n)` (grid columns inside a section), `.reactive()`, `.visibleWhen(get => …)`.
+
+## Layout
+
+```ts
+form: () => [
+  section('Content', { columns: 2 }, [
+    field.text('title').span(2),        // spans both columns
+    field.select('status').options(statusOptions),
+    field.datetime('publishedAt'),
+  ]),
+  repeater('blocks', [ /* row template fields */ ])
+    .label('Content blocks').max(20).reorderable().itemLabel('heading', 'Block'),
+]
+```
+
+`section(label, { columns?, key? }, children)` renders a Card with a CSS grid. Sections may nest fields and repeaters.
+
+## Visibility & reactivity — the core mechanic
+
+Conditional logic lives **on the server**, as real closures — never shipped to the browser:
+
+```ts
+field.select('status').options(statusOptions).reactive(),
+field.datetime('publishedAt')
+  .visibleWhen((get) => get('status') === 'published'),
+```
+
+- `visibleWhen(get => boolean)` is evaluated every time the schema is built. `get(key)` reads the current form state (falling back to the record's values).
+- `.reactive()` marks a field so that changing it triggers `router.reload({ only: ['schema'], data: currentValues })` — a light Inertia partial reload. The server re-evaluates every `visibleWhen` against the in-flight values and returns a fresh schema. Local form state survives the swap.
+
+Cost: one JSON round-trip per reactive change. Keep `.reactive()` on discrete inputs (selects, toggles); avoid it on free-text fields.
+
+## Validation
+
+The resource `validator` (VineJS) is the **single authority** — the server always validates on submit. From it, dashkit derives advisory client hints (`required`, `minLength`, `maxLength`, `min`, `max`, `pattern`) via Vine's official `toJSONSchema()`, so fields show required markers and maxlength caps without a second schema.
+
+- Raw `vine.object({...})` or pre-compiled `vine.compile(...)` both work.
+- Repeater rows validate through `vine.array(vine.object({...}))`; errors come back path-keyed (`blocks.0.heading`) and dashkit surfaces each on the right row's field.
+- Gotchas: a form always submits **all** keys, so a nullable-but-omittable field needs `.nullable().optional()`; `vine.date()` custom formats need dayjs-escaped literals (`'YYYY-MM-DD[T]HH:mm'` for datetime-local values).
+
+## relation-select
+
+The async relation field never joins — it asks the source two questions:
+
+```ts
+field.relation('authorId').label('Author').searchable()
+```
+
+1. **Search**: typing hits `GET :prefix/:resource/rel/authorId?q=…` → `source.options(field, query)` (SQL `whereILike` for Lucid, upstream query for APIs). The client never filters (`shouldFilter={false}`) — options never ship in bulk.
+2. **Display**: at schema build time the server resolves `valueLabel` via `source.optionLabel(field, value)`, so first paint shows "Jordan Vaz", never `7`.
+
+`LucidSource` needs to know the related model per field — see [data-sources](data-sources.md#relations).
+
+## Repeaters
+
+The repeater's value is a **clean indexed array** of row objects — no synthetic ids ever serialize. React row identity uses sidecar keys held purely in component state, so reordering can't corrupt values. Row edits are pure client state (no server chatter until submit). Persistence is the source's decision — the reference setup stores a JSON column via Lucid `prepare`/`consume`.
+
+## View mode (infolist)
+
+The same definition renders the `GET /:resource/:id` page as formatted read-only entries: selects/radios show the option **label** as a badge, booleans show Yes/No badges, checkbox-lists show label chips, relations show `valueLabel`, files show the image preview, repeaters show row cards, hidden fields show nothing.
+
+## Adding a custom field type
+
+Three registrations (see [architecture](architecture.md#extension-points)): a server node type + DSL factory, an input renderer in `FIELD_REGISTRY`, a display entry in `DISPLAY_REGISTRY`.

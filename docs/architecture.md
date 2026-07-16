@@ -1,0 +1,160 @@
+# Architecture
+
+How dashkit actually works — the contracts, the flows, and the extension points. If you're modifying or extending the library, start here. Source of truth for every shape: `packages/dashkit/src/schema/types.ts`, `schema/table_types.ts`, `schema/nav_types.ts`, `actions.ts`, `data_source/types.ts`.
+
+## The bet
+
+A Resource is **data**. The server compiles a declarative definition into JSON schemas; one generic client resolver renders them. Consequences:
+
+- Adding a field type grows the surface **linearly**: one server node descriptor + one input renderer + one display entry. Nothing else changes.
+- All conditional logic (`visibleWhen`, badges, abilities) runs server-side as real closures — nothing is ever compiled to a client rule DSL.
+- The client is intentionally thin: it renders schemas, holds form state, and reports interactions back over ordinary Inertia/HTTP.
+
+## Request → render flow (edit page)
+
+```
+GET /admin/posts/7/edit
+  └─ router macro → handleEdit(ctx, registry)
+       ├─ registry.get('posts')            ← resources registered in start/dashkit.ts
+       ├─ resource.source.find(7)          ← Lucid OR API, same call
+       ├─ authorize('update', record)      ← 403 gate
+       ├─ buildForm(resource, { operation:'edit', record, input?, can })
+       │    ├─ resource.serialize(record)  ← transformer → JSON-safe value map
+       │    ├─ deriveHints(validator)      ← Vine toJSONSchema → required/min/max
+       │    ├─ walk form() defs → nodes    ← visibleWhen evaluated HERE
+       │    └─ meta: submit url, reloadOn, abilities, filtered ActionSpecs
+       └─ inertia.render('dashkit/form', { schema, nav })
+            └─ client ResourceFormPage → NodeResolver → FIELD_REGISTRY[node.type]
+```
+
+**Reactive round-trip:** a change to a field in `meta.reloadOn` fires `router.reload({ only: ['schema'], data: currentValues })` — a GET back to the same URL with form state as query params. `handleEdit` passes them as `input`; `visibleWhen` re-evaluates against them; Inertia swaps only the `schema` prop. Local form state (React) survives.
+
+## The schema contracts
+
+### FormSchema (abridged)
+
+```jsonc
+{
+  "resource": "posts",
+  "operation": "edit",                  // create | edit | view
+  "record": { "id": 7 },                // null on create
+  "layout": [
+    { "type": "section", "key": "content", "label": "Content", "columns": 2,
+      "children": [
+        { "type": "text", "key": "title", "label": "Title", "span": 2,
+          "value": "Hello", "visible": true, "reactive": false,
+          "validation": { "required": true, "maxLength": 255 } },
+        { "type": "select", "key": "status", "options": [/*…*/],
+          "value": "draft", "reactive": true, /*…*/ },
+        { "type": "relation-select", "key": "authorId", "value": 7,
+          "valueLabel": "Jordan Vaz",   // server-resolved — first paint shows a name
+          "source": { "endpoint": "/admin/posts/rel/authorId", "minChars": 1, "debounceMs": 250 },
+          /*…*/ }
+      ] }
+  ],
+  "meta": {
+    "submit": { "method": "put", "url": "/admin/posts/7" },
+    "reloadOn": ["status"],             // keys that trigger the reactive reload
+    "abilities": { "update": true, "delete": false },
+    "actions": [ /* ActionSpec[] — unauthorized ones already filtered out */ ]
+  }
+}
+```
+
+Invariants: `key` is unique and maps 1:1 to a transformer field + validator field; `value` is always the serialized value (never a model); `visible`/`options`/`validation` are server-computed every render — the client never infers them; `validation` is advisory (the server re-validates on submit regardless).
+
+### TableSchema (abridged)
+
+```jsonc
+{
+  "resource": "posts",
+  "columns": [{ "key": "title", "label": "Title", "sortable": true, "kind": "text" }],
+  "rows": [{ "id": 7, "values": { "title": "Hello", "status": "draft" } }],
+  "pagination": { "page": 1, "perPage": 15, "total": 42, "lastPage": 3 },
+  "sort": { "key": "title", "dir": "asc" },   // echo of the APPLIED state
+  "search": null,
+  "filters": { "status": "draft" },
+  "meta": {
+    "idKey": "id",
+    "urls": { "index": "/admin/posts", "create": "/admin/posts/create" },
+    "abilities": { "create": true },
+    "actions": [ /* row (confirm-style) ActionSpecs */ ],
+    "bulkActions": [ /* .bulk() ActionSpecs */ ],
+    "filters": [ /* FilterSpec[] — the available filters */ ]
+  }
+}
+```
+
+### NavSchema
+
+```jsonc
+{ "brand": "Dashkit Demo",
+  "items": [{ "label": "Comments", "url": "/admin/comments", "group": "Content", "badge": 3 }] }
+```
+
+Attached to every full page render; viewAny-denied resources are pre-filtered out.
+
+## HTTP endpoints
+
+All mounted by `router.dashkit({ prefix, brand, middleware })` — one macro, resource-agnostic handlers resolving via `registry.get(params.resource)`:
+
+```
+GET    :prefix/:resource                 index    (ability: viewAny)
+GET    :prefix/:resource/create          create form      (create)
+POST   :prefix/:resource                 store            (create)
+GET    :prefix/:resource/:id             show / infolist  (view, per-record)
+GET    :prefix/:resource/:id/edit        edit form        (update, per-record)  ← also serves reactive reloads
+PUT    :prefix/:resource/:id             update           (update, per-record)
+DELETE :prefix/:resource/:id             destroy          (delete, per-record)
+GET    :prefix/:resource/rel/:field      relation options (viewAny)   → JSON [{value,label}]
+POST   :prefix/:resource/actions/:name   run action       (action name / .ability())  → JSON ActionResult
+POST   :prefix/uploads                   multipart upload → token JSON
+GET    :prefix/uploads/:token/preview    temp-file preview
+GET    :prefix/files/*                   promoted files (traversal-guarded)
+```
+
+Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/actions`) are registered before `/:resource`/`/:id` params — ordering matters if you add routes.
+
+## Server pieces (`packages/dashkit/src`)
+
+| Module | Role |
+|---|---|
+| `define_resource.ts` | config → normalized `ResourceDefinition` (transformer + validator normalized once) |
+| `registry.ts` | name → definition; holds `prefix`/`brand`; populated by the preload via `services/main.ts` |
+| `providers/dashkit_provider.ts` | container bindings (`dashkit.registry`, `dashkit.uploads`) + the `router.dashkit` macro |
+| `schema/builder.ts` | `buildForm` + ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
+| `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, row serialization) |
+| `schema/nav_builder.ts` | `buildNav` (labels, groups, sort, badges) |
+| `schema/hints.ts` | Vine `toJSONSchema()` → advisory field hints (incl. array items for repeaters) |
+| `controllers/handlers.ts` | the seven CRUD handlers + rel/action/upload handlers; authorization enforcement; flash toasts; file promotion |
+| `data_source/` | the contract + `LucidSource` + `ApiSource` |
+| `uploads/upload_service.ts` | token/temp/promote/TTL machinery (fs + sidecar JSON, no DB) |
+| `authorization.ts` | `AuthorizeHook`, `bouncerPolicy`, ability types |
+| `commands/` | `make:dashkit:resource` |
+
+## Client pieces (`packages/dashkit/src/client`) — uncompiled TSX
+
+| Module | Role |
+|---|---|
+| `resolver.tsx` | `FIELD_REGISTRY` (inputs), `DISPLAY_REGISTRY` (view entries), `LAYOUT_REGISTRY` (sections), `NodeResolver` (dispatch, incl. `display` mode), `collectValues` |
+| `pages/form.tsx` / `pages/index.tsx` | the two generic Inertia pages (form + infolist branch; table + filters + selection) |
+| `pages.ts` | `dashkitPages` map for the consumer's Inertia resolver (local page with same name overrides) |
+| `fields/` `entries/` | one input component and one display entry per field type |
+| `actions/` | ActionBar + ActionButton (confirm dialog / form modal / plain; `useHttp` submit; ActionResult interpretation) |
+| `admin_shell.tsx` | sidebar chrome from NavSchema |
+| `ui/` | vendored shadcn primitives (dashkit-owned; consumers never run shadcn) |
+| `theme.css` | shadcn design tokens — the consumer's theming surface |
+
+The consumer's Vite/Tailwind compiles all of this via `@source`; there is no dashkit CSS build.
+
+## Extension points
+
+- **New field type**: add the node interface + `FieldType` member + `field.x()` factory (server; the generic builder handles value/options/hints/visibility automatically) → input component in `FIELD_REGISTRY` → entry in `DISPLAY_REGISTRY`.
+- **New column kind**: extend `ColumnKind` + the `CellValue` switch in the index page.
+- **New data source**: implement `DataSource` — nothing else changes.
+- **Custom pages**: any Inertia page; wrap in `AdminShell` for the chrome; add nav items via a hidden resource or (future) explicit nav config.
+- **Page override**: create `inertia/pages/dashkit/form.tsx` (or `index.tsx`) in the consumer app — local pages win in the resolver.
+
+## Executable specification
+
+The test suites are the most precise behavior docs: `packages/dashkit/tests/` (schema builders, sources, uploads — pure unit), `apps/admin-example/tests/functional/dashkit/` (every endpoint contract over HTTP), `apps/admin-example/tests/browser/` (real-browser journeys per feature).
