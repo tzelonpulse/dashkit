@@ -4,6 +4,11 @@
   "description": "Filament-inspired fullstack admin panel toolkit for AdonisJS + Inertia + React",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/ShiftSec/dashkit.git",
+    "directory": "packages/dashkit"
+  },
   "engines": {
     "node": ">=24.0.0"
   },
@@ -21,6 +26,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "prepare": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json --watch",
     "test": "node --import=@poppinss/ts-exec bin/test.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json"
