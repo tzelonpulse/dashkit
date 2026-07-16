@@ -1,9 +1,10 @@
 import { Badge } from '../ui/badge'
 import type {
+  CheckboxListNode,
   DisplayProps,
   FileNode,
+  OptionSpec,
   RelationSelectNode,
-  RepeaterNode,
   SelectNode,
 } from '../types'
 import { EmptyValue, EntryShell } from './entry_shell'
@@ -61,6 +62,48 @@ export function RelationEntry({ node, value }: DisplayProps) {
       {isEmpty(value) ? <EmptyValue /> : <span>{relationNode.valueLabel ?? String(value)}</span>}
     </EntryShell>
   )
+}
+
+export function BooleanEntry({ node, value }: DisplayProps) {
+  return (
+    <EntryShell node={node}>
+      {isEmpty(value) ? (
+        <EmptyValue />
+      ) : (
+        <Badge variant={value ? 'secondary' : 'outline'}>{value ? 'Yes' : 'No'}</Badge>
+      )}
+    </EntryShell>
+  )
+}
+
+/** One badge per selected option, showing labels */
+export function OptionListEntry({ node, value }: DisplayProps) {
+  const options = (node as CheckboxListNode).options ?? []
+  const selected = Array.isArray(value) ? (value as Array<OptionSpec['value']>) : []
+
+  return (
+    <EntryShell node={node}>
+      {selected.length === 0 ? (
+        <EmptyValue />
+      ) : (
+        <div className="flex flex-wrap gap-1">
+          {selected.map((candidate) => {
+            const option = options.find((entry) => String(entry.value) === String(candidate))
+            return (
+              <Badge key={String(candidate)} variant="secondary">
+                {option?.label ?? String(candidate)}
+              </Badge>
+            )
+          })}
+        </div>
+      )}
+    </EntryShell>
+  )
+}
+
+/** Hidden fields never display */
+export function HiddenEntry(_props: DisplayProps) {
+  return null
 }
 
 export function FileEntry({ node, value }: DisplayProps) {

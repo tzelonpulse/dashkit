@@ -25,6 +25,25 @@ export default class Post extends BaseModel {
   @column()
   declare coverImage: string | null
 
+  // sqlite stores booleans as 0/1 — normalize on read
+  @column({ consume: (value: unknown) => Boolean(value) })
+  declare featured: boolean
+
+  @column({ consume: (value: unknown) => Boolean(value) })
+  declare allowComments: boolean
+
+  @column()
+  declare visibility: 'public' | 'members' | 'private'
+
+  @column({
+    prepare: (value: unknown) => (value === null ? null : JSON.stringify(value)),
+    consume: (value: string | null) => (value ? JSON.parse(value) : []),
+  })
+  declare tags: string[]
+
+  @column()
+  declare internalRef: string | null
+
   @column({
     prepare: (value: unknown) => (value === null ? null : JSON.stringify(value)),
     consume: (value: string | null) => (value ? JSON.parse(value) : []),

@@ -1,14 +1,21 @@
 import {
+  BooleanEntry,
   DatetimeEntry,
   FileEntry,
+  HiddenEntry,
+  OptionListEntry,
   RelationEntry,
   SelectEntry,
   TextEntry,
   TextareaEntry,
 } from './entries/entries'
 import { RepeaterEntry } from './entries/repeater_entry'
+import { CheckboxField, ToggleField } from './fields/boolean_fields'
+import { CheckboxListField } from './fields/checkbox_list_field'
 import { DatetimeField } from './fields/datetime_field'
 import { FileField } from './fields/file_field'
+import { HiddenField } from './fields/hidden_field'
+import { RadioField } from './fields/radio_field'
 import { RelationSelectField } from './fields/relation_select_field'
 import { RepeaterField } from './fields/repeater_field'
 import { SelectField } from './fields/select_field'
@@ -36,6 +43,11 @@ export const FIELD_REGISTRY: FieldRegistry = {
   'relation-select': RelationSelectField,
   repeater: RepeaterField,
   file: FileField,
+  checkbox: CheckboxField,
+  toggle: ToggleField,
+  radio: RadioField,
+  'checkbox-list': CheckboxListField,
+  hidden: HiddenField,
 }
 
 export const LAYOUT_REGISTRY: LayoutRegistry = {
@@ -51,6 +63,11 @@ export const DISPLAY_REGISTRY: DisplayRegistry = {
   'relation-select': RelationEntry,
   file: FileEntry,
   repeater: RepeaterEntry,
+  checkbox: BooleanEntry,
+  toggle: BooleanEntry,
+  radio: SelectEntry,
+  'checkbox-list': OptionListEntry,
+  hidden: HiddenEntry,
 }
 
 interface UnknownNodeProps {

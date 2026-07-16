@@ -84,6 +84,29 @@ export interface FileNode extends FieldNodeBase {
   upload: { endpoint: string }
 }
 
+export interface CheckboxNode extends FieldNodeBase {
+  type: 'checkbox'
+}
+
+export interface ToggleNode extends FieldNodeBase {
+  type: 'toggle'
+}
+
+export interface RadioNode extends FieldNodeBase {
+  type: 'radio'
+  options: OptionSpec[]
+}
+
+export interface CheckboxListNode extends FieldNodeBase {
+  type: 'checkbox-list'
+  options: OptionSpec[]
+  /** value is an array of selected option values */
+}
+
+export interface HiddenNode extends FieldNodeBase {
+  type: 'hidden'
+}
+
 export type FieldNode =
   | TextNode
   | TextareaNode
@@ -92,6 +115,11 @@ export type FieldNode =
   | RelationSelectNode
   | RepeaterNode
   | FileNode
+  | CheckboxNode
+  | ToggleNode
+  | RadioNode
+  | CheckboxListNode
+  | HiddenNode
 
 export interface SectionNode {
   type: 'section'

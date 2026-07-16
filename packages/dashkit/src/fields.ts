@@ -3,7 +3,18 @@ import type { OptionSpec } from './schema/types.ts'
 export type GetFn = (key: string) => unknown
 export type VisiblePredicate = (get: GetFn) => boolean
 
-export type FieldType = 'text' | 'textarea' | 'select' | 'datetime' | 'relation-select' | 'file'
+export type FieldType =
+  | 'text'
+  | 'textarea'
+  | 'select'
+  | 'datetime'
+  | 'relation-select'
+  | 'file'
+  | 'checkbox'
+  | 'toggle'
+  | 'radio'
+  | 'checkbox-list'
+  | 'hidden'
 
 /**
  * Chainable definition for a single field. This is pure data + server-side
@@ -145,6 +156,12 @@ export const field = {
   datetime: (key: string) => new FieldDef('datetime', key),
   relation: (key: string) => new FieldDef('relation-select', key),
   file: (key: string) => new FieldDef('file', key),
+  checkbox: (key: string) => new FieldDef('checkbox', key),
+  toggle: (key: string) => new FieldDef('toggle', key),
+  radio: (key: string) => new FieldDef('radio', key),
+  checkboxList: (key: string) => new FieldDef('checkbox-list', key),
+  /** No visual input — the value rides form state and submits as-is */
+  hidden: (key: string) => new FieldDef('hidden', key),
 }
 
 export function section(
@@ -162,7 +179,11 @@ export function section(
 }
 
 export function humanize(key: string): string {
-  const words = key.replace(/[_-]+/g, ' ').trim()
+  const words = key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2') // camelCase → spaced
+    .replace(/[_-]+/g, ' ')
+    .toLowerCase()
+    .trim()
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 

@@ -14,6 +14,11 @@ export const postValidator = vine.object({
   authorId: vine.number().positive().nullable().optional(),
   // temp token (upl_…) or permanent key — always a string (§11.2)
   coverImage: vine.string().nullable().optional(),
+  featured: vine.boolean().optional(),
+  allowComments: vine.boolean().optional(),
+  visibility: vine.enum(['public', 'members', 'private']).optional(),
+  tags: vine.array(vine.enum(['news', 'tips', 'release', 'deep-dive'])).optional(),
+  internalRef: vine.string().nullable().optional(),
   blocks: vine
     .array(
       vine.object({

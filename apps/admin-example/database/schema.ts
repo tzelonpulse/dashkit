@@ -27,8 +27,10 @@ export class CommentSchema extends BaseModel {
 }
 
 export class PostSchema extends BaseModel {
-  static $columns = ['authorId', 'blocks', 'body', 'coverImage', 'createdAt', 'id', 'publishedAt', 'status', 'title', 'updatedAt'] as const
+  static $columns = ['allowComments', 'authorId', 'blocks', 'body', 'coverImage', 'createdAt', 'featured', 'id', 'internalRef', 'publishedAt', 'status', 'tags', 'title', 'updatedAt', 'visibility'] as const
   $columns = PostSchema.$columns
+  @column()
+  declare allowComments: boolean
   @column()
   declare authorId: number | null
   @column()
@@ -39,16 +41,24 @@ export class PostSchema extends BaseModel {
   declare coverImage: string | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column()
+  declare featured: boolean
   @column({ isPrimary: true })
   declare id: number
+  @column()
+  declare internalRef: string | null
   @column.dateTime()
   declare publishedAt: DateTime | null
   @column()
   declare status: string
   @column()
+  declare tags: any | null
+  @column()
   declare title: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
+  @column()
+  declare visibility: string
 }
 
 export class UserSchema extends BaseModel {

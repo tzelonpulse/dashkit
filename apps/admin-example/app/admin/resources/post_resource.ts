@@ -55,6 +55,23 @@ export default defineResource({
         .maxSizeKb(5120)
         .span(2),
     ]),
+    section('Settings', { columns: 2 }, [
+      field.toggle('featured'),
+      field.checkbox('allowComments').label('Allow comments'),
+      field.radio('visibility').options([
+        { value: 'public', label: 'Public' },
+        { value: 'members', label: 'Members only' },
+        { value: 'private', label: 'Private' },
+      ]),
+      field.checkboxList('tags').options([
+        { value: 'news', label: 'News' },
+        { value: 'tips', label: 'Tips' },
+        { value: 'release', label: 'Release' },
+        { value: 'deep-dive', label: 'Deep dive' },
+      ]),
+      // carried through the form untouched — e.g. set by integrations
+      field.hidden('internalRef'),
+    ]),
     repeater('blocks', [
       field.select('type').options(blockTypeOptions),
       field.text('heading'),
