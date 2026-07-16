@@ -26,7 +26,7 @@ export default class Post extends BaseModel {
   declare coverImage: string | null
 
   @column({
-    prepare: (value: unknown) => (value == null ? null : JSON.stringify(value)),
+    prepare: (value: unknown) => (value === null ? null : JSON.stringify(value)),
     consume: (value: string | null) => (value ? JSON.parse(value) : []),
   })
   declare blocks: Array<{ type: string; heading: string; body: string | null }>

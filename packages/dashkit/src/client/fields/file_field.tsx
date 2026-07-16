@@ -73,7 +73,7 @@ export function FileField({ node, value, error, disabled, onChange }: FieldProps
             onChange={(event) => handlePick(event.target.files?.[0])}
           />
           {hasValue && !disabled && (
-            <Button type="button" variant="ghost" size="sm" className="w-auto" onClick={handleRemove}>
+            <Button type="button" variant="ghost" size="sm" onClick={handleRemove}>
               Remove
             </Button>
           )}

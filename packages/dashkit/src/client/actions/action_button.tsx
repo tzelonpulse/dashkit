@@ -112,7 +112,7 @@ function ConfirmActionButton(props: ActionButtonProps) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant={variantFor(action)} size="sm" className="w-auto">
+        <Button variant={variantFor(action)} size="sm">
           {action.label}
         </Button>
       </AlertDialogTrigger>
@@ -160,7 +160,7 @@ function FormActionButton(props: ActionButtonProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant={variantFor(action)} size="sm" className="w-auto">
+        <Button variant={variantFor(action)} size="sm">
           {action.label}
         </Button>
       </DialogTrigger>
@@ -180,10 +180,10 @@ function FormActionButton(props: ActionButtonProps) {
           ))}
         </div>
         <DialogFooter>
-          <Button variant="outline" className="w-auto" onClick={() => setOpen(false)}>
+          <Button variant="outline" onClick={() => setOpen(false)}>
             Cancel
           </Button>
-          <Button className="w-auto" disabled={http.processing} onClick={run}>
+          <Button disabled={http.processing} onClick={run}>
             {action.label}
           </Button>
         </DialogFooter>
@@ -210,7 +210,6 @@ function PlainActionButton(props: ActionButtonProps) {
     <Button
       variant={variantFor(action)}
       size="sm"
-      className="w-auto"
       disabled={http.processing}
       onClick={run}
     >

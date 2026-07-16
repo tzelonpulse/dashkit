@@ -90,7 +90,6 @@ export function RepeaterField({ node, value, error, errors, disabled, onChange }
             type="button"
             variant="outline"
             size="sm"
-            className="w-auto"
             disabled={!canAdd}
             onClick={addRow}
           >
@@ -111,7 +110,6 @@ export function RepeaterField({ node, value, error, errors, disabled, onChange }
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="w-auto"
                       disabled={index === 0}
                       onClick={() => moveRow(index, index - 1)}
                     >
@@ -121,7 +119,6 @@ export function RepeaterField({ node, value, error, errors, disabled, onChange }
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="w-auto"
                       disabled={index === rows.length - 1}
                       onClick={() => moveRow(index, index + 1)}
                     >
@@ -133,7 +130,7 @@ export function RepeaterField({ node, value, error, errors, disabled, onChange }
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="w-auto text-destructive"
+                  className="text-destructive"
                   disabled={!canRemove}
                   onClick={() => removeRow(index)}
                 >

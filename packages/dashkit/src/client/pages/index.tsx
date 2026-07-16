@@ -61,7 +61,7 @@ function FilterSelect({ table, spec }: { table: TableSchema; spec: FilterSpec })
 
   return (
     <Select value={applied ?? ALL_SENTINEL} onValueChange={applyFilter}>
-      <SelectTrigger size="sm" className="w-auto min-w-32">
+      <SelectTrigger size="sm" className="min-w-32">
         <span className="text-muted-foreground">{spec.label}:</span>
         <SelectValue />
       </SelectTrigger>
@@ -100,7 +100,7 @@ function SortableHeader({ table, column }: { table: TableSchema; column: TableCo
   return (
     <button
       type="button"
-      className="font-medium text-foreground hover:underline bg-transparent w-auto"
+      className="font-medium hover:underline"
       onClick={() => visitIndex(table, { sort: column.key, dir: nextDir, page: 1 })}
     >
       {column.label}
@@ -146,7 +146,7 @@ export default function ResourceIndexPage({ table, nav }: ResourceIndexPageProps
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">{humanizeTitle('view', table.resource)}</h1>
         {table.meta.abilities.create && (
-          <Button asChild className="w-auto">
+          <Button asChild>
             <Link href={table.meta.urls.create}>New</Link>
           </Button>
         )}
@@ -229,7 +229,7 @@ export default function ResourceIndexPage({ table, nav }: ResourceIndexPageProps
                 ))}
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-1">
-                    <Button variant="ghost" size="sm" className="w-auto" asChild>
+                    <Button variant="ghost" size="sm" asChild>
                       <Link href={`${table.meta.urls.index}/${row.id}/edit`}>Edit</Link>
                     </Button>
                     <ActionBar actions={table.meta.actions} recordId={row.id} />
@@ -249,7 +249,6 @@ export default function ResourceIndexPage({ table, nav }: ResourceIndexPageProps
           <Button
             variant="outline"
             size="sm"
-            className="w-auto"
             disabled={page <= 1}
             onClick={() => visitIndex(table, { page: page - 1 })}
           >
@@ -258,7 +257,6 @@ export default function ResourceIndexPage({ table, nav }: ResourceIndexPageProps
           <Button
             variant="outline"
             size="sm"
-            className="w-auto"
             disabled={page >= lastPage}
             onClick={() => visitIndex(table, { page: page + 1 })}
           >
