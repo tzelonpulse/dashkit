@@ -1,3 +1,12 @@
+import {
+  DatetimeEntry,
+  FileEntry,
+  RelationEntry,
+  SelectEntry,
+  TextEntry,
+  TextareaEntry,
+} from './entries/entries'
+import { RepeaterEntry } from './entries/repeater_entry'
 import { DatetimeField } from './fields/datetime_field'
 import { FileField } from './fields/file_field'
 import { RelationSelectField } from './fields/relation_select_field'
@@ -7,6 +16,7 @@ import { TextField } from './fields/text_field'
 import { TextareaField } from './fields/textarea_field'
 import { SectionLayout } from './layouts/section_layout'
 import type {
+  DisplayRegistry,
   FieldRegistry,
   FormSchema,
   LayoutRegistry,
@@ -32,6 +42,17 @@ export const LAYOUT_REGISTRY: LayoutRegistry = {
   section: SectionLayout,
 }
 
+/** Read-only entries for the view page (infolist) — one per field type */
+export const DISPLAY_REGISTRY: DisplayRegistry = {
+  text: TextEntry,
+  textarea: TextareaEntry,
+  select: SelectEntry,
+  datetime: DatetimeEntry,
+  'relation-select': RelationEntry,
+  file: FileEntry,
+  repeater: RepeaterEntry,
+}
+
 interface UnknownNodeProps {
   type: string
 }
@@ -44,7 +65,14 @@ function UnknownNode({ type }: UnknownNodeProps) {
   )
 }
 
-export function NodeResolver({ node, values, errors, disabled, onChange }: NodeResolverProps) {
+export function NodeResolver({
+  node,
+  values,
+  errors,
+  disabled,
+  display,
+  onChange,
+}: NodeResolverProps) {
   if ('children' in node) {
     const Layout = LAYOUT_REGISTRY[node.type]
     if (!Layout) return <UnknownNode type={node.type} />
@@ -58,6 +86,7 @@ export function NodeResolver({ node, values, errors, disabled, onChange }: NodeR
             values={values}
             errors={errors}
             disabled={disabled}
+            display={display}
             onChange={onChange}
           />
         ))}
@@ -66,6 +95,12 @@ export function NodeResolver({ node, values, errors, disabled, onChange }: NodeR
   }
 
   if (node.visible === false) return null
+
+  if (display) {
+    const Entry = DISPLAY_REGISTRY[node.type]
+    if (!Entry) return <UnknownNode type={node.type} />
+    return <Entry node={node} value={values[node.key]} />
+  }
 
   const Field = FIELD_REGISTRY[node.type]
   if (!Field) return <UnknownNode type={node.type} />

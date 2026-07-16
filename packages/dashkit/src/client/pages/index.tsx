@@ -230,6 +230,9 @@ export default function ResourceIndexPage({ table, nav }: ResourceIndexPageProps
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-1">
                     <Button variant="ghost" size="sm" asChild>
+                      <Link href={`${table.meta.urls.index}/${row.id}`}>View</Link>
+                    </Button>
+                    <Button variant="ghost" size="sm" asChild>
                       <Link href={`${table.meta.urls.index}/${row.id}/edit`}>Edit</Link>
                     </Button>
                     <ActionBar actions={table.meta.actions} recordId={row.id} />

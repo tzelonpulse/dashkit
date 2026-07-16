@@ -40,13 +40,22 @@ export interface LayoutProps {
   children: ReactNode
 }
 
+/** Read-only entry (infolist) rendering — no onChange, no errors */
+export interface DisplayProps {
+  node: FieldNode
+  value: unknown
+}
+
 export interface NodeResolverProps {
   node: SchemaNode
   values: Record<string, unknown>
   errors: Record<string, string | undefined>
   disabled?: boolean
+  /** Render read-only entries (infolist) instead of inputs */
+  display?: boolean
   onChange: (key: string, value: unknown) => void
 }
 
 export type FieldRegistry = Record<string, ComponentType<FieldProps>>
 export type LayoutRegistry = Record<string, ComponentType<LayoutProps>>
+export type DisplayRegistry = Record<string, ComponentType<DisplayProps>>
