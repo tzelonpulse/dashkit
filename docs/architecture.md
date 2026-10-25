@@ -102,10 +102,16 @@ All mounted by `router.dashkit({ prefix, brand, middleware })` — one macro, re
 GET    :prefix/:resource                 index    (ability: viewAny)
 GET    :prefix/:resource/create          create form      (create)
 POST   :prefix/:resource                 store            (create)
-GET    :prefix/:resource/:id             show / infolist  (view, per-record)
-GET    :prefix/:resource/:id/edit        edit form        (update, per-record)  ← also serves reactive reloads
+GET    :prefix/:resource/:id             show / infolist  (view, per-record)  ← embeds relation managers, read-only
+GET    :prefix/:resource/:id/edit        edit form        (update, per-record)  ← also serves reactive reloads; embeds relation managers
 PUT    :prefix/:resource/:id             update           (update, per-record)
 DELETE :prefix/:resource/:id             destroy          (delete, per-record)
+GET    :prefix/:resource/:id/relations/:name/create                 nested create form
+POST   :prefix/:resource/:id/relations/:name                       nested store (forces foreign key)
+GET    :prefix/:resource/:id/relations/:name/:childId              nested show
+GET    :prefix/:resource/:id/relations/:name/:childId/edit         nested edit
+PUT    :prefix/:resource/:id/relations/:name/:childId              nested update
+DELETE :prefix/:resource/:id/relations/:name/:childId              nested delete
 GET    :prefix/:resource/rel/:field      relation options (viewAny)   → JSON [{value,label}]
 POST   :prefix/:resource/actions/:name   run action       (action name / .ability())  → JSON ActionResult
 POST   :prefix/uploads                   multipart upload → token JSON
@@ -124,9 +130,13 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/actions`) are regist
 | `providers/dashkit_provider.ts` | container bindings (`dashkit.registry`, `dashkit.uploads`) + the `router.dashkit` macro |
 | `schema/builder.ts` | `buildForm` + ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
 | `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, row serialization) |
+| `schema/relation_builder.ts` | `buildRelations` — owner page tabs + a scoped child `TableSchema` |
+| `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete |
 | `schema/nav_builder.ts` | `buildNav` (labels, groups, sort, badges) |
 | `schema/hints.ts` | Vine `toJSONSchema()` → advisory field hints (incl. array items for repeaters) |
-| `controllers/handlers.ts` | the seven CRUD handlers + rel/action/upload handlers; authorization enforcement; flash toasts; file promotion |
+| `controllers/handlers.ts` | the seven CRUD handlers + rel/action/upload handlers |
+| `controllers/handler_context.ts` | shared authorization gate, nav, flash, file promotion |
+| `controllers/relation_handlers.ts` | HasMany managers: open the owner, render or save the child |
 | `data_source/` | the contract + `LucidSource` + `ApiSource` |
 | `uploads/upload_service.ts` | token/temp/promote/TTL machinery (fs + sidecar JSON, no DB) |
 | `authorization.ts` | `AuthorizeHook`, `bouncerPolicy`, ability types |
@@ -150,7 +160,8 @@ The consumer's Vite/Tailwind compiles all of this via `@source`; there is no das
 ## Extension points
 
 - **New field type**: add the node interface + `FieldType` member + `field.x()` factory (server; the generic builder handles value/options/hints/visibility automatically) → input component in `FIELD_REGISTRY` → entry in `DISPLAY_REGISTRY`.
-- **New column kind**: extend `ColumnKind` + the `CellValue` switch in the index page.
+- **New column kind**: extend `ColumnKind` + the `CellValue` switch in `client/resource_table.tsx`.
+- **Relation manager**: `relations: () => [relation.hasMany('comments', 'postId')]` on the owner. The child must already be a registered resource.
 - **New data source**: implement `DataSource` — nothing else changes.
 - **Custom pages**: any Inertia page; wrap in `AdminShell` for the chrome; add nav items via a hidden resource or (future) explicit nav config.
 - **Page override**: create `inertia/pages/dashkit/form.tsx` (or `index.tsx`) in the consumer app — local pages win in the resolver.

@@ -17,6 +17,12 @@ export interface BuildFormOptions<T> {
   prefix: string
   /** Ability check for meta.abilities + action filtering. Absent = allow all. */
   can?: CanFn
+  /** Field keys left out of the layout (a relation manager hides the owner key) */
+  omitKeys?: string[]
+  /** Overrides the save target — nested relation create/update URLs */
+  submit?: { method: 'post' | 'put'; url: string }
+  /** Link back to the owner page */
+  back?: { url: string; label: string }
 }
 
 interface BuildContext {
@@ -31,6 +37,7 @@ interface BuildContext {
   prefix: string
   /** Needed by repeaters to derive template hints from the array items schema */
   validator?: IntrospectableValidator
+  omitKeys: Set<string>
 }
 
 export async function buildForm<T>(
@@ -53,11 +60,13 @@ export async function buildForm<T>(
     base,
     prefix: trimTrailingSlash(prefix),
     validator: resource.validator,
+    omitKeys: new Set(options.omitKeys ?? []),
   }
 
   const layout: SchemaNode[] = []
   for (const def of resource.form()) {
-    layout.push(await buildNode(def, context))
+    const node = await buildNode(def, context)
+    if (node) layout.push(node)
   }
 
   const recordId = record
@@ -71,9 +80,10 @@ export async function buildForm<T>(
     layout,
     meta: {
       submit:
-        operation === 'create'
+        options.submit ??
+        (operation === 'create'
           ? { method: 'post', url: base }
-          : { method: 'put', url: `${base}/${recordId}` },
+          : { method: 'put', url: `${base}/${recordId}` }),
       reloadOn: context.reloadOn,
       // record-level abilities are only meaningful with a record in scope;
       // the create page's submit is gated by the handler's 'create' check
@@ -83,6 +93,7 @@ export async function buildForm<T>(
       actions: record
         ? await buildActionSpecs(resource, record, base, context.prefix, resource.source, can)
         : [],
+      ...(options.back && { back: options.back }),
     },
   }
 }
@@ -138,11 +149,13 @@ export async function buildActionSpec<T>(
       source: binding.source,
       base,
       prefix,
+      omitKeys: new Set(),
     }
 
     const form: SchemaNode[] = []
     for (const fieldDef of def.formDefs) {
-      form.push(await buildNode(fieldDef, context))
+      const node = await buildNode(fieldDef, context)
+      if (node) form.push(node)
     }
     spec.form = form
   }
@@ -150,8 +163,9 @@ export async function buildActionSpec<T>(
   return spec
 }
 
-async function buildNode(def: FormDef, context: BuildContext): Promise<SchemaNode> {
+async function buildNode(def: FormDef, context: BuildContext): Promise<SchemaNode | null> {
   if (def instanceof FieldDef) {
+    if (context.omitKeys.has(def.key)) return null
     return buildFieldNode(def, context)
   }
 
@@ -161,8 +175,11 @@ async function buildNode(def: FormDef, context: BuildContext): Promise<SchemaNod
 
   const children: SchemaNode[] = []
   for (const child of def.children) {
-    children.push(await buildNode(child, context))
+    const node = await buildNode(child, context)
+    if (node) children.push(node)
   }
+
+  if (children.length === 0) return null
 
   return {
     type: 'section',
@@ -182,11 +199,13 @@ async function buildRepeaterNode(def: RepeaterDef, context: BuildContext): Promi
     scope: emptyScope,
     get: (key) => emptyScope[key],
     hints: context.validator ? deriveItemHints(context.validator, def.key) : {},
+    omitKeys: context.omitKeys,
   }
 
   const template: SchemaNode[] = []
   for (const child of def.children) {
-    template.push(await buildNode(child, templateContext))
+    const node = await buildNode(child, templateContext)
+    if (node) template.push(node)
   }
 
   return {

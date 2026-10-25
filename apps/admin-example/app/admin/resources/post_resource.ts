@@ -11,6 +11,7 @@ import {
   defineResource,
   field,
   filter,
+  relation,
   repeater,
   section,
 } from 'dashkit'
@@ -88,6 +89,7 @@ export default defineResource({
     column('publishedAt').label('Published at').dateTime().sortable(),
   ],
   filters: () => [filter.select('status').options(statusOptions)],
+  relations: () => [relation.hasMany('comments', 'postId').label('Comments')],
   actions: () => [
     action<Post>('delete')
       .label('Delete')

@@ -27,6 +27,7 @@ export type {
 } from '../schema/types'
 
 export type { FilterSpec, TableColumn, TableRow, TableSchema } from '../schema/table_types'
+export type { RelationSchema, RelationTab } from '../schema/relation_types'
 export type { NavItem, NavSchema } from '../schema/nav_types'
 
 export interface FieldProps {

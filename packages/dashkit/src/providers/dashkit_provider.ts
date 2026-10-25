@@ -13,6 +13,14 @@ import {
   handleUpload,
   handleUploadPreview,
 } from '../controllers/handlers.ts'
+import {
+  handleRelationCreate,
+  handleRelationDestroy,
+  handleRelationEdit,
+  handleRelationShow,
+  handleRelationStore,
+  handleRelationUpdate,
+} from '../controllers/relation_handlers.ts'
 import { DashkitRegistry } from '../registry.ts'
 import { UploadService } from '../uploads/upload_service.ts'
 
@@ -85,6 +93,27 @@ export default class DashkitProvider {
           'dashkit.action'
         )
         this.post('/:resource', (ctx) => handleStore(ctx, registry, uploads)).as('dashkit.store')
+
+        // Relation managers. Static "relations" + "create" register before :childId.
+        this.get('/:resource/:id/relations/:name/create', (ctx) =>
+          handleRelationCreate(ctx, registry)
+        ).as('dashkit.relationCreate')
+        this.post('/:resource/:id/relations/:name', (ctx) =>
+          handleRelationStore(ctx, registry, uploads)
+        ).as('dashkit.relationStore')
+        this.get('/:resource/:id/relations/:name/:childId/edit', (ctx) =>
+          handleRelationEdit(ctx, registry)
+        ).as('dashkit.relationEdit')
+        this.put('/:resource/:id/relations/:name/:childId', (ctx) =>
+          handleRelationUpdate(ctx, registry, uploads)
+        ).as('dashkit.relationUpdate')
+        this.delete('/:resource/:id/relations/:name/:childId', (ctx) =>
+          handleRelationDestroy(ctx, registry)
+        ).as('dashkit.relationDestroy')
+        this.get('/:resource/:id/relations/:name/:childId', (ctx) =>
+          handleRelationShow(ctx, registry)
+        ).as('dashkit.relationShow')
+
         this.get('/:resource/:id', (ctx) => handleShow(ctx, registry)).as('dashkit.show')
         this.get('/:resource/:id/edit', (ctx) => handleEdit(ctx, registry)).as('dashkit.edit')
         this.put('/:resource/:id', (ctx) => handleUpdate(ctx, registry, uploads)).as(

@@ -46,5 +46,10 @@ export interface TableSchema {
     /** Actions operating on the row selection */
     bulkActions: ActionSpec[]
     filters: FilterSpec[]
+    /**
+     * Present when this table is embedded on an owner page. Visits go to
+     * `url` with the table state nested under `query` (?rel[page]=…).
+     */
+    embed?: { url: string; query: string; relation: string }
   }
 }

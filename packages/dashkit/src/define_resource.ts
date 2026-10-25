@@ -4,6 +4,7 @@ import type { ColumnDef } from './columns.ts'
 import type { FilterDef } from './filters.ts'
 import type { DataSource } from './data_source/types.ts'
 import type { FormDef } from './fields.ts'
+import type { RelationDef } from './relations.ts'
 import type { IntrospectableValidator } from './schema/hints.ts'
 import { normalizeTransformer, type SerializeFn, type TransformerInput } from './transformer.ts'
 import { normalizeValidator } from './validator.ts'
@@ -32,6 +33,8 @@ export interface ResourceConfig<T> {
   table?: () => ColumnDef[]
   filters?: () => FilterDef[]
   actions?: () => ActionDef<T>[]
+  /** Child resources managed from this resource's edit and view pages */
+  relations?: () => RelationDef[]
   nav?: NavConfig
   /** Authorization seam — e.g. `bouncerPolicy(PostPolicy)`. Absent = allow all. */
   authorize?: AuthorizeHook
@@ -48,6 +51,8 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   table?: () => ColumnDef[]
   filters?: () => FilterDef[]
   actions?: () => ActionDef<T>[]
+  /** Child resources managed from this resource's edit and view pages */
+  relations?: () => RelationDef[]
   nav?: NavConfig
   authorize?: AuthorizeHook
   idKey: string
@@ -65,6 +70,7 @@ export function defineResource<T = Record<string, unknown>>(
     table: config.table,
     filters: config.filters,
     actions: config.actions,
+    relations: config.relations,
     nav: config.nav,
     authorize: config.authorize,
     idKey: config.idKey ?? 'id',

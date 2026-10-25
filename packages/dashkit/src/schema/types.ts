@@ -157,5 +157,7 @@ export interface FormSchema {
     reloadOn: string[]
     abilities: Record<string, boolean>
     actions: ActionSpec[]
+    /** Where a nested create/edit form returns to (a relation manager). */
+    back?: { url: string; label: string }
   }
 }

@@ -1,13 +1,17 @@
 import { Link, router, useForm } from '@inertiajs/react'
+import type { ReactNode } from 'react'
 import { ActionBar } from '../actions/action_bar'
 import { AdminShell } from '../admin_shell'
+import { RelationManagers } from '../relation_managers'
 import { Button } from '../ui/button'
+import { cn } from '../lib/utils'
 import { NodeResolver, collectValues } from '../resolver'
 import { humanizeTitle } from '../title'
-import type { FormSchema, NavSchema } from '../types'
+import type { FormSchema, NavSchema, RelationSchema } from '../types'
 
 interface ResourceFormPageProps {
   schema: FormSchema
+  relations?: RelationSchema
   nav?: NavSchema
 }
 
@@ -37,32 +41,56 @@ function PageHeader({ schema }: { schema: FormSchema }) {
   )
 }
 
-/** The view operation renders read-only entries (infolist), not dead inputs. */
-function ResourceInfolist({ schema, nav }: ResourceFormPageProps) {
-  const values = collectValues(schema)
-
+function FormFrame({
+  schema,
+  nav,
+  relations,
+  children,
+}: ResourceFormPageProps & { children: ReactNode }) {
   return (
     <AdminShell nav={nav}>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-        <PageHeader schema={schema} />
-        <div className="flex flex-col gap-6">
-          {schema.layout.map((node) => (
-            <NodeResolver
-              key={node.key}
-              node={node}
-              values={values}
-              errors={{}}
-              display
-              onChange={() => {}}
-            />
-          ))}
-        </div>
+      <div
+        className={cn(
+          'mx-auto flex w-full flex-col gap-6 p-6',
+          relations ? 'max-w-5xl' : 'max-w-3xl'
+        )}
+      >
+        {schema.meta.back && (
+          <Link href={schema.meta.back.url} className="text-sm text-muted-foreground hover:underline">
+            {schema.meta.back.label}
+          </Link>
+        )}
+        {children}
+        {relations && <RelationManagers relations={relations} />}
       </div>
     </AdminShell>
   )
 }
 
-function ResourceEditForm({ schema, nav }: ResourceFormPageProps) {
+/** The view operation renders read-only entries (infolist), not dead inputs. */
+function ResourceInfolist({ schema, nav, relations }: ResourceFormPageProps) {
+  const values = collectValues(schema)
+
+  return (
+    <FormFrame schema={schema} nav={nav} relations={relations}>
+      <PageHeader schema={schema} />
+      <div className="flex flex-col gap-6">
+        {schema.layout.map((node) => (
+          <NodeResolver
+            key={node.key}
+            node={node}
+            values={values}
+            errors={{}}
+            display
+            onChange={() => {}}
+          />
+        ))}
+      </div>
+    </FormFrame>
+  )
+}
+
+function ResourceEditForm({ schema, nav, relations }: ResourceFormPageProps) {
   const form = useForm<FormValues>(collectValues(schema) as FormValues)
 
   function handleChange(key: string, value: unknown) {
@@ -71,10 +99,11 @@ function ResourceEditForm({ schema, nav }: ResourceFormPageProps) {
     if (schema.meta.reloadOn.includes(key)) {
       // Server recomputes visibility/options against the current form state;
       // only the schema prop is swapped — local values live in form state.
-      // (v3 reload preserves scroll and state by definition.)
+      // Keep ?relation= so the active manager survives the reload.
+      const relation = new URLSearchParams(window.location.search).get('relation')
       router.reload({
         only: ['schema'],
-        data: { ...form.data, [key]: value },
+        data: { ...form.data, [key]: value, ...(relation ? { relation } : {}) },
       })
     }
   }
@@ -89,34 +118,51 @@ function ResourceEditForm({ schema, nav }: ResourceFormPageProps) {
   }
 
   return (
-    <AdminShell nav={nav}>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-        <PageHeader schema={schema} />
-        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-          {schema.layout.map((node) => (
-            <NodeResolver
-              key={node.key}
-              node={node}
-              values={form.data}
-              errors={form.errors as Record<string, string | undefined>}
-              onChange={handleChange}
-            />
-          ))}
-          <div className="flex justify-end">
-            <Button type="submit" disabled={form.processing || !schema.meta.abilities.update}>
-              Save
-            </Button>
-          </div>
-        </form>
-      </div>
-    </AdminShell>
+    <FormFrame schema={schema} nav={nav} relations={relations}>
+      <PageHeader schema={schema} />
+      <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+        {schema.layout.map((node) => (
+          <NodeResolver
+            key={node.key}
+            node={node}
+            values={form.data}
+            errors={form.errors as Record<string, string | undefined>}
+            onChange={handleChange}
+          />
+        ))}
+        <div className="flex justify-end">
+          <Button type="submit" disabled={form.processing || !schema.meta.abilities.update}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </FormFrame>
   )
 }
 
-/** One generic page for every resource — no per-resource React. */
-export default function ResourceFormPage({ schema, nav }: ResourceFormPageProps) {
+/**
+ * One generic page for every resource.
+ * The key is the submit URL, so saving a comment and returning to the post
+ * remounts with the post's values. A reactive reload keeps that URL, and
+ * the edits in progress stay.
+ */
+export default function ResourceFormPage({ schema, nav, relations }: ResourceFormPageProps) {
   if (schema.operation === 'view') {
-    return <ResourceInfolist schema={schema} nav={nav} />
+    return (
+      <ResourceInfolist
+        key={`${schema.resource}:view:${schema.record?.id ?? ''}`}
+        schema={schema}
+        nav={nav}
+        relations={relations}
+      />
+    )
   }
-  return <ResourceEditForm schema={schema} nav={nav} />
+  return (
+    <ResourceEditForm
+      key={`${schema.operation}:${schema.meta.submit.url}`}
+      schema={schema}
+      nav={nav}
+      relations={relations}
+    />
+  )
 }

@@ -5,128 +5,21 @@ import type { HttpContext } from '@adonisjs/core/http'
 // Type-only side effect: applies the HttpRequest.validateUsing augmentation
 import type {} from '@adonisjs/core/providers/vinejs_provider'
 import type { ActionResult, ToastSpec } from '../actions.ts'
-import type { CanFn, ResourceAbility } from '../authorization.ts'
-import type { ResourceDefinition } from '../define_resource.ts'
-import { FieldDef, RepeaterDef, type FormDef } from '../fields.ts'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildForm } from '../schema/builder.ts'
-import { buildNav } from '../schema/nav_builder.ts'
 import { buildTable } from '../schema/table_builder.ts'
 import type { UploadService } from '../uploads/upload_service.ts'
-
-/**
- * Local structural type for ctx.inertia so dashkit compiles against any
- * @adonisjs/inertia version. Verified against the real adapter in the
- * example app's functional tests.
- */
-interface InertiaLike {
-  render(component: string, props?: Record<string, unknown>): unknown
-}
-
-function inertiaOf(ctx: HttpContext): InertiaLike {
-  return (ctx as HttpContext & { inertia: InertiaLike }).inertia
-}
-
-/**
- * Success feedback via the standard session-flash → shared-props → toast
- * pipeline. Structural so dashkit compiles without @adonisjs/session; a
- * session-less host just gets no flash.
- */
-function flashSuccess(ctx: HttpContext, message: string) {
-  const session = (ctx as HttpContext & { session?: { flash(key: string, value: string): void } })
-    .session
-  session?.flash('success', message)
-}
-
-/** Per-request ability check bound to one resource's authorize hook */
-function canFor(resource: ResourceDefinition<any>, ctx: HttpContext): CanFn {
-  return (ability, record) =>
-    resource.authorize ? resource.authorize({ http: ctx, ability, record }) : true
-}
-
-/**
- * Enforce an ability — the REAL gate; schema abilities/action filtering are
- * only UI truth-telling. Returns false after sending the 403.
- */
-async function ensureAuthorized(
-  ctx: HttpContext,
-  resource: ResourceDefinition<any>,
-  ability: ResourceAbility,
-  record?: unknown
-): Promise<boolean> {
-  if (await canFor(resource, ctx)(ability, record)) return true
-  ctx.response.forbidden({
-    message: `Not authorized to ${ability} on resource "${resource.name}"`,
-  })
-  return false
-}
-
-/**
- * Nav rides every full page render; reactive partial reloads skip it.
- * Resources failing viewAny disappear from the menu entirely.
- */
-async function navProps(registry: DashkitRegistry, ctx: HttpContext) {
-  const visible: ResourceDefinition<any>[] = []
-  for (const resource of registry.all()) {
-    if (await canFor(resource, ctx)('viewAny')) visible.push(resource)
-  }
-  return {
-    nav: await buildNav(visible, { prefix: registry.prefix, brand: registry.brand }),
-  }
-}
-
-function labelFor(resourceName: string): string {
-  const singular = resourceName.endsWith('s') ? resourceName.slice(0, -1) : resourceName
-  return singular.charAt(0).toUpperCase() + singular.slice(1)
-}
-
-/** Top-level file-field keys of a resource's form (repeater rows: deferred) */
-function fileFieldKeys(resource: ResourceDefinition<any>): string[] {
-  const keys: string[] = []
-
-  function walk(defs: FormDef[]) {
-    for (const def of defs) {
-      if (def instanceof FieldDef) {
-        if (def.type === 'file') keys.push(def.key)
-      } else if (!(def instanceof RepeaterDef)) {
-        walk(def.children)
-      }
-    }
-  }
-
-  walk(resource.form())
-  return keys
-}
-
-/**
- * Promote temp tokens in the validated payload to permanent keys (§11.5).
- * Runs after validation, before persist. Returns the old keys to delete
- * once the persist succeeds (explicit replace/remove — never GC, §11.6).
- */
-async function promoteFileFields(
-  resource: ResourceDefinition<any>,
-  payload: Record<string, unknown>,
-  uploads: UploadService,
-  existing?: Record<string, unknown> | null
-): Promise<string[]> {
-  const staleKeys: string[] = []
-
-  for (const key of fileFieldKeys(resource)) {
-    if (!(key in payload)) continue
-    const next = payload[key]
-    const previous = existing?.[key]
-
-    if (typeof next === 'string' && uploads.isTempToken(next)) {
-      payload[key] = await uploads.promote(next, { dir: resource.name })
-    }
-
-    if (typeof previous === 'string' && previous !== '' && previous !== payload[key]) {
-      staleKeys.push(previous)
-    }
-  }
-
-  return staleKeys
-}
+import {
+  canFor,
+  ensureAuthorized,
+  flashSuccess,
+  formInputFromQuery,
+  inertiaOf,
+  labelFor,
+  navProps,
+  promoteFileFields,
+} from './handler_context.ts'
+import { ownerRelations } from './relation_handlers.ts'
 
 /** POST :prefix/uploads — out-of-band multipart; the form only ever sees the token */
 export async function handleUpload(ctx: HttpContext, uploads: UploadService) {
@@ -376,7 +269,14 @@ export async function handleShow(ctx: HttpContext, registry: DashkitRegistry) {
     can: canFor(resource, ctx),
   })
 
-  return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry, ctx)) })
+  const ownerId = (record as Record<string, unknown>)[resource.idKey] as string | number
+  const relations = await ownerRelations(ctx, registry, resource, ownerId, 'view')
+
+  return inertiaOf(ctx).render('dashkit/form', {
+    schema,
+    ...(relations && { relations }),
+    ...(await navProps(registry, ctx)),
+  })
 }
 
 export async function handleDestroy(ctx: HttpContext, registry: DashkitRegistry) {
@@ -413,7 +313,7 @@ export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {
   // arrives as a GET with the client's current form state in the query
   // string; visibleWhen predicates are re-evaluated against it.
   const queryString = ctx.request.qs()
-  const input = Object.keys(queryString).length > 0 ? queryString : null
+  const input = formInputFromQuery(queryString)
 
   const schema = await buildForm(resource, {
     operation: 'edit',
@@ -423,7 +323,14 @@ export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {
     can: canFor(resource, ctx),
   })
 
-  return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry, ctx)) })
+  const ownerId = (record as Record<string, unknown>)[resource.idKey] as string | number
+  const relations = await ownerRelations(ctx, registry, resource, ownerId, 'edit')
+
+  return inertiaOf(ctx).render('dashkit/form', {
+    schema,
+    ...(relations && { relations }),
+    ...(await navProps(registry, ctx)),
+  })
 }
 
 export async function handleUpdate(

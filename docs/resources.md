@@ -10,7 +10,7 @@ import Post from '#models/post'
 import PostPolicy from '#policies/post_policy'
 import PostTransformer from '#transformers/post_transformer'
 import {
-  LucidSource, action, bouncerPolicy, column, defineResource, field, filter, section,
+  LucidSource, action, bouncerPolicy, column, defineResource, field, filter, relation, section,
 } from 'dashkit'
 
 export default defineResource<Post>({
@@ -42,6 +42,8 @@ export default defineResource<Post>({
   table: () => [ /* see tables.md */ ],
   filters: () => [ /* see tables.md#filters */ ],
   actions: () => [ /* see actions.md */ ],
+  // child tables on the edit and view pages — see below
+  relations: () => [relation.hasMany('comments', 'postId').label('Comments')],
 
   // which record property is the identifier (default: 'id')
   idKey: 'id',
@@ -68,6 +70,8 @@ For `name: 'posts'` under `prefix: '/admin'`:
 | delete | `DELETE /admin/posts/:id` |
 | relation-select option search | `GET /admin/posts/rel/:field` |
 | actions | `POST /admin/posts/actions/:name` |
+| relation managers (child table on edit/view) | `GET /admin/posts/:id/edit?relation=comments` |
+| nested child create/edit/delete | `/admin/posts/:id/relations/comments/...` |
 | sidebar entry, success toasts, authorization checks | automatic |
 
 ## The three declarations of a field key
@@ -93,6 +97,30 @@ export default class PostTransformer extends BaseTransformer<Post> {
   }
 }
 ```
+
+## Relation managers
+
+A HasMany child can be managed without leaving the owner. `relations()` names a **registered** resource and the foreign key that points back at the owner:
+
+```ts
+import { relation } from 'dashkit'
+
+relations: () => [relation.hasMany('comments', 'postId').label('Comments')],
+```
+
+On the owner's edit and view pages the server compiles that into a tab plus a `TableSchema` — the same table the child already has, scoped so every list/create/update/delete forces `postId` to this owner. A submitted foreign key that points somewhere else is overwritten. A child that belongs to a different owner is a 404 on the nested routes. The foreign key field is omitted from the nested form and from the embedded table.
+
+The view page is read-only: no New, no Edit, no row or bulk actions. The edit page reuses the child's actions, filters, and authorize hook. A child the user cannot `viewAny` is left out of the tab strip.
+
+Table state is namespaced so it doesn't collide with the owner form's reactive query string: `?relation=comments&rel[q]=&rel[page]=&rel[filter][status]=`.
+
+| | URL |
+|---|---|
+| embedded table | `GET /admin/posts/:id/edit?relation=comments` |
+| create | `GET/POST /admin/posts/:id/relations/comments` |
+| view / edit | `GET /admin/posts/:id/relations/comments/:childId` (+ `/edit`, `PUT`, `DELETE`) |
+
+Saving a child redirects back to the owner. Belongs-to stays a `relation-select`. A short list of values stays a repeater. Attach/detach and pivot attributes are not part of this.
 
 ## Scaffolding
 
