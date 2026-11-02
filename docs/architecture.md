@@ -69,7 +69,12 @@ Invariants: `key` is unique and maps 1:1 to a transformer field + validator fiel
 {
   "resource": "posts",
   "columns": [{ "key": "title", "label": "Title", "sortable": true, "kind": "text" }],
-  "rows": [{ "id": 7, "values": { "title": "Hello", "status": "draft" } }],
+  "rows": [{
+    "id": 7,
+    "values": { "title": "Hello", "status": "draft" },   // transformer output only
+    "abilities": { "view": true, "update": true, "delete": true },
+    "actions": ["delete"]                 // row actions allowed for THIS record
+  }],
   "pagination": { "page": 1, "perPage": 15, "total": 42, "lastPage": 3 },
   "sort": { "key": "title", "dir": "asc" },   // echo of the APPLIED state
   "search": null,
@@ -77,7 +82,9 @@ Invariants: `key` is unique and maps 1:1 to a transformer field + validator fiel
   "meta": {
     "idKey": "id",
     "urls": { "index": "/admin/posts", "create": "/admin/posts/create" },
-    "abilities": { "create": true },
+    "abilities": { "create": true, "update": true, "delete": true },
+    // update/delete here mean "may be allowed for some rows", not every row.
+    // readOnly tables force row abilities all-false and actions: [].
     "actions": [ /* row (confirm-style) ActionSpecs */ ],
     "bulkActions": [ /* .bulk() ActionSpecs */ ],
     "filters": [ /* FilterSpec[] — the available filters */ ]
@@ -129,7 +136,8 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/actions`) are regist
 | `registry.ts` | name → definition; holds `prefix`/`brand`; populated by the preload via `services/main.ts` |
 | `providers/dashkit_provider.ts` | container bindings (`dashkit.registry`, `dashkit.uploads`) + the `router.dashkit` macro |
 | `schema/builder.ts` | `buildForm` + ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
-| `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, row serialization) |
+| `schema/action_access.ts` | `isActionAllowed` (ability && visible && !hidden) and the per-request `(ability, recordKey)` memo |
+| `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, per-row abilities and actions) |
 | `schema/relation_builder.ts` | `buildRelations` — owner page tabs + a scoped child `TableSchema` |
 | `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete |
 | `schema/nav_builder.ts` | `buildNav` (labels, groups, sort, badges) |

@@ -46,9 +46,26 @@ Each filter renders a labeled select beside the search box ("Status: All ▾"). 
 
 ## Row actions & bulk selection
 
-- **Row actions**: confirm-style actions from the resource render on every row (form-modal actions need a record in scope, so they appear on the record's pages instead). A View and an Edit link are built in.
+- **Row actions**: confirm-style actions from the resource. A row renders one only when `row.actions` includes its name. Form-modal actions need a record in scope, so they appear on the record's pages instead. View renders when `row.abilities.view` is true; Edit when `row.abilities.update` is true. The Actions column stays even when a row has nothing to show.
 - **Bulk actions**: declaring any `action(...).bulk()` adds a checkbox column + select-all. Selecting rows reveals a bulk bar ("N selected") with the bulk actions. See [actions](actions.md#bulk-actions) — per-record authorization skips unauthorized rows rather than failing the batch.
 
 ## Abilities on the table
 
 `TableSchema.meta.abilities.create` (from the resource's `authorize` hook) hides the New button when creation is denied; `viewAny` gates the whole page (403) and the nav entry.
+
+`meta.abilities.update` and `meta.abilities.delete` are table-level hints: they are true when the table is not read-only, meaning a row *may* allow that ability. They are not "every row allows this".
+
+Each row carries its own decision, next to `values` (never inside them, so a transformer key can't collide):
+
+```ts
+interface TableRow {
+  id: string | number
+  values: Record<string, unknown>
+  abilities: { view: boolean; update: boolean; delete: boolean }
+  actions: string[] // row-action names allowed for this record
+}
+```
+
+The server computes that per row: `can('view' | 'update' | 'delete', record)` plus `isActionAllowed` for each confirm-style row action (the ability, then `.visible()`, then not `.hidden()`). A read-only table — a relation manager on a view page — skips the policy and returns all-false abilities and `actions: []`. On the owner's edit page the embedded table uses the **child** resource's hook.
+
+Denied actions are hidden. A disabled button with the denial reason is a later slice. If a row action still returns 403 (the record or the policy changed after render), the client shows an error toast and re-fetches the table.

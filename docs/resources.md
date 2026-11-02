@@ -110,7 +110,7 @@ relations: () => [relation.hasMany('comments', 'postId').label('Comments')],
 
 On the owner's edit and view pages the server compiles that into a tab plus a `TableSchema` — the same table the child already has, scoped so every list/create/update/delete forces `postId` to this owner. A submitted foreign key that points somewhere else is overwritten. A child that belongs to a different owner is a 404 on the nested routes. The foreign key field is omitted from the nested form and from the embedded table.
 
-The view page is read-only: no New, no Edit, no row or bulk actions. The edit page reuses the child's actions, filters, and authorize hook. A child the user cannot `viewAny` is left out of the tab strip.
+The view page is read-only: row abilities are all false, so the embedded table shows no View, Edit, or row actions, and no New button. The edit page follows the child resource's policy per row (its actions, filters, and `authorize` hook). A child the user cannot `viewAny` is left out of the tab strip.
 
 Table state is namespaced so it doesn't collide with the owner form's reactive query string: `?relation=comments&rel[q]=&rel[page]=&rel[filter][status]=`.
 
