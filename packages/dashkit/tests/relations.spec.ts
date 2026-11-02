@@ -170,7 +170,7 @@ test.group('buildRelations', () => {
     assert.lengthOf(visible!.table.meta.bulkActions, 0)
   })
 
-  test('edit rows follow the child policy; a view page blanks every row', async ({ assert }) => {
+  test('edit rows follow the child policy; a view page keeps only view', async ({ assert }) => {
     const { source } = commentSource([
       { id: 1, postId: 7, body: 'pending', status: 'pending' },
       { id: 2, postId: 7, body: 'approved', status: 'approved' },
@@ -179,7 +179,8 @@ test.group('buildRelations', () => {
       name: 'comments',
       source,
       authorize: ({ ability, record }) => {
-        if (ability === 'delete') return (record as CommentRow | undefined)?.status !== 'approved'
+        const status = (record as CommentRow | undefined)?.status
+        if (ability === 'view' || ability === 'delete') return status !== 'approved'
         return true
       },
       transformer: (row) => ({ body: row.body, status: row.status }),
@@ -220,7 +221,7 @@ test.group('buildRelations', () => {
     const approved = edit!.table.rows.find((row) => row.id === 2)!
     assert.deepEqual(pending.abilities, { view: true, update: true, delete: true })
     assert.deepEqual(pending.actions, ['delete', 'purge'])
-    assert.deepEqual(approved.abilities, { view: true, update: true, delete: false })
+    assert.deepEqual(approved.abilities, { view: false, update: true, delete: false })
     assert.deepEqual(approved.actions, [])
 
     const view = await buildRelations({
@@ -228,9 +229,11 @@ test.group('buildRelations', () => {
       pageUrl: '/admin/posts/7',
       readOnly: true,
     })
-    for (const row of view!.table.rows) {
-      assert.deepEqual(row.abilities, { view: false, update: false, delete: false })
-      assert.deepEqual(row.actions, [])
-    }
+    const viewPending = view!.table.rows.find((row) => row.id === 1)!
+    const viewApproved = view!.table.rows.find((row) => row.id === 2)!
+    assert.deepEqual(viewPending.abilities, { view: true, update: false, delete: false })
+    assert.deepEqual(viewPending.actions, [])
+    assert.deepEqual(viewApproved.abilities, { view: false, update: false, delete: false })
+    assert.deepEqual(viewApproved.actions, [])
   })
 })

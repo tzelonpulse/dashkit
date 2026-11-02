@@ -81,9 +81,11 @@ action<Post>('publish')
 ```ts
 type VisibleFn<T> = (
   record: T,
-  ctx: { http: HttpContext; can: CanFn }
+  ctx: { http?: HttpContext; can: CanFn }
 ) => boolean | Promise<boolean>
 ```
+
+`http` is optional on purpose. The handlers always pass the request into `buildForm`, `buildTable`, and `handleAction`. A schema build with no request — unit tests, mostly — omits it, and the type says so instead of pretending a missing context is an `HttpContext`. A closure that reads `ctx.http` has to run on a path that passed one.
 
 One helper, `isActionAllowed`, decides for the index row, the form page, and the action endpoint:
 
@@ -93,7 +95,7 @@ allowed = can(abilityName ?? name, record)
   && (hiddenFn ? !(await hiddenFn(record, ctx)) : true)
 ```
 
-A `.visible()` failure is a 403 from `POST …/actions/:name`, same as a policy denial, so a hidden action cannot be called directly. Relation tables on an edit page use the child resource's hook; on a view page the table is read-only and every row is all-false with `actions: []`.
+A `.visible()` failure is a 403 from `POST …/actions/:name`, same as a policy denial, so a hidden action cannot be called directly. Relation tables on an edit page use the child resource's hook for every ability. On a view page the table is read-only: `view` still comes from `can('view', row)`, and `update`, `delete`, and `actions` are forced off (`false` / `[]`).
 
 ## Cost
 

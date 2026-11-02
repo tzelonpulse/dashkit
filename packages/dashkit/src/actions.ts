@@ -9,10 +9,13 @@ import { normalizeValidator } from './validator.ts'
 /**
  * Server-side visibility for one record. Runs against the raw record
  * (before the transformer) and is never serialized to the client.
+ * `http` is set by the handlers. Schema builds that have no request
+ * (unit tests) omit it; a closure that reads `ctx.http` belongs on a
+ * path that passed one.
  */
 export type VisibleFn<T> = (
   record: T,
-  ctx: { http: HttpContext; can: CanFn }
+  ctx: { http?: HttpContext; can: CanFn }
 ) => boolean | Promise<boolean>
 
 export type { ActionColor, ConfirmSpec, ToastSpec }

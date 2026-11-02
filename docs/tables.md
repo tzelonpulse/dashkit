@@ -66,6 +66,6 @@ interface TableRow {
 }
 ```
 
-The server computes that per row: `can('view' | 'update' | 'delete', record)` plus `isActionAllowed` for each confirm-style row action (the ability, then `.visible()`, then not `.hidden()`). A read-only table — a relation manager on a view page — skips the policy and returns all-false abilities and `actions: []`. On the owner's edit page the embedded table uses the **child** resource's hook.
+The server computes that per row: `can('view' | 'update' | 'delete', record)` plus `isActionAllowed` for each confirm-style row action (the ability, then `.visible()`, then not `.hidden()`). A read-only table — a relation manager on a view page — still asks `can('view', row)` and forces `update` and `delete` to false with `actions: []`, so View can remain while Edit and row actions cannot. On the owner's edit page the embedded table uses the **child** resource's hook for every ability.
 
 Denied actions are hidden. A disabled button with the denial reason is a later slice. If a row action still returns 403 (the record or the policy changed after render), the client shows an error toast and re-fetches the table.

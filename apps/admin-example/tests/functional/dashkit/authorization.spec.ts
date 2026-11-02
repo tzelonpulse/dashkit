@@ -115,6 +115,24 @@ test.group('Dashkit authorization', (group) => {
     store.assertStatus(403)
   })
 
+  test('ApiSource products index rows carry abilities and actions', async ({ client, assert }) => {
+    const admin = await createAdmin()
+
+    const index = await client.get('/admin/products').withInertia().loginAs(admin)
+    index.assertStatus(200)
+    const rows = (index.inertiaProps.table as { rows: Array<Record<string, any>> }).rows
+    const keyboard = rows.find((row) => row.values.name === 'Keyboard')
+    assert.exists(keyboard)
+    // create is denied on the resource; view/update/delete are not, and products
+    // declare no row actions. Same TableRow shape as a Lucid index.
+    for (const row of rows) {
+      assert.deepEqual(row.abilities, { view: true, update: true, delete: true })
+      assert.deepEqual(row.actions, [])
+      assert.notProperty(row.values, 'abilities')
+      assert.notProperty(row.values, 'actions')
+    }
+  })
+
   test('viewAny: denied resource is 403 on index and absent from the nav', async ({
     client,
     assert,

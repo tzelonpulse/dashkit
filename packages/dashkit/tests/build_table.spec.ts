@@ -224,24 +224,47 @@ test.group('buildTable', () => {
     assert.deepEqual(table.rows.find((row) => row.id === 2)!.actions, [])
   })
 
-  test('readOnly forces every row ability false and lists no actions', async ({ assert }) => {
+  test('readOnly still asks can(view) and forces update, delete, and actions off', async ({
+    assert,
+  }) => {
     const { source } = makeStubSource()
-    const table = await buildTable(
-      makePostResource(source, {
-        actions: () => [
-          action<PostRow>('delete')
-            .confirm({ heading: 'Delete?' })
-            .run(async () => ({})),
-        ],
-      }),
-      { page: 1, perPage: 10, prefix: '/admin', readOnly: true, can: async () => true }
-    )
+    const resource = makePostResource(source, {
+      actions: () => [
+        action<PostRow>('delete')
+          .confirm({ heading: 'Delete?' })
+          .run(async () => ({})),
+      ],
+    })
 
-    assert.deepEqual(table.meta.abilities, { create: false, update: false, delete: false })
-    assert.deepEqual(table.meta.actions, [])
-    for (const row of table.rows) {
+    const allowed = await buildTable(resource, {
+      page: 1,
+      perPage: 10,
+      prefix: '/admin',
+      readOnly: true,
+      can: async () => true,
+    })
+    assert.deepEqual(allowed.meta.abilities, { create: false, update: false, delete: false })
+    assert.deepEqual(allowed.meta.actions, [])
+    for (const row of allowed.rows) {
+      assert.deepEqual(row.abilities, { view: true, update: false, delete: false })
+      assert.deepEqual(row.actions, [])
+    }
+
+    const asked: string[] = []
+    const denied = await buildTable(resource, {
+      page: 1,
+      perPage: 10,
+      prefix: '/admin',
+      readOnly: true,
+      can: async (ability) => {
+        asked.push(ability)
+        return false
+      },
+    })
+    for (const row of denied.rows) {
       assert.deepEqual(row.abilities, { view: false, update: false, delete: false })
       assert.deepEqual(row.actions, [])
     }
+    assert.deepEqual(asked, ['view', 'view'])
   })
 })

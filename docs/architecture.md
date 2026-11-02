@@ -84,7 +84,8 @@ Invariants: `key` is unique and maps 1:1 to a transformer field + validator fiel
     "urls": { "index": "/admin/posts", "create": "/admin/posts/create" },
     "abilities": { "create": true, "update": true, "delete": true },
     // update/delete here mean "may be allowed for some rows", not every row.
-    // readOnly tables force row abilities all-false and actions: [].
+    // readOnly tables still compute view via can('view', row);
+    // update and delete are forced false and actions is [].
     "actions": [ /* row (confirm-style) ActionSpecs */ ],
     "bulkActions": [ /* .bulk() ActionSpecs */ ],
     "filters": [ /* FilterSpec[] — the available filters */ ]

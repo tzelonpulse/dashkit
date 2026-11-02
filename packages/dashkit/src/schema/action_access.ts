@@ -8,7 +8,8 @@ import type { CanFn, ResourceAbility } from '../authorization.ts'
  * `buildForm`, `buildTable`, and `handleAction` all call this.
  */
 export interface ActionAccessContext {
-  http: HttpContext
+  /** Present when a handler built this check. Absent in request-less schema builds. */
+  http?: HttpContext
   can: CanFn
 }
 

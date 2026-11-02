@@ -125,7 +125,7 @@ export async function buildActionSpecs<T>(
   http?: HttpContext
 ): Promise<ActionSpec[]> {
   const specs: ActionSpec[] = []
-  const access = { http: http as HttpContext, can }
+  const access = { http, can }
 
   for (const def of resource.actions?.() ?? []) {
     // bulk actions operate on a selection — they belong to the table, not

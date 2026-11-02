@@ -25,6 +25,7 @@ jobs:
           cache: pnpm
       # `prepare` builds packages/dashkit (tsc) during install
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter dashkit typecheck
       - run: pnpm --filter dashkit test
 
   admin-example:

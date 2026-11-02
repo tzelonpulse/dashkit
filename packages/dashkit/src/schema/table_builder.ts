@@ -100,7 +100,7 @@ export async function buildTable<T>(
   }
 
   const access: ActionAccessContext = {
-    http: options.http as HttpContext,
+    http: options.http,
     can,
   }
   const rows = await Promise.all(
@@ -140,8 +140,8 @@ export async function buildTable<T>(
 
 /**
  * Per-row abilities sit next to `values`, never inside them. A read-only
- * table does not consult the policy: every flag is false and no action
- * is listed. Otherwise each row's checks run together.
+ * table still asks `can('view', row)` (the View link) and forces update,
+ * delete, and the action list off. Otherwise each row's checks run together.
  */
 async function buildRow<T>(
   resource: ResourceDefinition<T>,
@@ -157,7 +157,7 @@ async function buildRow<T>(
     return {
       id,
       values,
-      abilities: { view: false, update: false, delete: false },
+      abilities: { view: Boolean(await access.can('view', row)), update: false, delete: false },
       actions: [],
     }
   }

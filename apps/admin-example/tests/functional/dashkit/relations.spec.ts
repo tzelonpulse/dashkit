@@ -62,9 +62,8 @@ test.group('Dashkit relation managers', (group) => {
     const comments = dashkit.get('comments')
     const previousAuthorize = comments.authorize
     comments.authorize = ({ ability, record }) => {
-      if (ability === 'delete' && record && (record as { status?: string }).status === 'approved') {
-        return false
-      }
+      const status = (record as { status?: string } | undefined)?.status
+      if ((ability === 'view' || ability === 'delete') && status === 'approved') return false
       return true
     }
 
@@ -117,14 +116,22 @@ test.group('Dashkit relation managers', (group) => {
       assert.deepEqual(pending.abilities, { view: true, update: true, delete: true })
       assert.include(pending.actions, 'delete')
       assert.include(pending.actions, 'approve')
+      assert.isFalse(approved.abilities.view)
+      assert.isTrue(approved.abilities.update)
       assert.isFalse(approved.abilities.delete)
       assert.notInclude(approved.actions, 'delete')
       assert.include(approved.actions, 'approve')
 
-      for (const row of viewTable.rows) {
-        assert.deepEqual(row.abilities, { view: false, update: false, delete: false })
-        assert.deepEqual(row.actions, [])
-      }
+      const viewPending = viewTable.rows.find(
+        (row: { values: { status: string } }) => row.values.status === 'pending'
+      )
+      const viewApproved = viewTable.rows.find(
+        (row: { values: { status: string } }) => row.values.status === 'approved'
+      )
+      assert.deepEqual(viewPending.abilities, { view: true, update: false, delete: false })
+      assert.deepEqual(viewPending.actions, [])
+      assert.deepEqual(viewApproved.abilities, { view: false, update: false, delete: false })
+      assert.deepEqual(viewApproved.actions, [])
     } finally {
       comments.authorize = previousAuthorize
     }
