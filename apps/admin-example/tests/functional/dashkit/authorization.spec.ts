@@ -1,7 +1,7 @@
 import { test } from '@japa/runner'
 import vine from '@vinejs/vine'
 import testUtils from '@adonisjs/core/services/test_utils'
-import { defineResource, type DataSource } from 'dashkit'
+import { action, column, defineResource, field, type DataSource } from 'dashkit'
 import dashkit from 'dashkit/services/main'
 import Post from '#models/post'
 import User from '#models/user'
@@ -115,6 +115,24 @@ test.group('Dashkit authorization', (group) => {
     store.assertStatus(403)
   })
 
+  test('ApiSource products index rows carry abilities and actions', async ({ client, assert }) => {
+    const admin = await createAdmin()
+
+    const index = await client.get('/admin/products').withInertia().loginAs(admin)
+    index.assertStatus(200)
+    const rows = (index.inertiaProps.table as { rows: Array<Record<string, any>> }).rows
+    const keyboard = rows.find((row) => row.values.name === 'Keyboard')
+    assert.exists(keyboard)
+    // create is denied on the resource; view/update/delete are not, and products
+    // declare no row actions. Same TableRow shape as a Lucid index.
+    for (const row of rows) {
+      assert.deepEqual(row.abilities, { view: true, update: true, delete: true })
+      assert.deepEqual(row.actions, [])
+      assert.notProperty(row.values, 'abilities')
+      assert.notProperty(row.values, 'actions')
+    }
+  })
+
   test('viewAny: denied resource is 403 on index and absent from the nav', async ({
     client,
     assert,
@@ -129,5 +147,138 @@ test.group('Dashkit authorization', (group) => {
       (item) => item.label
     )
     assert.notInclude(labels, 'Forbidden things')
+  })
+
+  test('index rows: draft may delete, published may not', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    const draft = await createPost('draft')
+    const published = await createPost('published')
+
+    const response = await client.get('/admin/posts').withInertia().loginAs(admin)
+    response.assertStatus(200)
+    const rows = (response.inertiaProps.table as { rows: Array<Record<string, any>> }).rows
+    const draftRow = rows.find((row) => row.id === draft.id)!
+    const publishedRow = rows.find((row) => row.id === published.id)!
+
+    assert.isTrue(draftRow.abilities.view)
+    assert.isTrue(draftRow.abilities.update)
+    assert.isTrue(draftRow.abilities.delete)
+    assert.include(draftRow.actions, 'delete')
+    assert.isFalse(publishedRow.abilities.delete)
+    assert.notInclude(publishedRow.actions, 'delete')
+    assert.notProperty(draftRow.values, 'abilities')
+    assert.notProperty(publishedRow.values, 'actions')
+  })
+
+  test('visible() hides an action the policy allows, and the endpoint 403s', async ({
+    client,
+    assert,
+  }) => {
+    interface Note {
+      id: number
+      title: string
+      status: 'draft' | 'published'
+    }
+    const notes: Note[] = [
+      { id: 1, title: 'Draft note', status: 'draft' },
+      { id: 2, title: 'Published note', status: 'published' },
+    ]
+
+    dashkit.register([
+      defineResource<Note>({
+        name: 'visibility-notes',
+        nav: { hidden: true },
+        // "archive" is denied for published notes. "publish" and "update" are
+        // allowed, so a published note can still open its edit page — only
+        // .visible() should hide Publish, and .ability('archive') should hide
+        // Shelve (filtering on the action name would let Shelve through).
+        authorize: ({ ability, record }) => {
+          if (ability === 'archive') return !record || (record as Note).status !== 'published'
+          return true
+        },
+        source: {
+          async list(params) {
+            const start = (params.page - 1) * params.perPage
+            return {
+              rows: notes.slice(start, start + params.perPage),
+              total: notes.length,
+              page: params.page,
+              perPage: params.perPage,
+            }
+          },
+          async find(id) {
+            return notes.find((note) => note.id === Number(id)) ?? null
+          },
+          async create() {
+            throw new Error('unused')
+          },
+          async update() {
+            throw new Error('unused')
+          },
+          async delete() {},
+        },
+        transformer: (note) => ({ title: note.title, status: note.status }),
+        validator: vine.object({ title: vine.string() }),
+        form: () => [field.text('title')],
+        table: () => [column('title'), column('status')],
+        actions: () => [
+          action<Note>('publish')
+            .label('Publish')
+            .visible((note) => note.status === 'draft')
+            .confirm({ heading: 'Publish?' })
+            .run(async () => ({ refresh: true })),
+          action<Note>('shelve')
+            .label('Shelve')
+            .ability('archive')
+            .confirm({ heading: 'Shelve?' })
+            .run(async () => ({ refresh: true })),
+        ],
+      }),
+    ])
+
+    const admin = await createAdmin()
+    const index = await client.get('/admin/visibility-notes').withInertia().loginAs(admin)
+    const rows = (index.inertiaProps.table as { rows: Array<Record<string, any>> }).rows
+    const draftRow = rows.find((row) => row.id === 1)!
+    const publishedRow = rows.find((row) => row.id === 2)!
+    assert.includeMembers(draftRow.actions, ['publish', 'shelve'])
+    assert.notInclude(publishedRow.actions, 'publish')
+    assert.notInclude(publishedRow.actions, 'shelve')
+
+    const draftForm = await client
+      .get('/admin/visibility-notes/1/edit')
+      .withInertia()
+      .loginAs(admin)
+    const publishedForm = await client
+      .get('/admin/visibility-notes/2/edit')
+      .withInertia()
+      .loginAs(admin)
+    assert.includeMembers(
+      (draftForm.inertiaProps.schema as any).meta.actions.map(
+        (spec: { name: string }) => spec.name
+      ),
+      ['publish', 'shelve']
+    )
+    assert.deepEqual(
+      (publishedForm.inertiaProps.schema as any).meta.actions.map(
+        (spec: { name: string }) => spec.name
+      ),
+      []
+    )
+
+    const denied = await client
+      .post('/admin/visibility-notes/actions/publish')
+      .withCsrfToken()
+      .loginAs(admin)
+      .json({ recordId: 2 })
+    denied.assertStatus(403)
+    assert.equal(notes[1].status, 'published')
+
+    const allowed = await client
+      .post('/admin/visibility-notes/actions/publish')
+      .withCsrfToken()
+      .loginAs(admin)
+      .json({ recordId: 1 })
+    allowed.assertStatus(200)
   })
 })

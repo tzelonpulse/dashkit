@@ -38,6 +38,7 @@ export type {
   ConfirmSpec,
   Notifier,
   ToastSpec,
+  VisibleFn,
 } from './actions.ts'
 
 export { buildForm } from './schema/builder.ts'

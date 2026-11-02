@@ -31,6 +31,8 @@ interface ActionButtonProps {
   recordIds?: Array<string | number>
   /** called after a successful run (e.g. clear the table selection) */
   onDone?: () => void
+  /** 403 on a row action — the table permissions are stale */
+  onForbidden?: () => void | Promise<void>
 }
 
 function actionBody({ action, recordId, recordIds }: ActionButtonProps): Record<string, any> {
@@ -88,11 +90,39 @@ function variantFor(action: ActionSpec) {
   return action.color === 'danger' ? ('destructive' as const) : ('outline' as const)
 }
 
+/**
+ * Inertia's HttpResponseError carries `response.data` as a JSON string.
+ * A 403 on a row action reloads the table first, then toasts, so a host
+ * that dismisses toasts while swapping props does not eat the message.
+ */
+function readActionError(error: unknown): { status?: number; message: string } {
+  const response = (error as { response?: { status?: number; data?: unknown } }).response
+  let body: unknown = response?.data
+  if (typeof body === 'string' && body !== '') {
+    try {
+      body = JSON.parse(body)
+    } catch {
+      body = undefined
+    }
+  }
+  const message =
+    body &&
+    typeof body === 'object' &&
+    'message' in body &&
+    typeof (body as { message: unknown }).message === 'string'
+      ? (body as { message: string }).message
+      : 'Action failed'
+  return { status: response?.status, message }
+}
+
 /** Non-422 failures (403 authorization, 500s) surface as an error toast */
-function toastRequestError(error: unknown) {
-  const payload = (error as { response?: { status?: number; data?: { message?: string } } })
-    ?.response
-  toast.error(payload?.data?.message ?? 'Action failed')
+function toastRequestError(error: unknown, onForbidden?: () => void | Promise<void>) {
+  const { status, message } = readActionError(error)
+  if (status === 403 && onForbidden) {
+    Promise.resolve(onForbidden()).then(() => toast.error(message))
+    return
+  }
+  toast.error(message)
 }
 
 function ConfirmActionButton(props: ActionButtonProps) {
@@ -105,7 +135,7 @@ function ConfirmActionButton(props: ActionButtonProps) {
       props.onDone?.()
       applyActionResult(result)
     } catch (error) {
-      toastRequestError(error)
+      toastRequestError(error, props.onForbidden)
     }
   }
 
@@ -153,7 +183,7 @@ function FormActionButton(props: ActionButtonProps) {
     } catch (error) {
       const mapped = mapValidationErrors(error)
       if (mapped) setErrors(mapped)
-      else toastRequestError(error)
+      else toastRequestError(error, props.onForbidden)
     }
   }
 
@@ -202,7 +232,7 @@ function PlainActionButton(props: ActionButtonProps) {
       props.onDone?.()
       applyActionResult(result)
     } catch (error) {
-      toastRequestError(error)
+      toastRequestError(error, props.onForbidden)
     }
   }
 

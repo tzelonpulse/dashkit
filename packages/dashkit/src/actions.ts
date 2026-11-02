@@ -1,9 +1,22 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import type { CanFn } from './authorization.ts'
 import type { DataSource } from './data_source/types.ts'
 import type { FormDef } from './fields.ts'
 import type { IntrospectableValidator } from './schema/hints.ts'
 import type { ActionColor, ConfirmSpec, ToastSpec } from './schema/types.ts'
 import { normalizeValidator } from './validator.ts'
+
+/**
+ * Server-side visibility for one record. Runs against the raw record
+ * (before the transformer) and is never serialized to the client.
+ * `http` is set by the handlers. Schema builds that have no request
+ * (unit tests) omit it; a closure that reads `ctx.http` belongs on a
+ * path that passed one.
+ */
+export type VisibleFn<T> = (
+  record: T,
+  ctx: { http?: HttpContext; can: CanFn }
+) => boolean | Promise<boolean>
 
 export type { ActionColor, ConfirmSpec, ToastSpec }
 
@@ -41,6 +54,8 @@ export class ActionDef<T = any> {
   labelText?: string
   colorValue: ActionColor = 'default'
   abilityName?: string
+  visibleFn?: VisibleFn<T>
+  hiddenFn?: VisibleFn<T>
   isBulk = false
   confirmSpec?: ConfirmSpec
   formDefs?: FormDef[]
@@ -63,6 +78,22 @@ export class ActionDef<T = any> {
   /** Ability checked for this action; defaults to the action name */
   ability(name: string): this {
     this.abilityName = name
+    return this
+  }
+
+  /**
+   * Extra allow condition, checked with the ability on the index, the
+   * form page, and again when the action runs. Both `.visible()` and
+   * `.hidden()` must pass when both are set.
+   */
+  visible(fn: VisibleFn<T>): this {
+    this.visibleFn = fn
+    return this
+  }
+
+  /** Inverse of `.visible()`. The action is allowed only when this returns false. */
+  hidden(fn: VisibleFn<T>): this {
+    this.hiddenFn = fn
     return this
   }
 

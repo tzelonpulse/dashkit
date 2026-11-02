@@ -15,11 +15,21 @@ export interface TableColumn {
   kind: ColumnKind
 }
 
+export interface RowAbilities {
+  view: boolean
+  update: boolean
+  delete: boolean
+}
+
 export interface TableRow {
   /** The record identifier (resource.idKey), regardless of transformer output */
   id: string | number
-  /** Serialized cell values keyed by column key */
+  /** Serialized cell values keyed by column key. Abilities never live in here. */
   values: Record<string, unknown>
+  /** Per-record UI truth. A read-only table forces every flag false. */
+  abilities: RowAbilities
+  /** Names of row actions allowed for THIS record. Empty when read-only. */
+  actions: string[]
 }
 
 export interface TableSchema {
@@ -40,6 +50,11 @@ export interface TableSchema {
   meta: {
     idKey: string
     urls: { index: string; create: string }
+    /**
+     * Table-level hints. `create` hides New. `update` / `delete` mean the
+     * table is not read-only — a row may still deny them. Per-row truth
+     * is `TableRow.abilities`.
+     */
     abilities: Record<string, boolean>
     /** Row actions — confirm-style only (form actions need a record in scope) */
     actions: ActionSpec[]

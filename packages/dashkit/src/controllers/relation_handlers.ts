@@ -83,6 +83,7 @@ export async function ownerRelations(
     query: parseRelQuery(qs),
     readOnly: page === 'view',
     can: (child, ability, record) => canFor(child, ctx)(ability, record),
+    http: ctx,
   })
 }
 
@@ -174,6 +175,7 @@ async function renderChildForm(
     input: operation === 'edit' ? formInputFromQuery(ctx.request.qs()) : null,
     prefix: registry.prefix,
     can: canFor(relation.child, ctx),
+    http: ctx,
     omitKeys: [relation.foreignKey],
     submit:
       operation === 'create'

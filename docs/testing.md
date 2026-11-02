@@ -4,8 +4,8 @@ Two suites, both expected green on a fresh clone after the commands below.
 
 | Suite | Command | Expected |
 |---|---|---|
-| `packages/dashkit` unit | `pnpm --filter dashkit test` | 38 passed |
-| `apps/admin-example` functional + browser | `node ace test` | 69 passed |
+| `packages/dashkit` unit | `pnpm --filter dashkit test` | 45 passed |
+| `apps/admin-example` functional + browser | `node ace test` | 75 passed |
 
 GitHub Actions (`.github/workflows/test.yml`) runs both on pull requests and on pushes to `master`.
 
@@ -25,7 +25,7 @@ pnpm install --frozen-lockfile
 
 ```bash
 pnpm --filter dashkit test
-pnpm --filter dashkit typecheck   # local only; not a CI job
+pnpm --filter dashkit typecheck   # also a step on the unit CI job
 ```
 
 ## admin-example (functional + browser)
@@ -41,10 +41,16 @@ node ace build                   # generates the registry itself before Vite; no
 
 cp .env.example .env             # the test app boots for real and validates APP_KEY
 node ace generate:key
-node ace test                    # functional + browser, 69 passed
+node ace test                    # functional + browser, 75 passed
 ```
 
 `node ace test` generates the registry again itself. `tmp/.gitkeep` is committed (SQLite lives in `tmp/`). Do not delete that file; `.gitignore` ignores everything else under `tmp/`.
+
+## `@poppinss/utils` pin
+
+The root `package.json` `pnpm.overrides` pins `@poppinss/utils` to `7.1.2`. pnpm only applies overrides from the workspace root, which is why the pin is not on an app package.
+
+It landed with the AdonisJS and Tuyau upgrade in commit `4ed37ff` (PR #4). That commit says the pin is there so the app key type matches the encryption driver (`config/encryption.ts` passes `env.get('APP_KEY')` into the driver). The commit does not name a later release that removes the need for it. Drop the override when `pnpm --filter admin-example typecheck` still passes without it — that is the check that the app key type and the encryption driver agree.
 
 ### Tuyau registry
 

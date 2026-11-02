@@ -3,6 +3,7 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import Comment from '#models/comment'
 import Post from '#models/post'
 import User from '#models/user'
+import dashkit from 'dashkit/services/main'
 
 async function createAdmin() {
   return User.create({
@@ -27,9 +28,24 @@ test.group('Dashkit relation managers', (group) => {
 
   test('the edit page embeds only this post’s comments', async ({ client, assert }) => {
     const admin = await createAdmin()
-    const post = await Post.create({ title: 'Owner', body: null, status: 'draft', publishedAt: null })
-    const other = await Post.create({ title: 'Other', body: null, status: 'draft', publishedAt: null })
-    await Comment.create({ authorName: 'Ada', body: 'On this post', status: 'pending', postId: post.id })
+    const post = await Post.create({
+      title: 'Owner',
+      body: null,
+      status: 'draft',
+      publishedAt: null,
+    })
+    const other = await Post.create({
+      title: 'Other',
+      body: null,
+      status: 'draft',
+      publishedAt: null,
+    })
+    await Comment.create({
+      authorName: 'Ada',
+      body: 'On this post',
+      status: 'pending',
+      postId: post.id,
+    })
     await Comment.create({
       authorName: 'Ada',
       body: 'Also here',
@@ -43,42 +59,82 @@ test.group('Dashkit relation managers', (group) => {
       postId: other.id,
     })
 
-    const edit = await client.get(`/admin/posts/${post.id}/edit`).withInertia().loginAs(admin)
-    edit.assertStatus(200)
-    const relations = edit.inertiaProps.relations as any
-    assert.equal(relations.active, 'comments')
-    assert.equal(relations.tabs[0].label, 'Comments')
-    assert.equal(relations.tabs[0].badge, 2)
-    assert.deepEqual(
-      relations.table.rows.map((row: { values: { body: string } }) => row.values.body).sort(),
-      ['Also here', 'On this post']
-    )
-    assert.notInclude(
-      relations.table.columns.map((column: { key: string }) => column.key),
-      'postId'
-    )
-    assert.isTrue(relations.table.meta.abilities.create)
-    assert.equal(
-      relations.table.meta.urls.create,
-      `/admin/posts/${post.id}/relations/comments/create`
-    )
+    const comments = dashkit.get('comments')
+    const previousAuthorize = comments.authorize
+    comments.authorize = ({ ability, record }) => {
+      const status = (record as { status?: string } | undefined)?.status
+      if ((ability === 'view' || ability === 'delete') && status === 'approved') return false
+      return true
+    }
 
-    const filtered = await client
-      .get(`/admin/posts/${post.id}/edit`)
-      .qs({ relation: 'comments', rel: { filter: { status: 'pending' } } })
-      .withInertia()
-      .loginAs(admin)
-    const filteredRows = (filtered.inertiaProps.relations as any).table.rows
-    assert.deepEqual(
-      filteredRows.map((row: { values: { body: string } }) => row.values.body),
-      ['On this post']
-    )
+    let relations: any
+    let viewTable: any
+    try {
+      const edit = await client.get(`/admin/posts/${post.id}/edit`).withInertia().loginAs(admin)
+      edit.assertStatus(200)
+      relations = edit.inertiaProps.relations as any
+      assert.equal(relations.active, 'comments')
+      assert.equal(relations.tabs[0].label, 'Comments')
+      assert.equal(relations.tabs[0].badge, 2)
+      assert.deepEqual(
+        relations.table.rows.map((row: { values: { body: string } }) => row.values.body).sort(),
+        ['Also here', 'On this post']
+      )
+      assert.notInclude(
+        relations.table.columns.map((column: { key: string }) => column.key),
+        'postId'
+      )
+      assert.isTrue(relations.table.meta.abilities.create)
+      assert.equal(
+        relations.table.meta.urls.create,
+        `/admin/posts/${post.id}/relations/comments/create`
+      )
 
-    const view = await client.get(`/admin/posts/${post.id}`).withInertia().loginAs(admin)
-    const viewTable = (view.inertiaProps.relations as any).table
-    assert.isFalse(viewTable.meta.abilities.create)
-    assert.isFalse(viewTable.meta.abilities.update)
-    assert.lengthOf(viewTable.meta.actions, 0)
+      const filtered = await client
+        .get(`/admin/posts/${post.id}/edit`)
+        .qs({ relation: 'comments', rel: { filter: { status: 'pending' } } })
+        .withInertia()
+        .loginAs(admin)
+      const filteredRows = (filtered.inertiaProps.relations as any).table.rows
+      assert.deepEqual(
+        filteredRows.map((row: { values: { body: string } }) => row.values.body),
+        ['On this post']
+      )
+
+      const view = await client.get(`/admin/posts/${post.id}`).withInertia().loginAs(admin)
+      viewTable = (view.inertiaProps.relations as any).table
+      assert.isFalse(viewTable.meta.abilities.create)
+      assert.isFalse(viewTable.meta.abilities.update)
+      assert.lengthOf(viewTable.meta.actions, 0)
+
+      const pending = relations.table.rows.find(
+        (row: { values: { status: string } }) => row.values.status === 'pending'
+      )
+      const approved = relations.table.rows.find(
+        (row: { values: { status: string } }) => row.values.status === 'approved'
+      )
+      assert.deepEqual(pending.abilities, { view: true, update: true, delete: true })
+      assert.include(pending.actions, 'delete')
+      assert.include(pending.actions, 'approve')
+      assert.isFalse(approved.abilities.view)
+      assert.isTrue(approved.abilities.update)
+      assert.isFalse(approved.abilities.delete)
+      assert.notInclude(approved.actions, 'delete')
+      assert.include(approved.actions, 'approve')
+
+      const viewPending = viewTable.rows.find(
+        (row: { values: { status: string } }) => row.values.status === 'pending'
+      )
+      const viewApproved = viewTable.rows.find(
+        (row: { values: { status: string } }) => row.values.status === 'approved'
+      )
+      assert.deepEqual(viewPending.abilities, { view: true, update: false, delete: false })
+      assert.deepEqual(viewPending.actions, [])
+      assert.deepEqual(viewApproved.abilities, { view: false, update: false, delete: false })
+      assert.deepEqual(viewApproved.actions, [])
+    } finally {
+      comments.authorize = previousAuthorize
+    }
   })
 
   test('creating and updating through the relation forces the owner id', async ({
@@ -86,8 +142,18 @@ test.group('Dashkit relation managers', (group) => {
     assert,
   }) => {
     const admin = await createAdmin()
-    const post = await Post.create({ title: 'Owner', body: null, status: 'draft', publishedAt: null })
-    const other = await Post.create({ title: 'Other', body: null, status: 'draft', publishedAt: null })
+    const post = await Post.create({
+      title: 'Owner',
+      body: null,
+      status: 'draft',
+      publishedAt: null,
+    })
+    const other = await Post.create({
+      title: 'Other',
+      body: null,
+      status: 'draft',
+      publishedAt: null,
+    })
     const foreign = await Comment.create({
       authorName: 'Bea',
       body: 'Elsewhere',
@@ -117,10 +183,7 @@ test.group('Dashkit relation managers', (group) => {
         postId: other.id,
       })
     store.assertStatus(200)
-    assert.equal(
-      (store.inertiaProps as any).flash.success,
-      'Comment created'
-    )
+    assert.equal((store.inertiaProps as any).flash.success, 'Comment created')
 
     const created = await Comment.findByOrFail('body', 'Hello from the post')
     assert.equal(created.postId, post.id)

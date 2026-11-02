@@ -40,7 +40,7 @@ actions: () => [
 ]
 ```
 
-Chainables: `.label()` `.color('default'|'danger')` `.confirm(spec)` `.form(fields)` `.fill(({record}) => values)` `.validate(vineSchema)` `.ability(name)` `.bulk()` `.run(handler)`.
+Chainables: `.label()` `.color('default'|'danger')` `.confirm(spec)` `.form(fields)` `.fill(({record}) => values)` `.validate(vineSchema)` `.ability(name)` `.visible(record => boolean)` `.hidden(record => boolean)` `.bulk()` `.run(handler)`.
 
 ## What the handler receives
 
@@ -76,7 +76,7 @@ Everything travels over one generic endpoint: `POST :prefix/:resource/actions/:n
 
 ## Authorization
 
-Every action checks an ability before running — `.ability('name')` or, by default, the action's own name — through the resource's `authorize` hook (so a Bouncer policy method named after the action just works). Denials are 403s that surface as error toasts; unauthorized buttons are also hidden from the schema. The confirm dialog is UX, not security — the server check is the gate.
+Every action checks an ability before running — `.ability('name')` or, by default, the action's own name — through the resource's `authorize` hook (so a Bouncer policy method named after the action just works). `.visible()` / `.hidden()` add a non-policy condition on the raw record; both the schema and the endpoint use the same rule (`can(ability) && visible && !hidden`). Denials are 403s that surface as error toasts; unauthorized buttons are hidden. A 403 from an index row action also re-fetches the table. The confirm dialog is UX, not security — the server check is the gate. See [authorization](authorization.md).
 
 ## Bulk actions
 
