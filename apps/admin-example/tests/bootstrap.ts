@@ -12,6 +12,8 @@ import { inertiaApiClient } from '@adonisjs/inertia/plugins/api_client'
 import { sessionApiClient } from '@adonisjs/session/plugins/api_client'
 import { sessionBrowserClient } from '@adonisjs/session/plugins/browser_client'
 import { shieldApiClient } from '@adonisjs/shield/plugins/api_client'
+import { generateTuyauRegistry } from '../app/tuyau/generate_registry.js'
+import { assertProductsUpstream } from './helpers/products_stub.js'
 
 /**
  * This file is imported by the "bin/test.ts" entrypoint file
@@ -43,7 +45,13 @@ export const plugins: Config['plugins'] = [
  * The teardown functions are executed after all the tests
  */
 export const runnerHooks: Required<Pick<Config, 'setup' | 'teardown'>> = {
-  setup: [],
+  setup: [
+    async () => {
+      // Vite (browser tests and the HTTP server) imports @generated/registry.
+      await generateTuyauRegistry(app)
+      await assertProductsUpstream(process.env.API_EXAMPLE_URL)
+    },
+  ],
   teardown: [],
 }
 

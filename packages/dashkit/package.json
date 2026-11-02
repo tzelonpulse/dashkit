@@ -46,7 +46,7 @@
     }
   },
   "devDependencies": {
-    "@adonisjs/core": "^7.3.3",
+    "@adonisjs/core": "^7.6.0",
     "@adonisjs/lucid": "^22.4.2",
     "@inertiajs/react": "3.6.1",
     "@japa/assert": "^4.2.0",

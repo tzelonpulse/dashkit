@@ -15,6 +15,16 @@ process.env.NODE_ENV = 'test'
 import 'reflect-metadata'
 import { Ignitor, prettyPrintError } from '@adonisjs/core'
 import { configure, processCLIArgs, run } from '@japa/runner'
+import { startProductsStub } from '../tests/helpers/products_stub.js'
+
+/**
+ * ProductResource reads API_EXAMPLE_URL when it loads. Start the stub
+ * before boot unless the caller already pointed at an upstream.
+ */
+if (!process.env.API_EXAMPLE_URL) {
+  const stub = await startProductsStub()
+  process.env.API_EXAMPLE_URL = stub.url
+}
 
 /**
  * URL to the application root. AdonisJS need it to resolve

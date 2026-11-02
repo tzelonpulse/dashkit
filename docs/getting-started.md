@@ -1,6 +1,6 @@
 # Getting started
 
-Prerequisites: an **AdonisJS v7** app with **Inertia (React)** — specifically `@adonisjs/inertia` v5 (pre-release, Inertia v3 protocol), `@adonisjs/vite` v6, Vite 8, React 19, Tailwind v4, VineJS 4. The `apps/admin-example` app in this repo is a working reference for every step below.
+Prerequisites: an **AdonisJS v7** app with **Inertia (React)** — specifically `@adonisjs/inertia` v5 (Inertia v3 protocol), `@adonisjs/vite` v6, Vite 8, React 19, Tailwind v4, VineJS 4. The `apps/admin-example` app in this repo is a working reference for every step below.
 
 ## 1. Install
 

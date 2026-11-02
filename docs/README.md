@@ -16,6 +16,7 @@ The one idea everything follows from: **a Resource is data, not code.** You decl
 - [Navigation](navigation.md) — sidebar groups, sort order, live badges, brand.
 - [File uploads](uploads.md) — the upload-first/token/promote lifecycle that keeps file fields JSON-safe.
 - [Architecture](architecture.md) — **read this to understand how the library works**: schema contracts, the request/render flow, every HTTP endpoint, the client registries, and extension points.
+- [Running the tests](testing.md) — fresh-clone commands for the unit suite and the admin-example functional + browser suite, the Tuyau registry, and `API_EXAMPLE_URL`.
 
 ## Reference
 

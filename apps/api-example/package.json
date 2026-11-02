@@ -23,7 +23,7 @@
     "#config/*": "./config/*.js"
   },
   "devDependencies": {
-    "@adonisjs/assembler": "^8.4.0",
+    "@adonisjs/assembler": "^8.6.0",
     "@adonisjs/tsconfig": "^2.0.0",
     "@poppinss/ts-exec": "^1.4.4",
     "@types/luxon": "^3.7.1",
@@ -34,7 +34,7 @@
     "youch": "^4.1.1"
   },
   "dependencies": {
-    "@adonisjs/core": "^7.3.3",
+    "@adonisjs/core": "^7.6.0",
     "@adonisjs/cors": "^3.0.0",
     "@adonisjs/lucid": "^22.4.2",
     "@vinejs/vine": "^4.4.0",

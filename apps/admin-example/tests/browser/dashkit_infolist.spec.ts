@@ -34,9 +34,11 @@ test.group('Dashkit infolist (browser)', (group) => {
     await browserContext.loginAs(admin)
     const page = await visit(`/admin/posts/${post.id}`)
 
-    // entries, not inputs: values render as text
+    // entries, not inputs: values render as text. Scope to the infolist —
+    // the comments relation manager has its own search input.
     await page.getByText('Viewable post', { exact: true }).waitFor()
-    assert.equal(await page.locator('input, textarea').count(), 0)
+    const infolist = page.locator('[data-slot="infolist"]')
+    assert.equal(await infolist.locator('input, textarea').count(), 0)
 
     // select entry shows the option LABEL as a badge, not the raw value
     await page.getByText('Published', { exact: true }).waitFor()

@@ -1,0 +1,70 @@
+name: test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dashkit:
+    name: packages/dashkit (unit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      # `prepare` builds packages/dashkit (tsc) during install
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter dashkit test
+
+  admin-example:
+    name: apps/admin-example (functional + browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm --filter admin-example exec playwright install --with-deps chromium
+
+      - name: Prepare admin-example env
+        working-directory: apps/admin-example
+        run: |
+          cp .env.example .env
+          node ace generate:key
+
+      # Writes .adonisjs/client/registry. `node ace test` also does this;
+      # the explicit step is what `node ace build` relies on via its hook,
+      # and keeps a fresh checkout from needing `node ace serve`.
+      - name: Generate Tuyau client registry
+        working-directory: apps/admin-example
+        run: node ace tuyau:generate
+
+      - name: node ace test (functional + browser)
+        working-directory: apps/admin-example
+        env:
+          NODE_ENV: test
+        run: node ace test

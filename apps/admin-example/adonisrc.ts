@@ -32,7 +32,8 @@ export default defineConfig({
     () => import('@adonisjs/session/commands'),
     () => import('@adonisjs/inertia/commands'),
     () => import('dashkit/commands'),
-    () => import('@adonisjs/bouncer/commands')
+    () => import('@adonisjs/bouncer/commands'),
+    () => import('#start/commands'),
   ],
 
   /*
@@ -108,7 +109,9 @@ export default defineConfig({
         timeout: 300000,
       },
     ],
-    forceExit: false,
+    // Setup failures (missing API_EXAMPLE_URL) must not leave the process
+    // running on open handles. Successful runs already exit on their own.
+    forceExit: true,
   },
 
   /*
@@ -140,6 +143,9 @@ export default defineConfig({
       generateRegistry(),
       indexPolicies()
     ],
-    buildStarting: [() => import('@adonisjs/vite/build_hook')],
+    buildStarting: [
+      () => import('#start/tuyau_build_hook'),
+      () => import('@adonisjs/vite/build_hook'),
+    ],
   },
 })

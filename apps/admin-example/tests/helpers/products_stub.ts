@@ -1,0 +1,193 @@
+import { createServer, type Server } from 'node:http'
+
+/**
+ * Same catalog the api-example seeder ships. The products browser test
+ * looks for "Keyboard" on the first page.
+ */
+const NAMES = [
+  'Keyboard',
+  'Kettle',
+  'Kite',
+  'Monitor',
+  'Blender',
+  'Puzzle',
+  'Webcam',
+  'Toaster',
+  'Robot kit',
+  'Headphones',
+  'Grinder',
+  'Board game',
+  'Microphone',
+  'Air fryer',
+  'Yo-yo',
+  'Speaker',
+  'Whisk',
+  'Model train',
+  'Charger',
+  'Skillet',
+  'Building blocks',
+  'Router',
+  'Peeler',
+  'Drone',
+  'Mouse',
+]
+
+const CATEGORIES = ['electronics', 'kitchen', 'toys'] as const
+
+interface ProductRow {
+  id: number
+  name: string
+  description: string
+  category: (typeof CATEGORIES)[number]
+  createdAt: string
+  updatedAt: string
+}
+
+function seedRows(): ProductRow[] {
+  const createdAt = '2026-01-01T00:00:00.000Z'
+  return NAMES.map((name, index) => ({
+    id: index + 1,
+    name,
+    description: `A very fine ${name.toLowerCase()}.`,
+    category: CATEGORIES[index % CATEGORIES.length],
+    createdAt,
+    updatedAt: createdAt,
+  }))
+}
+
+/**
+ * In-process stand-in for apps/api-example. Speaks the ApiSource REST
+ * contract at `/products` so admin-example tests do not need a second app.
+ */
+export function startProductsStub(): Promise<{ url: string; close: () => Promise<void> }> {
+  const rows = seedRows()
+
+  const server: Server = createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+    const idMatch = url.pathname.match(/^\/products\/(\d+)$/)
+
+    function json(status: number, body: unknown) {
+      res.writeHead(status, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(body))
+    }
+
+    if (req.method === 'GET' && url.pathname === '/products') {
+      const q = url.searchParams.get('q')?.toLowerCase()
+      const category = url.searchParams.get('category')
+      let filtered = rows
+      if (q) filtered = filtered.filter((row) => row.name.toLowerCase().includes(q))
+      if (category) filtered = filtered.filter((row) => row.category === category)
+
+      const sort = url.searchParams.get('sort')
+      const dir = url.searchParams.get('dir') === 'desc' ? -1 : 1
+      if (sort === 'name' || sort === 'category' || sort === 'createdAt' || sort === 'created_at') {
+        const key = sort === 'created_at' ? 'createdAt' : sort
+        filtered = [...filtered].sort((a, b) => {
+          if (a[key] === b[key]) return 0
+          return a[key] < b[key] ? -dir : dir
+        })
+      }
+
+      const skip = Math.max(0, Number(url.searchParams.get('skip') ?? 0) || 0)
+      const limit = Math.min(100, Number(url.searchParams.get('limit') ?? 10) || 10)
+      return json(200, { items: filtered.slice(skip, skip + limit), total: filtered.length })
+    }
+
+    if (req.method === 'GET' && idMatch) {
+      const row = rows.find((candidate) => candidate.id === Number(idMatch[1]))
+      return row ? json(200, row) : json(404, { message: 'Product not found' })
+    }
+
+    if ((req.method === 'PUT' || req.method === 'POST') && (idMatch || url.pathname === '/products')) {
+      const chunks: Buffer[] = []
+      req.on('data', (chunk) => chunks.push(chunk))
+      req.on('end', () => {
+        let payload: Partial<ProductRow> = {}
+        try {
+          payload = JSON.parse(Buffer.concat(chunks).toString() || '{}') as Partial<ProductRow>
+        } catch {
+          return json(400, { message: 'Invalid JSON' })
+        }
+        if (req.method === 'POST' && url.pathname === '/products') {
+          const row: ProductRow = {
+            id: rows.reduce((max, candidate) => Math.max(max, candidate.id), 0) + 1,
+            name: String(payload.name ?? ''),
+            description: String(payload.description ?? ''),
+            category: (payload.category ?? 'toys') as ProductRow['category'],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          }
+          rows.push(row)
+          return json(201, row)
+        }
+        const row = rows.find((candidate) => candidate.id === Number(idMatch?.[1]))
+        if (!row) return json(404, { message: 'Product not found' })
+        Object.assign(row, payload, { id: row.id, updatedAt: new Date().toISOString() })
+        return json(200, row)
+      })
+      return
+    }
+
+    if (req.method === 'DELETE' && idMatch) {
+      const index = rows.findIndex((candidate) => candidate.id === Number(idMatch[1]))
+      if (index === -1) return json(404, { message: 'Product not found' })
+      rows.splice(index, 1)
+      return json(200, { deleted: true })
+    }
+
+    json(404, { message: 'Not found' })
+  })
+
+  return new Promise((resolve, reject) => {
+    server.once('error', (error) => {
+      reject(
+        new Error(
+          `Failed to start the products stub (API_EXAMPLE_URL). ${error.message}`
+        )
+      )
+    })
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      if (!address || typeof address === 'string') {
+        reject(new Error('Products stub did not bind a TCP port'))
+        return
+      }
+      // Don't keep the test process alive on our own.
+      server.unref()
+      resolve({
+        url: `http://127.0.0.1:${address.port}/products`,
+        close: () =>
+          new Promise((done) => {
+            server.close(() => done())
+          }),
+      })
+    })
+  })
+}
+
+/**
+ * Fail immediately when the products upstream is missing. A connection
+ * error here is the signal; the suite should not sit on a request timeout.
+ */
+export async function assertProductsUpstream(url: string | undefined) {
+  if (!url) {
+    throw new Error(
+      'API_EXAMPLE_URL is not set. `node ace test` starts an in-process products stub when it is unset. ' +
+        'Set API_EXAMPLE_URL=http://127.0.0.1:3335/products only if apps/api-example is already running and seeded.'
+    )
+  }
+
+  try {
+    const response = await fetch(`${url}?limit=1`, { signal: AbortSignal.timeout(3000) })
+    if (!response.ok) {
+      throw new Error(`responded ${response.status}`)
+    }
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error)
+    throw new Error(
+      `Products tests need a reachable ApiSource at API_EXAMPLE_URL (${url}). ` +
+        'Leave API_EXAMPLE_URL unset to use the in-process stub, or start apps/api-example and point the variable at it. ' +
+        `Cause: ${cause}`
+    )
+  }
+}

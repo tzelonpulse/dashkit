@@ -114,7 +114,7 @@ pnpm add "git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0&path:packages/das
    ```
 7. Scaffold a resource: `node ace make:dashkit:resource Post`
 
-Peer requirements: `@adonisjs/core` ^7, `@inertiajs/react` ^3.4 (needs `@adonisjs/inertia` v5 pre-release + `@adonisjs/vite` v6 pre-release + Vite 8), React 19, VineJS 4, Tailwind v4. `@adonisjs/lucid` is optional (only for `LucidSource`).
+Peer requirements: `@adonisjs/core` ^7, `@inertiajs/react` ^3.4 (needs `@adonisjs/inertia` v5 + `@adonisjs/vite` v6 + Vite 8), React 19, VineJS 4, Tailwind v4. `@adonisjs/lucid` is optional (only for `LucidSource`).
 
 ## Feature surface
 
@@ -132,10 +132,15 @@ See `docs/filament-gap-analysis.md` for the roadmap vs Filament.
 
 ```bash
 pnpm install
-pnpm --filter dashkit test           # library unit tests
-cd apps/admin-example && node ace test    # functional + browser suites
+pnpm --filter dashkit test                # library unit tests (38)
+cd apps/admin-example
+node ace tuyau:generate                   # registry; no .env required (build does this too)
+cp .env.example .env && node ace generate:key
+node ace test                             # functional + browser (69); products stub starts itself
 PORT=3334 node ace serve --hmr            # admin app (3333 may be taken)
-cd apps/api-example && node ace serve     # API app on :3335
+cd apps/api-example && node ace serve     # API app on :3335, for the dev ProductResource
 ```
+
+Browser tests need Chromium: `pnpm --filter admin-example exec playwright install --with-deps chromium`. Full setup, including `API_EXAMPLE_URL`, is in [docs/testing.md](docs/testing.md).
 
 Login for the example app: `admin@example.com` / `password` (after `node ace migration:run && node ace db:seed`).

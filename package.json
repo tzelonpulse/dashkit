@@ -12,6 +12,10 @@
       "better-sqlite3",
       "esbuild"
     ],
+    "overrides": {
+      "eslint-plugin-react>eslint": "$eslint",
+      "@poppinss/utils": "7.1.2"
+    },
     "peerDependencyRules": {
       "allowedVersions": {
         "eslint-plugin-react>eslint": "10"
@@ -23,5 +27,8 @@
     "build": "pnpm --filter dashkit build && pnpm --filter admin-example build",
     "test": "pnpm --filter dashkit test && pnpm --filter admin-example test",
     "typecheck": "pnpm --recursive typecheck"
+  },
+  "devDependencies": {
+    "eslint": "^10.4.0"
   }
 }

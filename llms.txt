@@ -6,6 +6,7 @@
 
 - [Docs index](docs/README.md): table of contents + orientation for agents
 - [Getting started](docs/getting-started.md): install from git, provider/routes/CSS/pages wiring, first resource
+- [Running the tests](docs/testing.md): Node 24, pnpm 10, Chromium, `node ace tuyau:generate` (no .env), in-process products stub (`API_EXAMPLE_URL`)
 - [Resources](docs/resources.md): defineResource anatomy — source, transformer, validator, nav, authorize
 - [Forms & fields](docs/forms.md): 12 field types, sections, server-side visibleWhen, reactive reloads, validation hints
 - [Tables](docs/tables.md): columns, sort/search/filters/pagination, row selection — server-driven, URL-addressable

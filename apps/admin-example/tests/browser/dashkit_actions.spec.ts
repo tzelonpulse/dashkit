@@ -38,8 +38,11 @@ test.group('Dashkit actions (browser)', (group) => {
     const dialog = page.getByRole('dialog')
     await dialog.waitFor()
     await dialog.locator('#authorId').click()
-    await page.getByPlaceholder('Search…').fill('jo')
-    await page.getByRole('option', { name: 'Jordan Vaz' }).click()
+    // The comments relation manager also has a "Search…" box. The author
+    // picker is the cmdk input inside the portaled popover.
+    const picker = page.locator('[data-slot="popover-content"]')
+    await picker.locator('[cmdk-input]').fill('jo')
+    await picker.getByRole('option', { name: 'Jordan Vaz' }).click()
     await dialog.getByRole('button', { name: 'Change author' }).click()
 
     // handler ran: toast + refresh; record updated

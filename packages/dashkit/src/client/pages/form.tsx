@@ -74,7 +74,7 @@ function ResourceInfolist({ schema, nav, relations }: ResourceFormPageProps) {
   return (
     <FormFrame schema={schema} nav={nav} relations={relations}>
       <PageHeader schema={schema} />
-      <div className="flex flex-col gap-6">
+      <div data-slot="infolist" className="flex flex-col gap-6">
         {schema.layout.map((node) => (
           <NodeResolver
             key={node.key}

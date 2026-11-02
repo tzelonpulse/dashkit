@@ -40,9 +40,12 @@ test.group('Dashkit relation-select (browser)', (group) => {
 
     // open, type into the command input, options come from the rel endpoint
     await page.locator('#authorId').click()
-    await page.getByPlaceholder('Search…').fill('jo')
-    await page.getByRole('option', { name: 'Jordan Vaz' }).waitFor()
-    await page.getByRole('option', { name: 'Jordan Vaz' }).click()
+    // The comments relation manager also has a "Search…" box. The author
+    // picker is the cmdk input inside the portaled popover.
+    const picker = page.locator('[data-slot="popover-content"]')
+    await picker.locator('[cmdk-input]').fill('jo')
+    await picker.getByRole('option', { name: 'Jordan Vaz' }).waitFor()
+    await picker.getByRole('option', { name: 'Jordan Vaz' }).click()
 
     assert.match(await page.locator('#authorId').innerText(), /Jordan Vaz/)
 
