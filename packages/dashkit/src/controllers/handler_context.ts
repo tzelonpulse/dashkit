@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { CanFn, ResourceAbility } from '../authorization.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
+import { abilityMemo, memoizeCan } from '../schema/action_access.ts'
 import { FieldDef, RepeaterDef, type FormDef } from '../fields.ts'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildNav } from '../schema/nav_builder.ts'
@@ -25,10 +26,19 @@ export function flashSuccess(ctx: HttpContext, message: string) {
   session?.flash('success', message)
 }
 
-/** Per-request ability check bound to one resource's authorize hook */
+/**
+ * Per-request ability check bound to one resource's authorize hook.
+ * Memoized on the HttpContext for `(resource, ability, recordKey)`, so
+ * builders and handlers in the same request share one authorize call.
+ */
 export function canFor(resource: ResourceDefinition<any>, ctx: HttpContext): CanFn {
-  return (ability, record) =>
-    resource.authorize ? resource.authorize({ http: ctx, ability, record }) : true
+  return memoizeCan(
+    (ability, record) =>
+      resource.authorize ? resource.authorize({ http: ctx, ability, record }) : true,
+    resource.idKey,
+    abilityMemo(ctx),
+    resource.name
+  )
 }
 
 /**

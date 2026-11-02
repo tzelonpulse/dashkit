@@ -46,14 +46,38 @@ function reloadRelation(
   })
 }
 
-function visitIndex(table: TableSchema, overrides: Record<string, unknown>) {
-  const state = cleanQuery({
+function tableState(table: TableSchema, overrides: Record<string, unknown> = {}) {
+  return cleanQuery({
     page: table.pagination.page,
     ...(table.sort && { sort: table.sort.key, dir: table.sort.dir }),
     ...(table.search && { q: table.search }),
     ...(Object.keys(table.filters).length > 0 && { filter: table.filters }),
     ...overrides,
   })
+}
+
+/**
+ * A row action 403 means the rendered permissions are stale. Reload only
+ * the table (a partial reload, so hosts that dismiss toasts on navigation
+ * keep the error on screen) and let the next schema hide the action.
+ */
+function refetchTable(table: TableSchema): Promise<void> {
+  return new Promise((resolve) => {
+    if (table.meta.embed) {
+      const state = tableState(table) as Record<string, string | number | Record<string, string>>
+      router.reload({
+        only: ['relations'],
+        data: { relation: table.meta.embed.relation, [table.meta.embed.query]: state },
+        onFinish: () => resolve(),
+      })
+      return
+    }
+    router.reload({ only: ['table'], onFinish: () => resolve() })
+  })
+}
+
+function visitIndex(table: TableSchema, overrides: Record<string, unknown>) {
+  const state = tableState(table, overrides)
 
   if (table.meta.embed) {
     // Only the child table. Replacing the whole page would rebuild the owner
@@ -259,15 +283,23 @@ export function ResourceTable({
                 ))}
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-1">
-                    <Button variant="ghost" size="sm" asChild>
-                      <Link href={`${table.meta.urls.index}/${row.id}`}>View</Link>
-                    </Button>
-                    {table.meta.abilities.update && (
+                    {row.abilities.view && (
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link href={`${table.meta.urls.index}/${row.id}`}>View</Link>
+                      </Button>
+                    )}
+                    {row.abilities.update && (
                       <Button variant="ghost" size="sm" asChild>
                         <Link href={`${table.meta.urls.index}/${row.id}/edit`}>Edit</Link>
                       </Button>
                     )}
-                    <ActionBar actions={table.meta.actions} recordId={row.id} />
+                    <ActionBar
+                      actions={table.meta.actions.filter((action) =>
+                        row.actions.includes(action.name)
+                      )}
+                      recordId={row.id}
+                      onForbidden={() => refetchTable(table)}
+                    />
                   </div>
                 </TableCell>
               </TableRow>

@@ -1,9 +1,12 @@
+import type { HttpContext } from '@adonisjs/core/http'
+import type { ActionDef } from '../actions.ts'
 import type { CanFn } from '../authorization.ts'
 import type { DataSource } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { humanize } from '../fields.ts'
+import { isActionAllowed, type ActionAccessContext } from './action_access.ts'
 import { buildActionSpec } from './builder.ts'
-import type { FilterSpec, TableColumn, TableSchema } from './table_types.ts'
+import type { FilterSpec, TableColumn, TableRow, TableSchema } from './table_types.ts'
 import type { ActionSpec } from './types.ts'
 
 export interface BuildTableOptions {
@@ -15,8 +18,10 @@ export interface BuildTableOptions {
   filters?: Record<string, string> | null
   /** URL prefix the dashkit routes are mounted under, e.g. "/admin" */
   prefix: string
-  /** Ability check for meta.abilities. Absent = allow all. */
+  /** Ability check for meta.abilities and per-row checks. Absent = allow all. */
   can?: CanFn
+  /** Passed into `.visible()` / `.hidden()`. Handlers always set this. */
+  http?: HttpContext
   /** Overrides resource.source — a ScopedSource for relation managers */
   source?: DataSource<any>
   /** Row link base. Defaults to `${prefix}/${resource}`. Action URLs stay on the resource. */
@@ -81,22 +86,33 @@ export async function buildTable<T>(
   // to resolve fill(), which rows don't have at build time.
   const actions: ActionSpec[] = []
   const bulkActions: ActionSpec[] = []
+  const rowActionDefs: ActionDef<T>[] = []
   if (!options.readOnly) {
     for (const def of resource.actions?.() ?? []) {
       if (def.formDefs) continue
       const spec = await buildActionSpec(def, base, trimTrailingSlash(prefix))
       if (def.isBulk) bulkActions.push({ ...spec, bulk: true })
-      else actions.push(spec)
+      else {
+        actions.push(spec)
+        rowActionDefs.push(def)
+      }
     }
   }
+
+  const access: ActionAccessContext = {
+    http: options.http as HttpContext,
+    can,
+  }
+  const rows = await Promise.all(
+    result.rows.map((row) =>
+      buildRow(resource, row, rowActionDefs, access, options.readOnly === true)
+    )
+  )
 
   return {
     resource: resource.name,
     columns,
-    rows: result.rows.map((row) => ({
-      id: (row as Record<string, unknown>)[resource.idKey] as string | number,
-      values: resource.serialize(row),
-    })),
+    rows,
     pagination: {
       page: result.page,
       perPage: result.perPage,
@@ -119,6 +135,49 @@ export async function buildTable<T>(
       filters: filterSpecs,
       ...(options.embed && { embed: options.embed }),
     },
+  }
+}
+
+/**
+ * Per-row abilities sit next to `values`, never inside them. A read-only
+ * table does not consult the policy: every flag is false and no action
+ * is listed. Otherwise each row's checks run together.
+ */
+async function buildRow<T>(
+  resource: ResourceDefinition<T>,
+  row: T,
+  rowActionDefs: ActionDef<T>[],
+  access: ActionAccessContext,
+  readOnly: boolean
+): Promise<TableRow> {
+  const id = (row as Record<string, unknown>)[resource.idKey] as string | number
+  const values = resource.serialize(row)
+
+  if (readOnly) {
+    return {
+      id,
+      values,
+      abilities: { view: false, update: false, delete: false },
+      actions: [],
+    }
+  }
+
+  const [view, update, deleteAllowed, ...actionFlags] = await Promise.all([
+    access.can('view', row),
+    access.can('update', row),
+    access.can('delete', row),
+    ...rowActionDefs.map((def) => isActionAllowed(def, row, access)),
+  ])
+
+  return {
+    id,
+    values,
+    abilities: {
+      view: Boolean(view),
+      update: Boolean(update),
+      delete: Boolean(deleteAllowed),
+    },
+    actions: rowActionDefs.filter((_, index) => actionFlags[index]).map((def) => def.name),
   }
 }
 

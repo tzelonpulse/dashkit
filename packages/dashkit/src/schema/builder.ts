@@ -1,8 +1,10 @@
+import type { HttpContext } from '@adonisjs/core/http'
 import type { ActionDef } from '../actions.ts'
 import type { CanFn } from '../authorization.ts'
 import type { DataSource } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { FieldDef, RepeaterDef, humanize, type FormDef, type GetFn } from '../fields.ts'
+import { isActionAllowed } from './action_access.ts'
 import type { IntrospectableValidator } from './hints.ts'
 import { deriveHints, deriveItemHints, type FieldHints } from './hints.ts'
 import type { ActionSpec, FieldNode, FormSchema, Operation, RepeaterNode, SchemaNode } from './types.ts'
@@ -17,6 +19,8 @@ export interface BuildFormOptions<T> {
   prefix: string
   /** Ability check for meta.abilities + action filtering. Absent = allow all. */
   can?: CanFn
+  /** Passed into `.visible()` / `.hidden()`. Handlers always set this. */
+  http?: HttpContext
   /** Field keys left out of the layout (a relation manager hides the owner key) */
   omitKeys?: string[]
   /** Overrides the save target — nested relation create/update URLs */
@@ -91,7 +95,15 @@ export async function buildForm<T>(
         ? { update: await can('update', record), delete: await can('delete', record) }
         : { update: true, delete: false },
       actions: record
-        ? await buildActionSpecs(resource, record, base, context.prefix, resource.source, can)
+        ? await buildActionSpecs(
+            resource,
+            record,
+            base,
+            context.prefix,
+            resource.source,
+            can,
+            options.http
+          )
         : [],
       ...(options.back && { back: options.back }),
     },
@@ -109,16 +121,18 @@ export async function buildActionSpecs<T>(
   base: string,
   prefix: string,
   source: DataSource<T>,
-  can: CanFn = () => true
+  can: CanFn = () => true,
+  http?: HttpContext
 ): Promise<ActionSpec[]> {
   const specs: ActionSpec[] = []
+  const access = { http: http as HttpContext, can }
 
   for (const def of resource.actions?.() ?? []) {
     // bulk actions operate on a selection — they belong to the table, not
     // a single record's header
     if (def.isBulk) continue
     // unauthorized actions never reach the client (Filament hides buttons)
-    if (!(await can(def.abilityName ?? def.name, record))) continue
+    if (!(await isActionAllowed(def, record, access))) continue
     specs.push(await buildActionSpec(def, base, prefix, { record, source }))
   }
 

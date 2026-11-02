@@ -1,3 +1,4 @@
+import type { HttpContext } from '@adonisjs/core/http'
 import type { ResourceAbility } from '../authorization.ts'
 import { ScopedSource } from '../data_source/scoped_source.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
@@ -26,6 +27,8 @@ export interface BuildRelationsOptions {
     ability: ResourceAbility,
     record?: unknown
   ) => Promise<boolean> | boolean
+  /** Passed through to the child table so `.visible()` / `.hidden()` see the request. */
+  http?: HttpContext
 }
 
 /**
@@ -72,6 +75,7 @@ export async function buildRelations(
     filters: options.query.filters,
     prefix: options.prefix,
     can: (ability, record) => options.can(active.child, ability, record),
+    http: options.http,
     source: scoped,
     urls: { index: collection, create: `${collection}/create` },
     omitKeys: [active.def.foreignKey],

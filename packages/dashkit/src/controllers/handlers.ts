@@ -5,6 +5,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 // Type-only side effect: applies the HttpRequest.validateUsing augmentation
 import type {} from '@adonisjs/core/providers/vinejs_provider'
 import type { ActionResult, ToastSpec } from '../actions.ts'
+import { isActionAllowed } from '../schema/action_access.ts'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildForm } from '../schema/builder.ts'
 import { buildTable } from '../schema/table_builder.ts'
@@ -116,7 +117,7 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
     for (const id of recordIds) {
       const row = await resource.source.find(id)
       if (!row) continue
-      if (await can(ability, row)) records.push(row)
+      if (await isActionAllowed(definition, row, { http: ctx, can })) records.push(row)
       else skipped += 1
     }
 
@@ -134,8 +135,10 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
       })
     }
 
-    if (!(await ensureAuthorized(ctx, resource, ability, record))) {
-      return
+    if (!(await isActionAllowed(definition, record, { http: ctx, can }))) {
+      return ctx.response.forbidden({
+        message: `Not authorized to ${ability} on resource "${resource.name}"`,
+      })
     }
   }
 
@@ -206,6 +209,7 @@ export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
     filters: appliedFilters,
     prefix: registry.prefix,
     can: canFor(resource, ctx),
+    http: ctx,
   })
 
   return inertiaOf(ctx).render('dashkit/index', { table, ...(await navProps(registry, ctx)) })
@@ -223,6 +227,7 @@ export async function handleCreate(ctx: HttpContext, registry: DashkitRegistry) 
     input,
     prefix: registry.prefix,
     can: canFor(resource, ctx),
+    http: ctx,
   })
 
   return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry, ctx)) })
@@ -267,6 +272,7 @@ export async function handleShow(ctx: HttpContext, registry: DashkitRegistry) {
     record,
     prefix: registry.prefix,
     can: canFor(resource, ctx),
+    http: ctx,
   })
 
   const ownerId = (record as Record<string, unknown>)[resource.idKey] as string | number
@@ -321,6 +327,7 @@ export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {
     input,
     prefix: registry.prefix,
     can: canFor(resource, ctx),
+    http: ctx,
   })
 
   const ownerId = (record as Record<string, unknown>)[resource.idKey] as string | number

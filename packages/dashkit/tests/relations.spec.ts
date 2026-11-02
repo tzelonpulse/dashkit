@@ -1,11 +1,13 @@
 import { test } from '@japa/runner'
 import vine from '@vinejs/vine'
 import {
+  action,
   buildRelations,
   column,
   defineResource,
   filter,
   relation,
+  type BuildRelationsOptions,
   type DataSource,
   type ListParams,
 } from '../src/index.ts'
@@ -166,5 +168,69 @@ test.group('buildRelations', () => {
     assert.isFalse(visible!.table.meta.abilities.update)
     assert.lengthOf(visible!.table.meta.actions, 0)
     assert.lengthOf(visible!.table.meta.bulkActions, 0)
+  })
+
+  test('edit rows follow the child policy; a view page blanks every row', async ({ assert }) => {
+    const { source } = commentSource([
+      { id: 1, postId: 7, body: 'pending', status: 'pending' },
+      { id: 2, postId: 7, body: 'approved', status: 'approved' },
+    ])
+    const comments = defineResource<CommentRow>({
+      name: 'comments',
+      source,
+      authorize: ({ ability, record }) => {
+        if (ability === 'delete') return (record as CommentRow | undefined)?.status !== 'approved'
+        return true
+      },
+      transformer: (row) => ({ body: row.body, status: row.status }),
+      validator: vine.compile(vine.object({})),
+      form: () => [],
+      table: () => [column('body')],
+      actions: () => [
+        action<CommentRow>('delete')
+          .confirm({ heading: 'Delete?' })
+          .run(async () => ({})),
+        action<CommentRow>('purge')
+          .ability('delete')
+          .confirm({ heading: 'Purge?' })
+          .run(async () => ({})),
+      ],
+    })
+
+    const shared = {
+      definitions: [relation.hasMany('comments', 'postId')],
+      resolve: () => comments,
+      ownerId: 7,
+      ownerBase: '/admin/posts/7',
+      prefix: '/admin',
+      active: 'comments' as string | null,
+      query: { page: 1, perPage: 15 },
+      can: ((resource, ability, record) =>
+        resource.authorize
+          ? resource.authorize({ http: {} as never, ability, record })
+          : true) satisfies BuildRelationsOptions['can'],
+    }
+
+    const edit = await buildRelations({
+      ...shared,
+      pageUrl: '/admin/posts/7/edit',
+      readOnly: false,
+    })
+    const pending = edit!.table.rows.find((row) => row.id === 1)!
+    const approved = edit!.table.rows.find((row) => row.id === 2)!
+    assert.deepEqual(pending.abilities, { view: true, update: true, delete: true })
+    assert.deepEqual(pending.actions, ['delete', 'purge'])
+    assert.deepEqual(approved.abilities, { view: true, update: true, delete: false })
+    assert.deepEqual(approved.actions, [])
+
+    const view = await buildRelations({
+      ...shared,
+      pageUrl: '/admin/posts/7',
+      readOnly: true,
+    })
+    for (const row of view!.table.rows) {
+      assert.deepEqual(row.abilities, { view: false, update: false, delete: false })
+      assert.deepEqual(row.actions, [])
+    }
   })
 })
