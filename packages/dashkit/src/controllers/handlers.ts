@@ -289,7 +289,7 @@ export async function handleStore(
   flashSuccess(ctx, `${labelFor(resource.name)} created`)
   return ctx.response
     .redirect()
-    .toPath(`${registry.prefix}/${resource.name}/${id}/edit`)
+    .toPath(`${registry.prefix}/${resource.name}/${String(id)}/edit`)
 }
 
 export async function handleShow(ctx: HttpContext, registry: DashkitRegistry) {

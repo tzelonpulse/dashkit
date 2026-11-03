@@ -87,7 +87,7 @@ interface OpenedRelation {
   foreignKey: string
   ownerId: string | number
   childId: string | number | null
-  record: unknown | null
+  record: unknown
   scoped: ScopedSource<any>
   backUrl: string
 }

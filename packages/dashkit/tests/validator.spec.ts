@@ -20,7 +20,7 @@ test.group('validator normalization', () => {
       validate(data: unknown): Promise<unknown>
       toJSONSchema(): unknown
     }
-    assert.isFunction(compiled.validate)
+    assert.isFunction(compiled.validate.bind(compiled))
 
     // and it actually validates
     await assert.rejects(() => compiled.validate({ title: 'way too long a title' }))

@@ -363,6 +363,7 @@ test.group('LucidSource relation lookup', () => {
           calls.push([column, values])
           return api
         },
+        // oxlint-disable-next-line unicorn/no-thenable -- this stub is the thenable Lucid query builder
         then(onFulfilled: (value: typeof rows) => unknown) {
           return Promise.resolve(rows).then(onFulfilled)
         },

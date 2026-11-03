@@ -9,7 +9,7 @@ import {
   formatNumberValue,
   numberFormatCacheSize,
   resolveColumnLocale,
-} from '../src/column_format.ts'
+} from '../src/shared/column_format.ts'
 
 test.group('cell value coercion', () => {
   test('number and money accept numbers and numeric strings, and keep the default locale', ({

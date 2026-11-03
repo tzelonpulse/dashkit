@@ -6,7 +6,7 @@ import {
   booleanCellLabel,
   formatMoneyValue,
   formatNumberValue,
-} from '../../column_format.ts'
+} from '../../shared/column_format.ts'
 import { Badge } from '../ui/badge'
 import type { TableColumn } from '../types'
 import { iconCellContent } from './icon_cell'

@@ -10,6 +10,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: lint and fallow
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Type-aware lint reads the Inertia shared props. Generation needs no .env.
+      - name: Generate Tuyau client registry
+        working-directory: apps/admin-example
+        run: node ace tuyau:generate
+      - run: pnpm lint
+      - uses: fallow-rs/fallow@v3
+        with:
+          command: audit
+          gate: new-only
+          auto-changed-since: false
+      - name: Architecture boundaries
+        run: pnpm exec fallow architecture --boundaries
+
   dashkit:
     name: packages/dashkit (unit)
     runs-on: ubuntu-latest

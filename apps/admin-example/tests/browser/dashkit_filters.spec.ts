@@ -11,7 +11,6 @@ test.group('Dashkit table filters (browser)', (group) => {
   test('a single select narrows the table and All clears it', async ({
     visit,
     browserContext,
-    assert,
   }) => {
     const admin = await User.create({
       fullName: 'Admin',

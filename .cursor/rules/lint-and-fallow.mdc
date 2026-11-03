@@ -1,0 +1,14 @@
+---
+description: Lint and fallow gates for dashkit
+alwaysApply: true
+---
+
+Run `pnpm check` before pushing (`pnpm lint && pnpm fallow && pnpm typecheck`).
+
+Do not add `useEffect` or `useLayoutEffect`. That includes `React.useEffect` and `React.useLayoutEffect` from a namespace or default import. Fetch from event handlers and derive state. The only permanent allowlist is `packages/dashkit/src/client/relation_search.ts`.
+
+Client code may import server types and `packages/dashkit/src/shared`. It must not import server runtime, `@adonisjs/*`, `@vinejs/*`, or `knex`. Server code must not import the client. Example apps import dashkit's public entry points, not `dashkit/src`.
+
+`pnpm fallow` fails only on findings the branch introduces. `fallow architecture --boundaries` must be clean for the whole repo. A fallow suppression needs a reason: `// fallow-ignore-next-line <rule> -- reason`.
+
+See `docs/lint.md`.

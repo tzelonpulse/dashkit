@@ -86,7 +86,7 @@ type TableColumn =
 
 Image cell values are URLs by the time they reach the client. `resolveFileUrl(prefix, value)` is the one helper: temp tokens and empty values become `null`, `http(s)://` and `/`-absolute values pass through, and any other string is prefixed with `/files/` under the mount prefix. `buildForm` uses it for a file field's `valuePreviewUrl`. `buildTable` computes the image column keys once, then rewrites only those keys. Relation tables call `buildTable`, so they get the same rewrite.
 
-Number and money formatting runs in the cell renderer (`column_format.ts`), not in LucidSource or ApiSource. Numeric strings are coerced with `Number`; a non-numeric string is shown as-is. Booleans accept `true`/`false`, `1`/`0`, and `"true"`/`"false"`/`"1"`/`"0"`. `.number()` and `.money()` build the `Intl.NumberFormat` when the column is defined. An invalid currency, locale, or `decimals` throws there, naming the column and the bad option, instead of throwing while the table renders. The formatter is cached by locale plus options and reused for every cell. Omitted `format.locale` uses `DEFAULT_COLUMN_LOCALE` (`en-US`), not the browser language. `ColumnDef` stores a spec discriminated on `kind`, and `toTableColumn` copies it. Image `size` 40 and `rounded` false are applied only in `.image()`.
+Number and money formatting runs in the cell renderer (`shared/column_format.ts`), not in LucidSource or ApiSource. Numeric strings are coerced with `Number`; a non-numeric string is shown as-is. Booleans accept `true`/`false`, `1`/`0`, and `"true"`/`"false"`/`"1"`/`"0"`. `.number()` and `.money()` build the `Intl.NumberFormat` when the column is defined. An invalid currency, locale, or `decimals` throws there, naming the column and the bad option, instead of throwing while the table renders. The formatter is cached by locale plus options and reused for every cell. Omitted `format.locale` uses `DEFAULT_COLUMN_LOCALE` (`en-US`), not the browser language. `ColumnDef` stores a spec discriminated on `kind`, and `toTableColumn` copies it. Image `size` 40 and `rounded` false are applied only in `.image()`.
 
 The client picks a renderer from `cellRenderers` in `client/cells/renderers.tsx` (`{ [K in ColumnKind]: CellRenderer<K> }`). That map is the extension point custom cells plug into. Filter controls switch on `FilterSpec['type']` the same way, with an exhaustive `never` default.
 
@@ -234,6 +234,16 @@ The consumer's Vite/Tailwind compiles all of this via `@source`; there is no das
 ### Client state
 
 Fetch from event handlers, not from effects. A popover opens or an input changes, and that handler starts the request. Derive state instead of copying it: a selection belongs to the row ids it was made from, and a different page reads as an empty selection. An effect is only for syncing with something outside React. The relation-options hook's one effect aborts the in-flight request and clears its debounce timer when the component unmounts.
+
+Oxlint enforces that rule. `useEffect` and `useLayoutEffect` are banned, including `React.useEffect` and `React.useLayoutEffect` reached through a namespace or default import. The one allowlisted file is `packages/dashkit/src/client/relation_search.ts`. A new effect is a config change a reviewer can see. See [Lint and codebase health](lint.md).
+
+## Client and server boundary
+
+`packages/dashkit/src/client/**` may import server modules only as types (schema shapes). It may import `packages/dashkit/src/shared/**` at runtime. That directory is pure code both halves share, today the number and money formatters in `shared/column_format.ts`. Client code does not import Lucid, Adonis, Vine, or knex.
+
+Server code under `packages/dashkit/src/**` may import `shared` and must not import the client at all. Example apps import dashkit's public entry points (`dashkit`, `dashkit/client`, `dashkit/services/main`), not `dashkit/src/...`.
+
+`fallow architecture --boundaries` is the hard gate for this split. `fallow audit` fails a pull request only on findings that pull request introduces.
 
 ## Extension points
 

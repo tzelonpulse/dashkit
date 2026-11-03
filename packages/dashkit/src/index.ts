@@ -64,7 +64,7 @@ export type {
   MoneyColumnFormat,
   NumberColumnFormat,
 } from './columns.ts'
-export { DEFAULT_COLUMN_LOCALE } from './column_format.ts'
+export { DEFAULT_COLUMN_LOCALE } from './shared/column_format.ts'
 export { resolveFileUrl } from './files.ts'
 export {
   API_SOURCE_RESERVED_FILTER_KEYS,

@@ -64,7 +64,7 @@ function makeApi() {
     }
 
     if (req.method === 'POST' && url.pathname === '/products') {
-      readBody().then((body) => {
+      void readBody().then((body) => {
         const row = { id: nextId++, ...body } as ProductRow
         rows.push(row)
         json(201, row)
@@ -73,7 +73,7 @@ function makeApi() {
     }
 
     if (req.method === 'PUT' && idMatch) {
-      readBody().then((body) => {
+      void readBody().then((body) => {
         const row = rows.find((candidate) => candidate.id === Number(idMatch[1]))
         if (!row) return json(404, { message: 'not found' })
         Object.assign(row, body)

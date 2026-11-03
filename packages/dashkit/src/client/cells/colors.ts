@@ -1,4 +1,4 @@
-import { COLUMN_COLOR_NAMES, type ColumnColor, type ColumnColorName } from '../../columns.ts'
+import type { ColumnColorName } from '../../columns.ts'
 
 /**
  * The one map from a column color name to a Badge variant.
@@ -17,7 +17,7 @@ export const columnColorBadgeVariant = {
 export const UNMAPPED_BADGE_VARIANT = 'secondary' as const
 
 export function isNamedColumnColor(color: string): color is ColumnColorName {
-  return (COLUMN_COLOR_NAMES as readonly string[]).includes(color)
+  return Object.hasOwn(columnColorBadgeVariant, color)
 }
 
 const BADGE_TEXT = ['#ffffff', '#1c1917'] as const

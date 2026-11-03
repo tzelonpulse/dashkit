@@ -134,7 +134,8 @@ export default defineResource({
       .color('danger')
       .confirm({ heading: 'Delete post?', body: 'This cannot be undone.', submit: 'Delete' })
       .run(async ({ record, source, notify }) => {
-        await source.delete(record!.id)
+        if (!record) return
+        await source.delete(record.id)
         notify.success('Post deleted')
         return { redirect: '/admin/posts' }
       }),
@@ -145,10 +146,11 @@ export default defineResource({
       .ability('delete')
       .confirm({ heading: 'Delete selected posts?', body: 'Published posts will be skipped.' })
       .run(async ({ records, source, notify }) => {
-        for (const post of records!) {
+        if (!records) return
+        for (const post of records) {
           await source.delete(post.id)
         }
-        notify.success(`${records!.length} post(s) deleted`)
+        notify.success(`${records.length} post(s) deleted`)
         return { refresh: true }
       }),
     action<Post>('changeAuthor')
@@ -157,7 +159,8 @@ export default defineResource({
       .fill(({ record }) => ({ authorId: record.authorId }))
       .validate(changeAuthorValidator)
       .run(async ({ record, data, source, notify }) => {
-        await source.update(record!.id, { authorId: data.authorId })
+        if (!record) return
+        await source.update(record.id, { authorId: data.authorId })
         notify.success('Author updated')
         return { refresh: true }
       }),

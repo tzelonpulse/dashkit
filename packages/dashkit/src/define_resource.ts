@@ -64,8 +64,9 @@ export function defineResource<T = Record<string, unknown>>(
   // `filters()` builds new definitions on every read. Stamp the relation
   // key type each time, and validate once up front. A throw leaves every
   // filter as the failing call left it — defineResource does not rewrite them.
-  const filters = config.filters
-    ? () => stampRelationFilters(config.filters!(), config.source)
+  const buildFilters = config.filters
+  const filters = buildFilters
+    ? () => stampRelationFilters(buildFilters(), config.source)
     : undefined
   assertResourceFilters(filters?.() ?? [], config.source)
 

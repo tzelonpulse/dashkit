@@ -64,7 +64,8 @@ export default defineResource<Comment>({
     action<Comment>('approve')
       .label('Approve')
       .run(async ({ record, source, notify }) => {
-        await source.update(record!.id, { status: 'approved' })
+        if (!record) return
+        await source.update(record.id, { status: 'approved' })
         notify.success('Comment approved')
         return { refresh: true }
       }),
@@ -72,10 +73,11 @@ export default defineResource<Comment>({
       .label('Approve selected')
       .bulk()
       .run(async ({ records, source, notify }) => {
-        for (const comment of records!) {
+        if (!records) return
+        for (const comment of records) {
           await source.update(comment.id, { status: 'approved' })
         }
-        notify.success(`${records!.length} comment(s) approved`)
+        notify.success(`${records.length} comment(s) approved`)
         return { refresh: true }
       }),
     action<Comment>('delete')
@@ -83,7 +85,8 @@ export default defineResource<Comment>({
       .color('danger')
       .confirm({ heading: 'Delete comment?', submit: 'Delete' })
       .run(async ({ record, source, notify }) => {
-        await source.delete(record!.id)
+        if (!record) return
+        await source.delete(record.id)
         notify.success('Comment deleted')
         return { redirect: '/admin/comments' }
       }),

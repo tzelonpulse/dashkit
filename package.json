@@ -26,9 +26,15 @@
     "dev": "pnpm --filter admin-example dev",
     "build": "pnpm --filter dashkit build && pnpm --filter admin-example build",
     "test": "pnpm --filter dashkit test && pnpm --filter admin-example test",
-    "typecheck": "pnpm --recursive typecheck"
+    "typecheck": "pnpm --recursive typecheck",
+    "lint": "oxlint --type-aware --deny-warnings --ignore-pattern '**/lint_fixtures/**'",
+    "fallow": "fallow audit --base origin/master",
+    "check": "pnpm lint && pnpm fallow && pnpm typecheck"
   },
   "devDependencies": {
-    "eslint": "^10.4.0"
+    "eslint": "^10.4.0",
+    "fallow": "3.38.1",
+    "oxlint": "1.90.0",
+    "oxlint-tsgolint": "7.0.2005"
   }
 }

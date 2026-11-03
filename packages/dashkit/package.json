@@ -29,7 +29,8 @@
     "prepare": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json --watch",
     "test": "node --import=@poppinss/ts-exec bin/test.ts",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json"
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json",
+    "lint": "oxlint --type-aware --deny-warnings --ignore-pattern '**/lint_fixtures/**' ."
   },
   "peerDependencies": {
     "@adonisjs/core": "^7.0.0",

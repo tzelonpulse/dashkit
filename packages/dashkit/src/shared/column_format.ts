@@ -1,4 +1,12 @@
-import type { MoneyColumnFormat, NumberColumnFormat } from './columns.ts'
+export interface NumberColumnFormat {
+  decimals?: number
+  locale?: string
+}
+
+export interface MoneyColumnFormat {
+  currency: string
+  locale?: string
+}
 
 /**
  * Locale used when a number or money column omits `format.locale`.

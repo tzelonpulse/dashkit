@@ -85,9 +85,10 @@ export class LucidSource<M extends LucidModel> implements DataSource<InstanceTyp
     const { page, perPage, sort, filters, search } = params
     const query = this.model.query()
 
-    if (search && this.config.searchable?.length) {
+    const searchable = this.config.searchable
+    if (search && searchable?.length) {
       query.where((builder) => {
-        for (const column of this.config.searchable!) {
+        for (const column of searchable) {
           builder.orWhereILike(column, `%${search}%`)
         }
       })

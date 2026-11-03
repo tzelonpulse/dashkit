@@ -9,7 +9,7 @@ import { dashkitPages } from 'dashkit/client'
 
 const appName = import.meta.env.VITE_APP_NAME || 'AdonisJS'
 
-createInertiaApp({
+void createInertiaApp({
   title: (title) => (title ? `${title} - ${appName}` : appName),
   resolve: (name) => {
     // Local pages win (`./pages/dashkit/form.tsx` would override), dashkit's
