@@ -2,13 +2,6 @@ import type { HttpContext } from '@adonisjs/core/http'
 import type { ActionDef } from '../actions.ts'
 import type { CanFn } from '../authorization.ts'
 import type { ColumnDef } from '../columns.ts'
-import type {
-  BadgeColumnFormat,
-  IconColumnFormat,
-  ImageColumnFormat,
-  MoneyColumnFormat,
-  NumberColumnFormat,
-} from '../columns.ts'
 import type { DataSource } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { humanize } from '../fields.ts'
@@ -146,41 +139,33 @@ export async function buildTable<T>(
   }
 }
 
-/**
- * Per-row abilities sit next to `values`, never inside them. A read-only
- * table still asks `can('view', row)` (the View link) and forces update,
- * delete, and the action list off. Otherwise each row's checks run together.
- */
 function toTableColumn(def: ColumnDef): TableColumn {
   const base = {
     key: def.key,
     label: def.labelText ?? humanize(def.key),
     sortable: def.isSortable,
   }
+  const spec = def.spec
 
-  switch (def.kind) {
+  switch (spec.kind) {
     case 'text':
     case 'datetime':
     case 'boolean':
-      return { ...base, kind: def.kind }
-    case 'badge': {
-      const format = def.format as BadgeColumnFormat | undefined
-      return format ? { ...base, kind: 'badge', format } : { ...base, kind: 'badge' }
-    }
+      return { ...base, kind: spec.kind }
+    case 'badge':
+      return spec.format
+        ? { ...base, kind: 'badge', format: spec.format }
+        : { ...base, kind: 'badge' }
     case 'number':
-      return { ...base, kind: 'number', format: (def.format ?? {}) as NumberColumnFormat }
+      return { ...base, kind: 'number', format: spec.format }
     case 'money':
-      return { ...base, kind: 'money', format: def.format as MoneyColumnFormat }
+      return { ...base, kind: 'money', format: spec.format }
     case 'icon':
-      return { ...base, kind: 'icon', format: def.format as IconColumnFormat }
+      return { ...base, kind: 'icon', format: spec.format }
     case 'image':
-      return {
-        ...base,
-        kind: 'image',
-        format: (def.format ?? { size: 40, rounded: false }) as ImageColumnFormat,
-      }
+      return { ...base, kind: 'image', format: spec.format }
     default: {
-      const exhaustive: never = def.kind
+      const exhaustive: never = spec
       return exhaustive
     }
   }
@@ -199,6 +184,11 @@ function rewriteImageValues(
   return next
 }
 
+/**
+ * Per-row abilities sit next to `values`, never inside them. A read-only
+ * table still asks `can('view', row)` (the View link) and forces update,
+ * delete, and the action list off. Otherwise each row's checks run together.
+ */
 async function buildRow<T>(
   resource: ResourceDefinition<T>,
   row: T,

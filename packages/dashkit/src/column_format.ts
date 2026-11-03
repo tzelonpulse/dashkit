@@ -67,22 +67,67 @@ export function booleanCellLabel(value: unknown): 'Yes' | 'No' | null {
   return state ? 'Yes' : 'No'
 }
 
-export function formatNumberValue(value: unknown, format: NumberColumnFormat): string {
-  const numeric = coerceNumber(value)
-  if (numeric === null) return String(value)
+export function numberFormatOptions(format: NumberColumnFormat): Intl.NumberFormatOptions {
   const options: Intl.NumberFormatOptions = {}
   if (format.decimals !== undefined) {
     options.minimumFractionDigits = format.decimals
     options.maximumFractionDigits = format.decimals
   }
-  return columnNumberFormat(format.locale, options).format(numeric)
+  return options
+}
+
+export function moneyFormatOptions(format: MoneyColumnFormat): Intl.NumberFormatOptions {
+  return { style: 'currency', currency: format.currency }
+}
+
+/**
+ * Build (and cache) the column's formatter. Called from `.number()` and
+ * `.money()` so a bad currency, locale, or `decimals` fails when the column
+ * is defined, not when a cell renders. The thrown error names the column and
+ * the bad option; the original RangeError is `cause`.
+ */
+export function defineColumnFormatter(
+  columnKey: string,
+  method: 'number' | 'money',
+  locale: string | undefined,
+  options: Intl.NumberFormatOptions
+): void {
+  try {
+    columnNumberFormat(locale, options)
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new Error(
+      `column("${columnKey}").${method}() ${badFormatOption(locale, options, reason)}`,
+      { cause: error }
+    )
+  }
+}
+
+function badFormatOption(
+  locale: string | undefined,
+  options: Intl.NumberFormatOptions,
+  reason: string
+): string {
+  if (/currency code/i.test(reason)) {
+    return `has an invalid currency "${String(options.currency)}". Use an ISO 4217 code such as "USD". (${reason})`
+  }
+  if (/FractionDigits/i.test(reason)) {
+    return `has invalid decimals ${String(options.minimumFractionDigits)}. Use a value Intl accepts (0 or greater). (${reason})`
+  }
+  if (/locale|language tag/i.test(reason)) {
+    return `has an invalid locale "${locale ?? ''}". Use a BCP 47 tag such as "en-US". (${reason})`
+  }
+  return `failed: ${reason}`
+}
+
+export function formatNumberValue(value: unknown, format: NumberColumnFormat): string {
+  const numeric = coerceNumber(value)
+  if (numeric === null) return String(value)
+  return columnNumberFormat(format.locale, numberFormatOptions(format)).format(numeric)
 }
 
 export function formatMoneyValue(value: unknown, format: MoneyColumnFormat): string {
   const numeric = coerceNumber(value)
   if (numeric === null) return String(value)
-  return columnNumberFormat(format.locale, {
-    style: 'currency',
-    currency: format.currency,
-  }).format(numeric)
+  return columnNumberFormat(format.locale, moneyFormatOptions(format)).format(numeric)
 }

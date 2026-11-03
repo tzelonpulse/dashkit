@@ -1,3 +1,5 @@
+import { defineColumnFormatter, moneyFormatOptions, numberFormatOptions } from './column_format.ts'
+
 export type ColumnKind =
   | 'text'
   | 'badge'
@@ -88,6 +90,23 @@ export type ColumnFormat =
   | IconColumnFormat
   | ImageColumnFormat
 
+/** The only place image size and rounding defaults are chosen. */
+export const DEFAULT_IMAGE_FORMAT: ImageColumnFormat = { size: 40, rounded: false }
+
+/**
+ * What a column is. Kind setters replace the whole spec, so the last call
+ * wins and `format` always matches `kind`.
+ */
+export type ColumnSpec =
+  | { kind: 'text' }
+  | { kind: 'datetime' }
+  | { kind: 'boolean' }
+  | { kind: 'badge'; format?: BadgeColumnFormat }
+  | { kind: 'number'; format: NumberColumnFormat }
+  | { kind: 'money'; format: MoneyColumnFormat }
+  | { kind: 'icon'; format: IconColumnFormat }
+  | { kind: 'image'; format: ImageColumnFormat }
+
 /**
  * Chainable definition for one table column — pure data, like FieldDef.
  * Kind setters are exclusive: the last one wins and replaces `format`.
@@ -95,10 +114,17 @@ export type ColumnFormat =
 export class ColumnDef {
   labelText?: string
   isSortable = false
-  kind: ColumnKind = 'text'
-  format?: ColumnFormat
+  spec: ColumnSpec = { kind: 'text' }
 
   constructor(readonly key: string) {}
+
+  get kind(): ColumnKind {
+    return this.spec.kind
+  }
+
+  get format(): ColumnFormat | undefined {
+    return 'format' in this.spec ? this.spec.format : undefined
+  }
 
   label(label: string): this {
     this.labelText = label
@@ -111,34 +137,36 @@ export class ColumnDef {
   }
 
   badge(options?: { colors?: Record<string, ColumnColor> }): this {
-    this.kind = 'badge'
-    this.format = options?.colors ? { colors: options.colors } : undefined
+    this.spec = options?.colors
+      ? { kind: 'badge', format: { colors: options.colors } }
+      : { kind: 'badge' }
     return this
   }
 
   boolean(): this {
-    this.kind = 'boolean'
-    this.format = undefined
+    this.spec = { kind: 'boolean' }
     return this
   }
 
   number(options?: { decimals?: number; locale?: string }): this {
-    this.kind = 'number'
     const format: NumberColumnFormat = {}
     if (options?.decimals !== undefined) format.decimals = options.decimals
     if (options?.locale !== undefined) format.locale = options.locale
-    this.format = format
+    defineColumnFormatter(this.key, 'number', format.locale, numberFormatOptions(format))
+    this.spec = { kind: 'number', format }
     return this
   }
 
   money(currency: string, options?: { locale?: string }): this {
     if (typeof currency !== 'string' || currency.trim() === '') {
-      throw new Error('column().money() requires a currency code, for example "USD".')
+      throw new Error(
+        `column("${this.key}").money() has an invalid currency "${String(currency)}". Use an ISO 4217 code such as "USD".`
+      )
     }
-    this.kind = 'money'
     const format: MoneyColumnFormat = { currency }
     if (options?.locale !== undefined) format.locale = options.locale
-    this.format = format
+    defineColumnFormatter(this.key, 'money', format.locale, moneyFormatOptions(format))
+    this.spec = { kind: 'money', format }
     return this
   }
 
@@ -150,31 +178,34 @@ export class ColumnDef {
         )
       }
     }
-    this.kind = 'icon'
-    this.format = {
-      map: options.map,
-      ...(options.colors ? { colors: options.colors } : {}),
+    this.spec = {
+      kind: 'icon',
+      format: {
+        map: options.map,
+        ...(options.colors ? { colors: options.colors } : {}),
+      },
     }
     return this
   }
 
   /**
-   * Thumbnail. `size` defaults to 40 and `rounded` to false. The server
-   * resolves stored keys to file URLs in `buildTable`; this only records
-   * how the client should draw the image.
+   * Thumbnail. `size` defaults to 40 and `rounded` to false
+   * (`DEFAULT_IMAGE_FORMAT`). The server resolves stored keys to file URLs
+   * in `buildTable`; this only records how the client should draw the image.
    */
   image(options?: { size?: number; rounded?: boolean }): this {
-    this.kind = 'image'
-    this.format = {
-      size: options?.size ?? 40,
-      rounded: options?.rounded ?? false,
+    this.spec = {
+      kind: 'image',
+      format: {
+        size: options?.size ?? DEFAULT_IMAGE_FORMAT.size,
+        rounded: options?.rounded ?? DEFAULT_IMAGE_FORMAT.rounded,
+      },
     }
     return this
   }
 
   dateTime(): this {
-    this.kind = 'datetime'
-    this.format = undefined
+    this.spec = { kind: 'datetime' }
     return this
   }
 }

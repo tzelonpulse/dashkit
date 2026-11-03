@@ -60,7 +60,7 @@ column('price').money('EUR', { locale: 'de-DE' })
 
 `1234.5` and `"1234.50"` both render as `$1,234.50` for `money('USD')`. A value that is not numeric is shown unchanged (`Number('')` is not treated as 0).
 
-Each distinct locale + options pair builds one `Intl.NumberFormat`, shared by every cell in columns that use it — not one formatter per cell. When `locale` is omitted the formatter uses `DEFAULT_COLUMN_LOCALE` (`en-US`), not `navigator.language`, so the output does not depend on the machine.
+`.number()` and `.money()` build that `Intl.NumberFormat` when the column is defined, not when a cell renders. An invalid currency (`usd1`), an invalid locale tag (`en_US`), or `decimals` outside the range Intl accepts (`-1`) throws immediately. The error names the column and the bad option, the same way `.icon()` rejects an unknown icon. A valid formatter is cached and reused for every cell — not built once per cell. When `locale` is omitted the formatter uses `DEFAULT_COLUMN_LOCALE` (`en-US`), not `navigator.language`, so the output does not depend on the machine.
 
 ### Icon
 

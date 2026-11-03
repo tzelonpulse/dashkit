@@ -49,6 +49,32 @@ test.group('column kinds', () => {
     ])
   })
 
+  test('money and number reject a bad currency, locale, or decimals when defined', ({
+    assert,
+  }) => {
+    assert.throws(
+      () => column('price').money('usd1'),
+      /column\("price"\)\.money\(\) has an invalid currency "usd1"/
+    )
+    assert.throws(
+      () => column('price').money('USD', { locale: 'en_US' }),
+      /column\("price"\)\.money\(\) has an invalid locale "en_US"/
+    )
+    assert.throws(
+      () => column('stock').number({ locale: 'en_US' }),
+      /column\("stock"\)\.number\(\) has an invalid locale "en_US"/
+    )
+    assert.throws(
+      () => column('stock').number({ decimals: -1 }),
+      /column\("stock"\)\.number\(\) has invalid decimals -1/
+    )
+
+    const unchanged = column('price').badge()
+    assert.throws(() => unchanged.money('usd1'), /invalid currency "usd1"/)
+    assert.equal(unchanged.kind, 'badge')
+    assert.isUndefined(unchanged.format)
+  })
+
   test('an icon name outside the allow-list fails when the column is defined', ({ assert }) => {
     assert.throws(
       () => column('visibility').icon({ map: { public: 'not-an-icon' as 'globe' } }),
