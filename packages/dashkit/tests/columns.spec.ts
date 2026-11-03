@@ -75,6 +75,36 @@ test.group('column kinds', () => {
     assert.isUndefined(unchanged.format)
   })
 
+  test('badge and icon colors accept a hex and reject an unknown color', ({ assert }) => {
+    const badge = column('status').badge({
+      colors: { draft: 'gray', archived: '#7c3aed' },
+    })
+    assert.deepEqual(badge.format, { colors: { draft: 'gray', archived: '#7c3aed' } })
+
+    const icon = column('visibility').icon({
+      map: { public: 'globe' },
+      colors: { public: '#abc' },
+    })
+    assert.deepEqual(icon.format, { map: { public: 'globe' }, colors: { public: '#abc' } })
+
+    const unchanged = column('status').badge()
+    assert.throws(
+      () => unchanged.badge({ colors: { archived: '#ggg' as '#000' } }),
+      /column\("status"\)\.badge\(\) has an invalid color "#ggg" for value "archived"/
+    )
+    assert.equal(unchanged.kind, 'badge')
+    assert.isUndefined(unchanged.format)
+
+    assert.throws(
+      () =>
+        column('visibility').icon({
+          map: { public: 'globe' },
+          colors: { public: 'purple' as 'gray' },
+        }),
+      /column\("visibility"\)\.icon\(\) has an invalid color "purple"/
+    )
+  })
+
   test('icon() stores any lucide icon name and rejects an unknown one', ({ assert }) => {
     const def = column('visibility').icon({
       map: { public: 'zoom-in', private: 'lock' },

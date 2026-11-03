@@ -21,11 +21,33 @@ export type ColumnKind =
   | 'image'
 
 /**
- * Closed color names for badge and icon columns. These are not Badge
- * variant names: `gray` renders with the current secondary badge, and an
- * unmapped value does too, so existing badges stay put.
+ * Named colors for badge and icon columns. These are not Badge variant
+ * names: `gray` renders with the current secondary badge, and an unmapped
+ * value does too, so existing badges stay put. A `#rgb` or `#rrggbb` hex
+ * is also allowed and painted as-is.
  */
-export type ColumnColor = 'gray' | 'primary' | 'success' | 'warning' | 'danger' | 'info'
+export const COLUMN_COLOR_NAMES = ['gray', 'primary', 'success', 'warning', 'danger', 'info'] as const
+
+export type ColumnColorName = (typeof COLUMN_COLOR_NAMES)[number]
+
+export type ColumnColor = ColumnColorName | `#${string}`
+
+const COLUMN_COLOR_NAME_SET: ReadonlySet<string> = new Set(COLUMN_COLOR_NAMES)
+const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
+
+function assertColumnColors(
+  columnKey: string,
+  method: 'badge' | 'icon',
+  colors: Record<string, ColumnColor> | undefined
+): void {
+  if (!colors) return
+  for (const [value, color] of Object.entries(colors)) {
+    if (COLUMN_COLOR_NAME_SET.has(color) || HEX_COLOR.test(color)) continue
+    throw new Error(
+      `column("${columnKey}").${method}() has an invalid color "${color}" for value "${value}". Use gray, primary, success, warning, danger, info, or a hex color such as "#7c3aed".`
+    )
+  }
+}
 
 export interface BadgeColumnFormat {
   colors?: Record<string, ColumnColor>
@@ -105,6 +127,7 @@ export class ColumnDef {
   }
 
   badge(options?: { colors?: Record<string, ColumnColor> }): this {
+    assertColumnColors(this.key, 'badge', options?.colors)
     this.spec = options?.colors
       ? { kind: 'badge', format: { colors: options.colors } }
       : { kind: 'badge' }
@@ -146,6 +169,7 @@ export class ColumnDef {
         )
       }
     }
+    assertColumnColors(this.key, 'icon', options.colors)
     this.spec = {
       kind: 'icon',
       format: {

@@ -80,7 +80,7 @@ type TableColumn =
 // every variant also has key, label, sortable
 ```
 
-`ColumnColor` is `'gray' | 'primary' | 'success' | 'warning' | 'danger' | 'info'` — not Badge variant names. The client maps those names in `client/cells/colors.ts`. `gray` and any value without a mapping use the `secondary` badge variant, which is what badge columns rendered before color maps existed. `success`, `warning`, and `info` are semantic variants; their tokens live in `theme.css` for light and dark.
+`ColumnColor` is `'gray' | 'primary' | 'success' | 'warning' | 'danger' | 'info'` or a `#rgb` / `#rrggbb` hex — not Badge variant names. The client maps the names in `client/cells/colors.ts`. `gray` and any value without a mapping use the `secondary` badge variant, which is what badge columns rendered before color maps existed. `success`, `warning`, and `info` are semantic variants; their tokens live in `theme.css` for light and dark. A hex is painted inline on that badge or icon, with dark or white text chosen from the hex. `.badge()` and `.icon()` reject any other color string when the column is defined.
 
 `IconName` is Lucide's own icon-name union (`lucide-react/dynamic`). `.icon()` checks each mapped name against Lucide's `iconNames` when the column is defined and throws if it is not a real icon. The cell loads that one icon on demand and reserves a `size-4` box until the chunk arrives. A value with no map entry renders as text. Boolean check and x stay direct named imports.
 

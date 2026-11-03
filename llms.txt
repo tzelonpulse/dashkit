@@ -28,7 +28,7 @@
 - packages/dashkit/src/client: library client half (uncompiled TSX; registries, pages, vendored shadcn)
 - packages/dashkit/src/schema/types.ts: FormSchema/node type definitions (source of truth for shapes)
 - packages/dashkit/src/schema/table_types.ts: `TableColumn` discriminated union (`kind` + optional `format`)
-- packages/dashkit/src/columns.ts: `column()` chain, `ColumnSpec` (discriminated on `kind`), `ColumnColor`. `.icon()` takes any Lucide `IconName` and throws at definition time if the name is not in Lucide's `iconNames`. `.money()` / `.number()` throw at definition time for an invalid currency, locale, or `decimals`
+- packages/dashkit/src/columns.ts: `column()` chain, `ColumnSpec` (discriminated on `kind`), `ColumnColor` (named colors or `#rgb` / `#rrggbb`). `.badge()` / `.icon()` throw at definition time for any other color. `.icon()` takes any Lucide `IconName` and throws at definition time if the name is not in Lucide's `iconNames`. `.money()` / `.number()` throw at definition time for an invalid currency, locale, or `decimals`
 - packages/dashkit/src/column_format.ts: number/money/boolean coercion; formatter built when the column is defined and cached; `DEFAULT_COLUMN_LOCALE` is `en-US`
 - packages/dashkit/src/files.ts: `resolveFileUrl` (file field preview and image columns)
 - packages/dashkit/src/client/cells/: renderer map, dynamic Lucide icons, color → badge variant map

@@ -13,6 +13,9 @@ import { iconCellContent } from './icon_cell'
 import {
   columnColorBadgeVariant,
   columnColorClassName,
+  hexBadgeStyle,
+  hexTextStyle,
+  isNamedColumnColor,
   UNMAPPED_BADGE_VARIANT,
 } from './colors'
 
@@ -39,6 +42,9 @@ const textCell: CellRenderer<'text'> = ({ value }) => {
 const badgeCell: CellRenderer<'badge'> = ({ column, value }) => {
   if (isEmpty(value)) return <EmptyValue />
   const color = column.format?.colors?.[String(value)]
+  if (color && !isNamedColumnColor(color)) {
+    return <Badge style={hexBadgeStyle(color)}>{String(value)}</Badge>
+  }
   const variant = color ? columnColorBadgeVariant[color] : UNMAPPED_BADGE_VARIANT
   return <Badge variant={variant}>{String(value)}</Badge>
 }
@@ -85,15 +91,17 @@ const iconCell: CellRenderer<'icon'> = ({ column, value }) => {
   if (content.kind === 'empty') return <EmptyValue />
   if (content.kind === 'text') return <span>{content.text}</span>
   const color = column.format.colors?.[String(value)]
+  const named = color !== undefined && isNamedColumnColor(color)
   return (
     <span
       role="img"
       aria-label={String(value)}
       className={
-        color
+        named
           ? `inline-flex size-4 items-center justify-center ${columnColorClassName[color]}`
           : 'inline-flex size-4 items-center justify-center'
       }
+      style={color !== undefined && !named ? hexTextStyle(color) : undefined}
     >
       <DynamicIcon
         name={content.name}

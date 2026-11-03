@@ -40,11 +40,17 @@ Cell values come from the transformer's output — a column's `key` must be a ke
 
 ### Colors
 
-`colors` values are a closed set, not Badge variant names:
+`colors` values are the named set or a hex color, not Badge variant names:
 
-`'gray' | 'primary' | 'success' | 'warning' | 'danger' | 'info'`
+`'gray' | 'primary' | 'success' | 'warning' | 'danger' | 'info' | '#rrggbb'`
 
-`gray` uses the secondary badge (the look a badge column has always used). A value with no entry in `colors`, and a `.badge()` with no map at all, also use that secondary look. `success`, `warning`, and `info` are semantic badge variants backed by tokens in `theme.css` (including dark mode). `primary` maps to the existing default badge, `danger` to `destructive`.
+```ts
+column('status').badge({
+  colors: { draft: 'gray', published: 'success', archived: '#7c3aed' },
+})
+```
+
+`gray` uses the secondary badge (the look a badge column has always used). A value with no entry in `colors`, and a `.badge()` with no map at all, also use that secondary look. `success`, `warning`, and `info` are semantic badge variants backed by tokens in `theme.css` (including dark mode). `primary` maps to the existing default badge, `danger` to `destructive`. A `#rgb` or `#rrggbb` value is painted on that one badge or icon. `.badge()` and `.icon()` throw when the column is defined if a color is neither a name nor a hex. The same hex is used in light and dark mode.
 
 ### Boolean
 
