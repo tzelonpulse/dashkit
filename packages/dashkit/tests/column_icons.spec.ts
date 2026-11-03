@@ -1,12 +1,14 @@
 import { test } from '@japa/runner'
-import { ICON_NAMES } from '../src/columns.ts'
-import { COLUMN_ICONS } from '../src/client/cells/icons.ts'
+import { isLucideIconName } from '../src/client/cells/icons.ts'
 import { UNMAPPED_BADGE_VARIANT, columnColorBadgeVariant } from '../src/client/cells/colors.ts'
 
-test.group('column icon allow-list', () => {
-  test('ICON_NAMES and the client icon map list the same names', ({ assert }) => {
-    assert.deepEqual(Object.keys(COLUMN_ICONS).sort(), [...ICON_NAMES].sort())
-    assert.equal(new Set(ICON_NAMES).size, ICON_NAMES.length)
+test.group('column icons', () => {
+  test('any lucide icon name resolves, and an unknown name does not', ({ assert }) => {
+    assert.isTrue(isLucideIconName('zoom-in'))
+    assert.isTrue(isLucideIconName('globe'))
+    assert.isTrue(isLucideIconName('lock'))
+    assert.isFalse(isLucideIconName('not-an-icon'))
+    assert.isFalse(isLucideIconName('toString'))
   })
 
   test('unmapped badge colors use the current secondary variant, not shadcn default', ({

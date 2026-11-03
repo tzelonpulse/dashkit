@@ -30,7 +30,7 @@ table: () => [
 | `.boolean()` | check / x icon with accessible name Yes / No |
 | `.number({ decimals?, locale? })` | `Intl.NumberFormat` |
 | `.money(currency, { locale? })` | `Intl.NumberFormat` currency style |
-| `.icon({ map, colors? })` | value → allow-listed lucide icon |
+| `.icon({ map, colors? })` | value → any Lucide icon, loaded on demand |
 | `.image({ size?, rounded? })` | thumbnail; stored keys become file URLs |
 | `.dateTime()` | cell renders as a localized date-time |
 
@@ -64,7 +64,7 @@ column('price').money('EUR', { locale: 'de-DE' })
 
 ### Icon
 
-`map` values must be names from the server allow-list `ICON_NAMES` (a literal union, so a bad name fails typecheck in the resource file). `.icon()` also throws at definition time if a name is not on that list. The client renders from `COLUMN_ICONS`, a named-import map with exactly the same keys. An unmapped value renders as text.
+`map` values are Lucide icon names (`globe`, `zoom-in`, …). The type is Lucide's own `IconName`, so a typo fails typecheck in the resource file. The client loads that one icon through `lucide-react/dynamic` instead of bundling a fixed set or `import *`. A value with no map entry, or a name Lucide does not have, renders as text. Boolean cells still use the `check` and `x` icons directly.
 
 ### Image
 

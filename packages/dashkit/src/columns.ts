@@ -1,4 +1,9 @@
+// The `.js` suffix is required. lucide-react ships `dynamic.js` but no `exports`
+// map, and NodeNext will not resolve the bare `lucide-react/dynamic` subpath.
+import type { IconName } from 'lucide-react/dynamic.js'
 import { defineColumnFormatter, moneyFormatOptions, numberFormatOptions } from './column_format.ts'
+
+export type { IconName }
 
 export type ColumnKind =
   | 'text'
@@ -16,48 +21,6 @@ export type ColumnKind =
  * unmapped value does too, so existing badges stay put.
  */
 export type ColumnColor = 'gray' | 'primary' | 'success' | 'warning' | 'danger' | 'info'
-
-/**
- * Lucide icons a resource may name. The client map in
- * `client/cells/icons.ts` must list exactly these keys (named imports only,
- * so the bundle stays tree-shaken).
- */
-export const ICON_NAMES = [
-  'ban',
-  'bell',
-  'check',
-  'circle-alert',
-  'circle-check',
-  'circle-x',
-  'clock',
-  'eye',
-  'eye-off',
-  'file',
-  'file-text',
-  'globe',
-  'heart',
-  'house',
-  'image',
-  'lock',
-  'mail',
-  'pencil',
-  'search',
-  'settings',
-  'shield',
-  'star',
-  'tag',
-  'trash-2',
-  'users',
-  'x',
-] as const
-
-export type IconName = (typeof ICON_NAMES)[number]
-
-const ICON_NAME_LIST: readonly string[] = ICON_NAMES
-
-function isIconName(name: string): name is IconName {
-  return ICON_NAME_LIST.includes(name)
-}
 
 export interface BadgeColumnFormat {
   colors?: Record<string, ColumnColor>
@@ -171,13 +134,6 @@ export class ColumnDef {
   }
 
   icon(options: { map: Record<string, IconName>; colors?: Record<string, ColumnColor> }): this {
-    for (const [value, name] of Object.entries(options.map)) {
-      if (!isIconName(name)) {
-        throw new Error(
-          `Unknown icon "${String(name)}" for value "${value}". Icons must be on the allow-list: ${ICON_NAMES.join(', ')}.`
-        )
-      }
-    }
     this.spec = {
       kind: 'icon',
       format: {

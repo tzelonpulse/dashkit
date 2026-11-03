@@ -1,63 +1,7 @@
-import {
-  Ban,
-  Bell,
-  Check,
-  CircleAlert,
-  CircleCheck,
-  CircleX,
-  Clock,
-  Eye,
-  EyeOff,
-  File,
-  FileText,
-  Globe,
-  Heart,
-  House,
-  Image,
-  Lock,
-  Mail,
-  Pencil,
-  Search,
-  Settings,
-  Shield,
-  Star,
-  Tag,
-  Trash2,
-  Users,
-  X,
-  type LucideIcon,
-} from 'lucide-react'
-import type { IconName } from '../../columns.ts'
+// `.js` suffix: lucide-react has no exports map, so NodeNext cannot resolve the bare subpath.
+import { dynamicIconImports, type IconName } from 'lucide-react/dynamic.js'
 
-/**
- * Named lucide imports only — never `import * as icons` — so unused icons
- * stay out of the bundle. Keys must match `ICON_NAMES` exactly.
- */
-export const COLUMN_ICONS = {
-  ban: Ban,
-  bell: Bell,
-  check: Check,
-  'circle-alert': CircleAlert,
-  'circle-check': CircleCheck,
-  'circle-x': CircleX,
-  clock: Clock,
-  eye: Eye,
-  'eye-off': EyeOff,
-  file: File,
-  'file-text': FileText,
-  globe: Globe,
-  heart: Heart,
-  house: House,
-  image: Image,
-  lock: Lock,
-  mail: Mail,
-  pencil: Pencil,
-  search: Search,
-  settings: Settings,
-  shield: Shield,
-  star: Star,
-  tag: Tag,
-  'trash-2': Trash2,
-  users: Users,
-  x: X,
-} satisfies Record<IconName, LucideIcon>
+/** True when `name` is a Lucide icon the dynamic loader can fetch. */
+export function isLucideIconName(name: string): name is IconName {
+  return Object.hasOwn(dynamicIconImports, name)
+}

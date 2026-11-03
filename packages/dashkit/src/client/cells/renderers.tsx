@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { Check, X } from 'lucide-react'
+import { DynamicIcon } from 'lucide-react/dynamic.js'
 import type { ColumnKind } from '../../columns.ts'
 import {
   booleanCellLabel,
@@ -7,7 +9,7 @@ import {
 } from '../../column_format.ts'
 import { Badge } from '../ui/badge'
 import type { TableColumn } from '../types'
-import { COLUMN_ICONS } from './icons'
+import { isLucideIconName } from './icons'
 import {
   columnColorBadgeVariant,
   columnColorClassName,
@@ -51,7 +53,7 @@ const booleanCell: CellRenderer<'boolean'> = ({ value }) => {
   const label = booleanCellLabel(value)
   if (label === null) return <span>{String(value)}</span>
   const yes = label === 'Yes'
-  const Icon = yes ? COLUMN_ICONS.check : COLUMN_ICONS.x
+  const Icon = yes ? Check : X
   return (
     <span
       role="img"
@@ -76,8 +78,7 @@ const moneyCell: CellRenderer<'money'> = ({ column, value }) => {
 const iconCell: CellRenderer<'icon'> = ({ column, value }) => {
   if (isEmpty(value)) return <EmptyValue />
   const name = column.format.map[String(value)]
-  const Icon = name ? COLUMN_ICONS[name] : undefined
-  if (!Icon) return <span>{String(value)}</span>
+  if (!name || !isLucideIconName(name)) return <span>{String(value)}</span>
   const color = column.format.colors?.[String(value)]
   return (
     <span
@@ -85,7 +86,7 @@ const iconCell: CellRenderer<'icon'> = ({ column, value }) => {
       aria-label={String(value)}
       className={color ? `inline-flex ${columnColorClassName[color]}` : 'inline-flex'}
     >
-      <Icon className="size-4" aria-hidden="true" />
+      <DynamicIcon name={name} className="size-4" aria-hidden="true" />
     </span>
   )
 }

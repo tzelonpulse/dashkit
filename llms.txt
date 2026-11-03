@@ -28,10 +28,11 @@
 - packages/dashkit/src/client: library client half (uncompiled TSX; registries, pages, vendored shadcn)
 - packages/dashkit/src/schema/types.ts: FormSchema/node type definitions (source of truth for shapes)
 - packages/dashkit/src/schema/table_types.ts: `TableColumn` discriminated union (`kind` + optional `format`)
-- packages/dashkit/src/columns.ts: `column()` chain, `ColumnSpec` (discriminated on `kind`), `ColumnColor`, `ICON_NAMES`. `.money()` / `.number()` throw at definition time for an invalid currency, locale, or `decimals`
+- packages/dashkit/src/columns.ts: `column()` chain, `ColumnSpec` (discriminated on `kind`), `ColumnColor`. `.icon()` takes any Lucide `IconName`. `.money()` / `.number()` throw at definition time for an invalid currency, locale, or `decimals`
 - packages/dashkit/src/column_format.ts: number/money/boolean coercion; formatter built when the column is defined and cached; `DEFAULT_COLUMN_LOCALE` is `en-US`
+- packages/dashkit/src/client/cells/icons.ts: `isLucideIconName` — the cell loads that icon via `lucide-react/dynamic`
 - packages/dashkit/src/files.ts: `resolveFileUrl` (file field preview and image columns)
-- packages/dashkit/src/client/cells/: renderer map, icon map, color → badge variant map
+- packages/dashkit/src/client/cells/: renderer map, dynamic Lucide icons, color → badge variant map
 - apps/admin-example/app/admin/resources: three complete working resource definitions (Lucid ×2, API ×1)
 - apps/admin-example/tests: functional + browser suites — executable behavior specification
 - apps/api-example: reference REST upstream for ApiSource

@@ -44,7 +44,7 @@ export type {
 export { buildForm } from './schema/builder.ts'
 export type { BuildFormOptions } from './schema/builder.ts'
 
-export { column, ColumnDef, ICON_NAMES } from './columns.ts'
+export { column, ColumnDef } from './columns.ts'
 export type {
   BadgeColumnFormat,
   ColumnColor,

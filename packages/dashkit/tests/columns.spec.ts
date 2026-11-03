@@ -75,14 +75,11 @@ test.group('column kinds', () => {
     assert.isUndefined(unchanged.format)
   })
 
-  test('an icon name outside the allow-list fails when the column is defined', ({ assert }) => {
-    assert.throws(
-      () => column('visibility').icon({ map: { public: 'not-an-icon' as 'globe' } }),
-      /Unknown icon "not-an-icon" for value "public". Icons must be on the allow-list:/
-    )
-
-    const allowed = column('visibility').icon({ map: { public: 'globe' } })
-    assert.equal(allowed.kind, 'icon')
-    assert.deepEqual(allowed.format, { map: { public: 'globe' } })
+  test('icon() stores any lucide icon name', ({ assert }) => {
+    const def = column('visibility').icon({
+      map: { public: 'zoom-in', private: 'lock' },
+    })
+    assert.equal(def.kind, 'icon')
+    assert.deepEqual(def.format, { map: { public: 'zoom-in', private: 'lock' } })
   })
 })

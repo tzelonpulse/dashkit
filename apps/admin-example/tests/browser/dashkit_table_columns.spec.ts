@@ -64,8 +64,9 @@ test.group('Dashkit table column types (browser)', (group) => {
     await page.getByRole('cell', { name: 'Featured essay', exact: true }).waitFor()
 
     const featured = page.getByRole('row', { name: /Featured essay/ })
-    await featured.getByRole('img', { name: 'Yes' }).waitFor()
+    await featured.getByRole('img', { name: 'Yes' }).locator('svg').waitFor()
     const visibility = featured.getByRole('img', { name: 'public' })
+    await visibility.locator('svg').waitFor()
     assert.include((await visibility.getAttribute('class')) ?? '', 'text-success')
     await featured.getByText('$1,234.50', { exact: true }).waitFor()
 
@@ -80,8 +81,8 @@ test.group('Dashkit table column types (browser)', (group) => {
     assert.include((await published.getAttribute('class')) ?? '', 'bg-success')
 
     const plain = page.getByRole('row', { name: /Plain note/ })
-    await plain.getByRole('img', { name: 'No' }).waitFor()
-    await plain.getByRole('img', { name: 'private' }).waitFor()
+    await plain.getByRole('img', { name: 'No' }).locator('svg').waitFor()
+    await plain.getByRole('img', { name: 'private' }).locator('svg').waitFor()
     assert.equal(await plain.getByRole('img', { name: 'Cover' }).count(), 0)
     await plain.getByText('—').first().waitFor()
 
