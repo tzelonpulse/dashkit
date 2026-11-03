@@ -115,6 +115,17 @@ export default defineResource({
         query.whereLike('tags', `%${value}%`)
       }),
     filter.select('visibility').options(visibilityOptions).default('public'),
+    filter
+      .relation('authorId')
+      .label('Author')
+      .searchable()
+      .preload()
+      .multiple()
+      .emptyOption('No author')
+      .optionLabel((user) => `${user.fullName} (${user.email})`)
+      .optionsQuery((query) => {
+        query.whereNot('email', 'like', '%@excluded.test')
+      }),
   ],
   relations: () => [relation.hasMany('comments', 'postId').label('Comments')],
   actions: () => [

@@ -24,15 +24,27 @@ interface Page<T> {
   perPage: number
 }
 
+interface RelationLookupOptions {
+  scope?: (query: any) => void   // Lucid query builder; ApiSource ignores it
+  label?: (record: any) => string
+  limit?: number                 // default 20 (RELATION_OPTIONS_LIMIT)
+}
+
 interface DataSource<T = Record<string, unknown>> {
   list(params: ListParams): Promise<Page<T>>
   find(id: string | number): Promise<T | null>
   create(input: Record<string, unknown>): Promise<T>
   update(id: string | number, input: Record<string, unknown>): Promise<T>
   delete(id: string | number): Promise<void>
-  // relation-select support (optional):
-  options?(field: string, query: string): Promise<Array<{ value: unknown; label: string }>>
-  optionLabel?(field: string, value: unknown): Promise<string | null>
+  // relation-select and relation-filter support (optional):
+  options?(field: string, query: string, opts?: RelationLookupOptions): Promise<Array<{ value: unknown; label: string }>>
+  optionLabel?(field: string, value: unknown): Promise<string | null>   // one form value
+  // One lookup for every selected id. null means "cannot resolve" (keep the ids).
+  optionLabels?(field: string, values: string[], opts?: RelationLookupOptions): Promise<Map<string, string> | null>
+  hasRelation?(key: string): boolean
+  relationKeyType?(key: string): 'integer' | 'string'
+  supportsLookupCallbacks?: boolean   // LucidSource true; required for .optionsQuery() / .optionLabel()
+  reservedFilterKeys?: readonly string[]  // ApiSource: skip, limit, q, sort, dir
 }
 ```
 
@@ -44,19 +56,22 @@ interface DataSource<T = Record<string, unknown>> {
 new LucidSource(Post, {
   searchable: ['title', 'body'],   // columns free-text search covers
   relations: {                     // relation-select backing, keyed by FIELD key
-    authorId: { model: () => User, labelColumn: 'fullName' },
+    authorId: { model: () => User, labelColumn: 'fullName', keyType: 'integer' },
   },
 })
 ```
 
 - `list`: search → `whereILike` over `searchable`; filters → `where` for a string or boolean and `whereIn` for an array, unless `filterQueries[key]` is set. Each callback runs inside `query.where((sub) => fn(sub, value))`, so an `orWhere` stays in that group. Sort → `orderBy`; pagination via Lucid's `paginate` (typed totals).
 - Dates: VineJS validators emit JS `Date`; Lucid dateTime columns want luxon `DateTime` — LucidSource coerces on create/update, so neither validators nor models need glue.
-- <a name="relations"></a>`relations`: powers `field.relation(key)` — `options` runs `whereILike` on the related model's `labelColumn` (limit 20, no N+1, never a join), `optionLabel` resolves the current value's display name at schema-build time. The `model` reference is lazy (`() => User`) to dodge circular imports.
+- <a name="relations"></a>`relations`: powers `field.relation(key)` and `filter.relation(key)`. `options` runs `whereILike` on the related model's `labelColumn` (limit 20, no N+1, never a join) and applies `opts.scope` / `opts.label` when a relation filter passed them. `optionLabel` resolves one form value at schema-build time. `optionLabels` resolves every selected filter id in one `whereIn`; ids the scope does not return are omitted from the map and the filter drops them. `supportsLookupCallbacks` is `true`. `keyType` defaults to `integer`. The `model` reference is lazy (`() => User`) to dodge circular imports.
 
 ## ApiSource
 
 ```ts
-new ApiSource('http://localhost:3335/products', { headers: { authorization: '…' } })
+new ApiSource('http://localhost:3335/products', {
+  headers: { authorization: '…' },
+  relations: { brandId: { keyType: 'integer' } },  // keys filter.relation() may use
+})
 ```
 
 Speaks plain REST; the upstream must expose:
@@ -67,10 +82,11 @@ GET    base/:id                    → T           (404 → find() returns null)
 POST   base                        → T
 PUT    base/:id                    → T
 DELETE base/:id
-GET    base/rel/:field?q           → { items: [{ value, label }] }   (only if relations are used)
+GET    base/rel/:field?q&limit     → { items: [{ value, label }] }   (only if relations are used)
+GET    base/rel/:field/labels?id&id  → { items: [{ value, label }] }  (404 = labels are not implemented)
 ```
 
-Filters forward as query params. A string is `category=kitchen`. A boolean is `featured=true` or `featured=false`. An array is repeated `category[]` params, added with `append` so values are not overwritten. `.query()` callbacks are ignored: the upstream only sees the value. `defineResource` throws when an ApiSource filter key is `skip`, `limit`, `q`, `sort`, or `dir`. `total` from the upstream gives real whole-dataset pagination. `apps/api-example` is a complete reference upstream (it honors `category`, repeated `category[]`, and `featured=true|false`).
+Filters forward as query params. A string is `category=kitchen`. A boolean is `featured=true` or `featured=false`. An array is repeated `category[]` params, added with `append` so values are not overwritten. A relation filter is the same, and the empty-relation token is sent literally (`authorId=_none` or `authorId[]=_none`). The token is not configurable and is reserved for every key type. `.query()` callbacks are ignored: the upstream only sees the value. `options` calls `/rel/:field` with `limit` (default 20) and slices the body to that limit. Scope and label callbacks are ignored, and `supportsLookupCallbacks` is unset, so `.optionsQuery()` and `.optionLabel()` throw at `defineResource`. `optionLabels` is one request for every selected id. A `404` returns `null`: the ids stay, and the chip uses the picked option's label, then the raw id. When the route exists, ids it does not return are dropped. `defineResource` throws when a filter key is one of `reservedFilterKeys` (`skip`, `limit`, `q`, `sort`, `dir`) or when a relation filter key is missing from `relations`. `total` from the upstream gives real whole-dataset pagination. `apps/api-example` honors `category`, repeated `category[]`, `featured=true|false`, `brandId` / `brandId[]` / `_none`, `GET /products/rel/brandId`, and `GET /products/rel/brandId/labels`. The admin-example products stub does the same and ignores `limit`, so the cap is enforced in ApiSource and on the filter route.
 
 ## Writing your own
 

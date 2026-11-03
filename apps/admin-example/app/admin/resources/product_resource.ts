@@ -17,7 +17,9 @@ export default defineResource({
   nav: { group: 'Catalog' },
   // read-and-edit catalog: creating products is the upstream service's job
   authorize: ({ ability }) => ability !== 'create',
-  source: new ApiSource(process.env.API_EXAMPLE_URL ?? 'http://localhost:3335/products'),
+  source: new ApiSource(process.env.API_EXAMPLE_URL ?? 'http://localhost:3335/products', {
+    relations: { brandId: { keyType: 'integer' } },
+  }),
   transformer: (product) => ({
     name: product.name,
     description: product.description,
@@ -51,5 +53,6 @@ export default defineResource({
   filters: () => [
     filter.select('category').options(categoryOptions).multiple(),
     filter.ternary('featured', { trueLabel: 'Featured', falseLabel: 'Not featured' }),
+    filter.relation('brandId').label('Brand').multiple().emptyOption('No brand'),
   ],
 })

@@ -1,4 +1,4 @@
-import type { DataSource, ListParams, Page } from './types.ts'
+import type { DataSource, ListParams, Page, RelationLookupOptions, RelationOption } from './types.ts'
 
 /**
  * Pins a DataSource to one owner. Every read and write carries the foreign
@@ -47,6 +47,42 @@ export class ScopedSource<T> implements DataSource<T> {
   async delete(id: string | number): Promise<void> {
     await this.requireOwned(id)
     await this.inner.delete(id)
+  }
+
+  /**
+   * Relation lookups are not owner-scoped. The filter's own `optionsQuery`
+   * is the scope, and it lives on the inner source's relation config.
+   */
+  options(field: string, query: string, opts?: RelationLookupOptions): Promise<RelationOption[]> {
+    if (!this.inner.options) {
+      return Promise.reject(new Error('ScopedSource: inner source does not implement options()'))
+    }
+    return this.inner.options(field, query, opts)
+  }
+
+  optionLabels(
+    field: string,
+    values: string[],
+    opts?: RelationLookupOptions
+  ): Promise<Map<string, string> | null> {
+    if (!this.inner.optionLabels) return Promise.resolve(null)
+    return this.inner.optionLabels(field, values, opts)
+  }
+
+  hasRelation(key: string): boolean {
+    return this.inner.hasRelation?.(key) ?? false
+  }
+
+  relationKeyType(key: string): 'integer' | 'string' {
+    return this.inner.relationKeyType?.(key) ?? 'integer'
+  }
+
+  get supportsLookupCallbacks(): boolean | undefined {
+    return this.inner.supportsLookupCallbacks
+  }
+
+  get reservedFilterKeys(): readonly string[] | undefined {
+    return this.inner.reservedFilterKeys
   }
 
   private withOwner(input: Record<string, unknown>): Record<string, unknown> {

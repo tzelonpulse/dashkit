@@ -43,9 +43,21 @@ interface ProductRow {
   price: string
   stock: number
   featured: boolean
+  /** 1 Acme, 2 Globex, or null. The relation filter forwards this as-is. */
+  brandId: number | null
   createdAt: string
   updatedAt: string
 }
+
+/** More than RELATION_OPTIONS_LIMIT. The stub ignores `limit` on purpose. */
+const BRANDS = [
+  { value: 1, label: 'Acme' },
+  { value: 2, label: 'Globex' },
+  ...Array.from({ length: 23 }, (_, index) => ({
+    value: index + 3,
+    label: `Brand ${index + 3}`,
+  })),
+]
 
 function seedRows(): ProductRow[] {
   const createdAt = '2026-01-01T00:00:00.000Z'
@@ -57,6 +69,7 @@ function seedRows(): ProductRow[] {
     price: index === 0 ? '1234.50' : (19.5 + index).toFixed(2),
     stock: index === 0 ? 1234 : index + 1,
     featured: index % 5 === 0,
+    brandId: index < 5 ? 1 : index < 10 ? 2 : null,
     createdAt,
     updatedAt: createdAt,
   }))
@@ -93,6 +106,19 @@ export function startProductsStub(): Promise<{ url: string; close: () => Promise
       if (featured === 'true') filtered = filtered.filter((row) => row.featured)
       else if (featured === 'false') filtered = filtered.filter((row) => !row.featured)
 
+      const brands = url.searchParams.getAll('brandId[]')
+      const brand = brands.length > 0 ? null : url.searchParams.get('brandId')
+      const brandValues = brands.length > 0 ? brands : brand ? [brand] : []
+      if (brandValues.length > 0) {
+        const wantsNull = brandValues.includes('_none')
+        const ids = brandValues.filter((value) => value !== '_none')
+        filtered = filtered.filter(
+          (row) =>
+            (wantsNull && row.brandId === null) ||
+            (row.brandId !== null && ids.includes(String(row.brandId)))
+        )
+      }
+
       const sort = url.searchParams.get('sort')
       const dir = url.searchParams.get('dir') === 'desc' ? -1 : 1
       if (sort === 'name' || sort === 'category' || sort === 'createdAt' || sort === 'created_at') {
@@ -106,6 +132,19 @@ export function startProductsStub(): Promise<{ url: string; close: () => Promise
       const skip = Math.max(0, Number(url.searchParams.get('skip') ?? 0) || 0)
       const limit = Math.min(100, Number(url.searchParams.get('limit') ?? 10) || 10)
       return json(200, { items: filtered.slice(skip, skip + limit), total: filtered.length })
+    }
+
+    if (req.method === 'GET' && url.pathname === '/products/rel/brandId/labels') {
+      const ids = new Set(url.searchParams.getAll('id'))
+      const items = BRANDS.filter((brand) => ids.has(String(brand.value)))
+      return json(200, { items })
+    }
+
+    if (req.method === 'GET' && url.pathname === '/products/rel/brandId') {
+      const q = url.searchParams.get('q')?.toLowerCase() ?? ''
+      // Ignore `limit`. ApiSource and the filter route cap the page at 20.
+      const items = q ? BRANDS.filter((brand) => brand.label.toLowerCase().includes(q)) : BRANDS
+      return json(200, { items })
     }
 
     if (req.method === 'GET' && idMatch) {
@@ -132,6 +171,7 @@ export function startProductsStub(): Promise<{ url: string; close: () => Promise
             price: payload.price ?? '0.00',
             stock: payload.stock ?? 0,
             featured: Boolean(payload.featured),
+            brandId: payload.brandId ?? null,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           }

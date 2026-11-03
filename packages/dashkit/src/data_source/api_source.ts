@@ -1,4 +1,13 @@
-import type { DataSource, FilterValue, ListParams, Page, RelationOption } from './types.ts'
+import { API_SOURCE_RESERVED_FILTER_KEYS } from '../filters.ts'
+import {
+  RELATION_OPTIONS_LIMIT,
+  type DataSource,
+  type FilterValue,
+  type ListParams,
+  type Page,
+  type RelationLookupOptions,
+  type RelationOption,
+} from './types.ts'
 
 /**
  * API-backed DataSource — same contract as LucidSource, different guts (§2.5.3).
@@ -11,12 +20,26 @@ import type { DataSource, FilterValue, ListParams, Page, RelationOption } from '
  *   DELETE base/:id
  *   GET    base/rel/:field?q           → { items: [{ value, label }] }
  *
+ * Relation filters forward their values, including the reserved `_none`
+ * token (`authorId=_none` or `authorId[]=_none`). `options` still calls
+ * `/rel/:field` and ignores scope and label callbacks — those are Lucid-only.
+ *
  * Real cross-dataset pagination: `total` comes from the upstream, so the
  * table paginates the WHOLE source — the thing Sushi-style emulation broke.
  */
+export interface ApiRelationConfig {
+  /** Primary key type. Defaults to integer. `_none` is reserved. */
+  keyType?: 'integer' | 'string'
+}
+
 export interface ApiSourceConfig {
   /** Extra headers on every request (auth tokens etc.) */
   headers?: Record<string, string>
+  /**
+   * Keys the upstream `GET base/rel/:field` endpoint can look up.
+   * A relation filter whose key is missing here fails at defineResource.
+   */
+  relations?: Record<string, ApiRelationConfig>
 }
 
 /**
@@ -42,6 +65,8 @@ function appendFilters(url: URL, filters: Record<string, unknown> | undefined) {
 }
 
 export class ApiSource implements DataSource {
+  readonly reservedFilterKeys = API_SOURCE_RESERVED_FILTER_KEYS
+
   constructor(
     private base: string,
     private config: ApiSourceConfig = {}
@@ -94,12 +119,52 @@ export class ApiSource implements DataSource {
     await this.request(`${this.base}/${id}`, { method: 'DELETE' })
   }
 
-  /** relation-select options — the upstream does the lookup it can do (§8.2) */
-  async options(field: string, query: string): Promise<RelationOption[]> {
+  /**
+   * relation-select and relation-filter options. The upstream does the
+   * lookup (§8.2). Scope and label callbacks are Lucid-only, so `opts`
+   * is ignored on purpose.
+   */
+  async options(field: string, query: string, opts?: RelationLookupOptions): Promise<RelationOption[]> {
+    const limit = opts?.limit ?? RELATION_OPTIONS_LIMIT
     const url = new URL(`${this.base}/rel/${field}`)
     if (query) url.searchParams.set('q', query)
+    url.searchParams.set('limit', String(limit))
     const payload = await this.request(url.toString())
-    return (payload.items ?? []) as RelationOption[]
+    const items = (payload.items ?? []) as RelationOption[]
+    return items.slice(0, limit)
+  }
+
+  /**
+   * One request for every selected id. `404` means the upstream has no
+   * batched label route, so the caller keeps the ids.
+   */
+  async optionLabels(
+    field: string,
+    values: string[],
+    _opts?: RelationLookupOptions
+  ): Promise<Map<string, string> | null> {
+    if (values.length === 0) return new Map()
+    const url = new URL(`${this.base}/rel/${field}/labels`)
+    for (const id of values) url.searchParams.append('id', id)
+    try {
+      const payload = await this.request(url.toString())
+      const labels = new Map<string, string>()
+      for (const item of (payload.items ?? []) as RelationOption[]) {
+        labels.set(String(item.value), item.label)
+      }
+      return labels
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('responded 404')) return null
+      throw error
+    }
+  }
+
+  hasRelation(field: string): boolean {
+    return Boolean(this.config.relations?.[field])
+  }
+
+  relationKeyType(field: string): 'integer' | 'string' {
+    return this.config.relations?.[field]?.keyType ?? 'integer'
   }
 
   private async request(

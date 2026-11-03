@@ -5,13 +5,14 @@ import type {
   MoneyColumnFormat,
   NumberColumnFormat,
 } from '../columns.ts'
-import type { FilterValue } from '../data_source/types.ts'
+import type { FilterValue, RelationOption } from '../data_source/types.ts'
 import type { ActionSpec, OptionSpec } from './types.ts'
 
 /**
  * Discriminated on `type`. A single select echoes a string. `.multiple()`
- * echoes a string[]. A ternary echoes a boolean. `default` is present only
- * when the filter declared one.
+ * echoes a string[]. A ternary echoes a boolean. A relation echoes a string
+ * or a string[], same as select, and `_none` is the empty-relation token.
+ * `default` is present only when the filter declared one.
  */
 export type FilterSpec =
   | {
@@ -30,6 +31,22 @@ export type FilterSpec =
       falseLabel: string
       placeholder: string
       default?: boolean
+    }
+  | {
+      type: 'relation'
+      key: string
+      label: string
+      multiple: boolean
+      searchable: boolean
+      preload: boolean
+      emptyOption?: { label: string }
+      /** `GET /:resource/filter-rel/:key` */
+      optionsUrl: string
+      /** Present only when the filter called `.preload()`. Capped at 20. */
+      options?: RelationOption[]
+      /** Labels for the echoed ids. Absent ids fall back to the raw id on the client. */
+      selectedLabels: Record<string, string>
+      default?: string | string[]
     }
 
 interface TableColumnBase {

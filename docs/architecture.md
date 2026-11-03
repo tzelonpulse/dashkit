@@ -95,9 +95,18 @@ type FilterValue = string | string[] | boolean
 type FilterSpec =
   | { type: 'select'; key: string; label: string; options: OptionSpec[]; multiple: boolean; default?: string | string[] }
   | { type: 'ternary'; key: string; label: string; trueLabel: string; falseLabel: string; placeholder: string; default?: boolean }
+  | { type: 'relation'; key: string; label: string; multiple: boolean; searchable: boolean; preload: boolean;
+      emptyOption?: { label: string }; optionsUrl: string;
+      options?: RelationOption[];              // only with .preload(): first 20
+      selectedLabels: Record<string, string>;  // keyed by the stringified id
+      default?: string | string[] }
 ```
 
-A single select still echoes a `string`. `.multiple()` echoes a `string[]`. A ternary echoes a `boolean`. `''` in `TableSchema.filters` means the user cleared that key (so a default stays off) and is not sent to the source. `ListParams.filterQueries` carries `.query()` callbacks keyed by filter. LucidSource runs each callback inside its own `where` group. ApiSource ignores the callbacks and forwards the values. Relation-tab badges stay unfiltered counts; the active table is the only place filters apply.
+A single select still echoes a `string`. `.multiple()` echoes a `string[]`. A ternary echoes a `boolean`. A relation echoes a string or a `string[]`, and `_none` means the empty-relation choice. `''` in `TableSchema.filters` means the user cleared that key (so a default stays off) and is not sent to the source. `ListParams.filterQueries` carries `.query()` callbacks keyed by filter. LucidSource runs each callback inside its own `where` group. ApiSource ignores the callbacks and forwards the values. Relation-tab badges stay unfiltered counts; the active table is the only place filters apply.
+
+`selectedLabels` is filled by `DataSource.optionLabels`, one lookup per relation filter, before `list()`. A returned `Map` means the source checked existence, and ids missing from it are removed from the echo. `null` means the source cannot resolve labels: the ids stay, and the client uses the label from the option that was picked, then the raw id. `.preload()` adds `options` from one capped `options()` call, run in the same `Promise.all` as the label lookup. The filter route slices that page to 20 even when the source does not.
+
+`DataSource.supportsLookupCallbacks` is the capability flag for `.optionsQuery()` and `.optionLabel()`. LucidSource sets it. ApiSource leaves it unset. ScopedSource passes the inner source's value through, along with `hasRelation`, `relationKeyType`, `options`, `optionLabels`, and `reservedFilterKeys`. `defineResource` reads the flag. It does not check the source's class.
 
 ```jsonc
 {
@@ -142,7 +151,7 @@ A single select still echoes a `string`. `.multiple()` echoes a `string[]`. A te
     // update and delete are forced false and actions is [].
     "actions": [ /* row (confirm-style) ActionSpecs */ ],
     "bulkActions": [ /* .bulk() ActionSpecs */ ],
-    "filters": [ /* FilterSpec[] — select (multiple?) and ternary */ ]
+    "filters": [ /* FilterSpec[] — select, ternary, and relation */ ]
   }
 }
 ```
@@ -175,13 +184,14 @@ GET    :prefix/:resource/:id/relations/:name/:childId/edit         nested edit
 PUT    :prefix/:resource/:id/relations/:name/:childId              nested update
 DELETE :prefix/:resource/:id/relations/:name/:childId              nested delete
 GET    :prefix/:resource/rel/:field      relation options (viewAny)   → JSON [{value,label}]
+GET    :prefix/:resource/filter-rel/:key   relation-filter options (viewAny) → JSON [{value,label}]
 POST   :prefix/:resource/actions/:name   run action       (action name / .ability())  → JSON ActionResult
 POST   :prefix/uploads                   multipart upload → token JSON
 GET    :prefix/uploads/:token/preview    temp-file preview
 GET    :prefix/files/*                   promoted files (traversal-guarded)
 ```
 
-Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/actions`) are registered before `/:resource`/`/:id` params — ordering matters if you add routes.
+Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actions`) are registered before `/:resource`/`/:id` params — ordering matters if you add routes. `filter-rel` is a separate route from `rel` because a form field and a filter can share a key and still use different `optionsQuery` / `optionLabel` settings. The filter route reads the resource's `FilterDef`. Embedded tables call it on the child resource.
 
 ## Server pieces (`packages/dashkit/src`)
 
@@ -192,10 +202,10 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/actions`) are regist
 | `providers/dashkit_provider.ts` | container bindings (`dashkit.registry`, `dashkit.uploads`) + the `router.dashkit` macro |
 | `schema/builder.ts` | `buildForm` + ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
 | `schema/action_access.ts` | `isActionAllowed` (ability && visible && !hidden) and the per-request `(ability, recordKey)` memo |
-| `filters.ts` | `filter.select` / `filter.ternary`, `parseFilterInput` (one parser for index and relation tables) |
+| `filters.ts` | `filter.select` / `filter.ternary` / `filter.relation`, `parseFilterInput` (one parser for index and relation tables), `resolveRelationFilters` (one batched label lookup per relation filter, before `list()`) |
 | `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, per-row abilities and actions) |
 | `schema/relation_builder.ts` | `buildRelations` — owner page tabs + a scoped child `TableSchema` |
-| `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete |
+| `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete; passes `options` and `optionLabels` through |
 | `schema/nav_builder.ts` | `buildNav` (labels, groups, sort, badges) |
 | `schema/hints.ts` | Vine `toJSONSchema()` → advisory field hints (incl. array items for repeaters) |
 | `controllers/handlers.ts` | the seven CRUD handlers + rel/action/upload handlers |
@@ -220,6 +230,10 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/actions`) are regist
 | `theme.css` | shadcn design tokens — the consumer's theming surface |
 
 The consumer's Vite/Tailwind compiles all of this via `@source`; there is no dashkit CSS build.
+
+### Client state
+
+Fetch from event handlers, not from effects. A popover opens or an input changes, and that handler starts the request. Derive state instead of copying it: a selection belongs to the row ids it was made from, and a different page reads as an empty selection. An effect is only for syncing with something outside React. The relation-options hook's one effect aborts the in-flight request and clears its debounce timer when the component unmounts.
 
 ## Extension points
 

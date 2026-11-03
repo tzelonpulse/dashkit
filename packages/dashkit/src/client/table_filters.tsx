@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { X } from 'lucide-react'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
+import { Input } from './ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import {
   Select,
@@ -10,6 +12,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from './ui/select'
+import {
+  RELATION_EMPTY_TOKEN,
+  relationChoiceLabel,
+  useRelationOptions,
+  type ListedOption,
+} from './relation_search'
 import type { FilterSpec, FilterValue, TableSchema } from './types'
 
 const ALL_SENTINEL = '__all__'
@@ -53,7 +61,7 @@ function applyFilters(
   }
 }
 
-/** Select, multi-select, and ternary controls. They all visit through `onApply`. */
+/** Select, multi-select, ternary, and relation controls. They all visit through `onApply`. */
 export function FilterControls({
   table,
   onApply,
@@ -134,6 +142,8 @@ function FilterControl({
       )
     case 'ternary':
       return <FilterTernary table={table} spec={spec} apply={apply} />
+    case 'relation':
+      return <FilterRelation table={table} spec={spec} apply={apply} />
     default: {
       const exhaustive: never = spec
       return exhaustive
@@ -262,6 +272,149 @@ function FilterTernary({
   )
 }
 
+function FilterRelation({
+  table,
+  spec,
+  apply,
+}: {
+  table: TableSchema
+  spec: Extract<FilterSpec, { type: 'relation' }>
+  apply: (patch: Record<string, FilterValue | null> | 'reset') => void
+}) {
+  const selected = selectedValues(table.filters[spec.key])
+  const relation = useRelationOptions(spec.optionsUrl, {
+    debounceMs: 300,
+    preloaded: spec.preload ? (spec.options ?? []) : undefined,
+  })
+
+  const options = mergeRelationOptions(spec, relation.options, selected)
+  const summary =
+    selected.length === 0 ? 'All' : selected.map((value) => relationLabel(spec, value)).join(', ')
+
+  function choose(value: string, checked = true) {
+    if (spec.multiple) {
+      const next = checked
+        ? [...selected.filter((item) => item !== value), value]
+        : selected.filter((item) => item !== value)
+      if (next.length === 0) apply(clearedPatch(spec))
+      else apply({ [spec.key]: next })
+      return
+    }
+    apply({ [spec.key]: value })
+    relation.onOpenChange(false)
+  }
+
+  return (
+    <Popover open={relation.open} onOpenChange={relation.onOpenChange}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className="min-w-32 max-w-80">
+          <span className="text-muted-foreground">{spec.label}:</span>
+          <span className="truncate">{summary}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 p-2">
+        {spec.searchable && (
+          <Input
+            autoFocus
+            placeholder={`Search ${spec.label.toLowerCase()}…`}
+            value={relation.query}
+            onChange={(event) => relation.onQueryChange(event.target.value)}
+            className="mb-2"
+          />
+        )}
+        <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
+          {spec.emptyOption && (
+            <RelationChoice
+              multiple={spec.multiple}
+              checked={selected.includes(RELATION_EMPTY_TOKEN)}
+              label={spec.emptyOption.label}
+              onChoose={(checked) => choose(RELATION_EMPTY_TOKEN, checked)}
+            />
+          )}
+          {options.map((option) => {
+            const value = String(option.value)
+            return (
+              <RelationChoice
+                key={value}
+                multiple={spec.multiple}
+                checked={selected.includes(value)}
+                label={option.label}
+                onChoose={(checked) => choose(value, checked)}
+              />
+            )
+          })}
+          {relation.status === 'error' && (
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">Couldn't load options.</p>
+          )}
+          {relation.status !== 'loading' &&
+            relation.status !== 'error' &&
+            options.length === 0 &&
+            !spec.emptyOption && (
+              <p className="px-2 py-1.5 text-sm text-muted-foreground">No results.</p>
+            )}
+          {relation.status === 'loading' && (
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">Loading…</p>
+          )}
+        </div>
+        {relation.capped && relation.status !== 'error' && (
+          <p className="px-2 pt-2 text-xs text-muted-foreground">Type to search to see more.</p>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function RelationChoice({
+  multiple,
+  checked,
+  label,
+  onChoose,
+}: {
+  multiple: boolean
+  checked: boolean
+  label: string
+  onChoose: (checked: boolean) => void
+}) {
+  if (!multiple) {
+    return (
+      <button
+        type="button"
+        role="option"
+        aria-selected={checked}
+        className="rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
+        onClick={() => onChoose(true)}
+      >
+        {label}
+      </button>
+    )
+  }
+
+  return (
+    <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent">
+      <Checkbox checked={checked} onCheckedChange={(state) => onChoose(state === true)} />
+      {label}
+    </label>
+  )
+}
+
+function mergeRelationOptions(
+  spec: Extract<FilterSpec, { type: 'relation' }>,
+  fetched: ListedOption[],
+  selected: string[]
+): ListedOption[] {
+  const byValue = new Map<string, string>()
+  for (const option of fetched) byValue.set(String(option.value), option.label)
+  for (const value of selected) {
+    if (value === RELATION_EMPTY_TOKEN || byValue.has(value)) continue
+    byValue.set(value, relationLabel(spec, value))
+  }
+  return [...byValue].map(([value, label]) => ({ value, label }))
+}
+
+function relationLabel(spec: Extract<FilterSpec, { type: 'relation' }>, value: string): string {
+  return relationChoiceLabel(value, spec.selectedLabels, spec.options, spec.emptyOption?.label)
+}
+
 function selectedValues(value: FilterValue | undefined): string[] {
   if (Array.isArray(value)) return value.map(String)
   if (typeof value === 'string' && value !== '') return [value]
@@ -282,6 +435,10 @@ function chipText(spec: FilterSpec, value: FilterValue): string {
       if (value === true) return `${spec.label}: ${spec.trueLabel}`
       if (value === false) return `${spec.label}: ${spec.falseLabel}`
       return ''
+    case 'relation': {
+      const labels = selectedValues(value).map((item) => relationLabel(spec, item))
+      return labels.length > 0 ? `${spec.label}: ${labels.join(', ')}` : ''
+    }
     default: {
       const exhaustive: never = spec
       return exhaustive

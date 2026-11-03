@@ -37,14 +37,66 @@ export interface RelationOption {
   label: string
 }
 
+/**
+ * How many relation options a dropdown or a preload ships at once.
+ * Search narrows that page; it does not raise the cap.
+ */
+export const RELATION_OPTIONS_LIMIT = 20
+
+/**
+ * Extra arguments for `options` / `optionLabels`. LucidSource applies
+ * `scope` and `label`. ApiSource ignores them and calls `/rel/:field`.
+ * `scope` receives the related model's query builder.
+ */
+export interface RelationLookupOptions {
+  scope?: (query: any) => void
+  label?: (record: any) => string
+  limit?: number
+}
+
 export interface DataSource<T = Record<string, unknown>> {
   list(params: ListParams): Promise<Page<T>>
   find(id: string | number): Promise<T | null>
   create(input: Record<string, unknown>): Promise<T>
   update(id: string | number, input: Record<string, unknown>): Promise<T>
   delete(id: string | number): Promise<void>
-  /** Async options for relation-select / dependent fields */
-  options?(field: string, query: string): Promise<RelationOption[]>
-  /** Resolve the display label for a current value (schema build time) */
+  /**
+   * Async options for relation-select fields and relation filters.
+   * `opts` carries a filter's own scope and label. Sources that cannot
+   * apply them ignore `opts`.
+   */
+  options?(field: string, query: string, opts?: RelationLookupOptions): Promise<RelationOption[]>
+  /** Resolve the display label for one current value (forms). */
   optionLabel?(field: string, value: unknown): Promise<string | null>
+  /**
+   * Labels for every selected relation-filter value, in one lookup.
+   * Keys are the string ids that exist in scope. Missing keys are ids
+   * the caller must drop. Sources that cannot check existence omit this.
+   */
+  /**
+   * Labels for every selected relation-filter id, in one lookup.
+   * A `Map` means the source checked existence: missing keys are dropped.
+   * `null` means this source cannot resolve labels. The caller keeps the
+   * ids, and the client uses the label that was picked, then the raw id.
+   */
+  optionLabels?(
+    field: string,
+    values: string[],
+    opts?: RelationLookupOptions
+  ): Promise<Map<string, string> | null>
+  /** True when this source's `relations` config has `key`. */
+  hasRelation?(key: string): boolean
+  /** Primary-key type for a configured relation. Integer when omitted. */
+  relationKeyType?(key: string): 'integer' | 'string'
+  /**
+   * The source can run `.optionsQuery()` and `.optionLabel()`. LucidSource
+   * sets this. ApiSource does not. `defineResource` reads the flag instead
+   * of the source's class.
+   */
+  supportsLookupCallbacks?: boolean
+  /**
+   * Filter keys that collide with this source's own list parameters.
+   * ApiSource sets `skip`, `limit`, `q`, `sort`, and `dir`.
+   */
+  reservedFilterKeys?: readonly string[]
 }

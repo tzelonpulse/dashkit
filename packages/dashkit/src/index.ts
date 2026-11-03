@@ -4,11 +4,19 @@ export type { StoredUpload, TempUploadInfo, UploadServiceConfig } from './upload
 export { DashkitRegistry } from './registry.ts'
 export type { DashkitRouterOptions } from './providers/dashkit_provider.ts'
 
-export type { DataSource, FilterValue, ListParams, Page, RelationOption } from './data_source/types.ts'
+export type {
+  DataSource,
+  FilterValue,
+  ListParams,
+  Page,
+  RelationLookupOptions,
+  RelationOption,
+} from './data_source/types.ts'
+export { RELATION_OPTIONS_LIMIT } from './data_source/types.ts'
 export { LucidSource } from './data_source/lucid_source.ts'
 export type { LucidSourceConfig, RelationSourceConfig } from './data_source/lucid_source.ts'
 export { ApiSource } from './data_source/api_source.ts'
-export type { ApiSourceConfig } from './data_source/api_source.ts'
+export type { ApiRelationConfig, ApiSourceConfig } from './data_source/api_source.ts'
 
 export { deriveHints, deriveItemHints } from './schema/hints.ts'
 export type { FieldHints, IntrospectableValidator } from './schema/hints.ts'
@@ -60,15 +68,22 @@ export { DEFAULT_COLUMN_LOCALE } from './column_format.ts'
 export { resolveFileUrl } from './files.ts'
 export {
   API_SOURCE_RESERVED_FILTER_KEYS,
+  EMPTY_RELATION_TOKEN,
   MULTI_SELECT_VALUE_CAP,
   assertResourceFilters,
   filter,
   parseFilterInput,
   rawFilterBag,
+  resolveRelationFilters,
   toFilterSpec,
   FilterDef,
 } from './filters.ts'
-export type { ParsedFilters, TernaryFilterOptions } from './filters.ts'
+export type {
+  FilterSpecContext,
+  ParsedFilters,
+  ResolvedRelationFilters,
+  TernaryFilterOptions,
+} from './filters.ts'
 export { relation, RelationDef } from './relations.ts'
 export { ScopedSource } from './data_source/scoped_source.ts'
 export { buildRelations } from './schema/relation_builder.ts'

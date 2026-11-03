@@ -109,6 +109,15 @@ filters: () => [
       query.whereLike('tags', `%${value}%`)
     }),
   filter.select('visibility').options(visibilityOptions).default('public'),
+  filter
+    .relation('authorId')
+    .label('Author')
+    .searchable()
+    .preload()
+    .multiple()
+    .emptyOption('No author')
+    .optionLabel((user) => `${user.fullName} (${user.email})`)
+    .optionsQuery((query) => query.where('isActive', true)),
 ]
 ```
 
@@ -116,9 +125,50 @@ filters: () => [
 |---|---|
 | `.label('…')` | control label (default: humanized key) |
 | `.options([...])` | static options for a select. Unknown values are dropped |
-| `.multiple()` | select only. Value becomes `string[]` (`whereIn`, capped at 50) |
+| `.multiple()` | select and relation. Value becomes `string[]` (`whereIn`, capped at 50) |
 | `.query((query, value) => …)` | Lucid callback instead of the default `where` / `whereIn`. Typed with the filter's value |
 | `.default(value)` | used when the URL has no `filter[key]`. Must match the filter's value type and options |
+
+## Relationship filters
+
+`filter.relation(key)` filters by a related record. The key is the same one the source's `relations` config uses for `field.relation(key)`. There is still no per-resource React: the dropdown, the chips, and the route are generic.
+
+```ts
+source: new LucidSource(Post, {
+  relations: {
+    authorId: { model: () => User, labelColumn: 'fullName' },
+    // keyType defaults to 'integer'. Use 'string' for a uuid primary key.
+  },
+}),
+
+filters: () => [
+  filter.relation('authorId').label('Author').searchable().preload().multiple(),
+]
+```
+
+| Chainable | Effect |
+|---|---|
+| `.searchable()` | the dropdown searches `GET /:resource/filter-rel/:key?q=` |
+| `.preload()` | the first 20 options arrive on the table schema; nothing is fetched until the user types |
+| `.multiple()` | value is `string[]`. The cap is 50, same as a multi-select |
+| `.emptyOption(label?)` | a "None" choice (default label `None`) for a null foreign key. Works for integer and string keys. The URL value is the reserved token `_none` |
+| `.optionLabel((record) => string)` | LucidSource label for the dropdown and the chip. ApiSource rejects this when the resource is defined |
+| `.optionsQuery((query) => …)` | LucidSource scope for the dropdown and for the selected-id check. ApiSource rejects this the same way |
+| `.query((query, value) => …)` | replaces the generated callback. The value still contains `_none` when that choice is selected |
+
+A missing `relations` entry throws from `defineResource`, naming the filter. `.options()` throws on a relation filter, because the options are not a static list. `.default()` must be an id of the relation's key type. The id is not checked against the database until the request: a stale default is dropped then, and it is not echoed.
+
+`parseFilterInput` only checks shape. It coerces each value to a string, de-dupes, drops `_none` unless `.emptyOption()` is set, drops a non-integer id when `keyType` is `integer` (so `authorId=abc` never reaches a Postgres integer column), and applies the 50-value cap. Whether the id exists, and whether `.optionsQuery()` returns it, is a separate step, `resolveRelationFilters`, which runs before `list()`.
+
+That step makes one `whereIn` per relation filter that has selected ids. Ids the lookup does not return are removed from the value and from the echo. The same query builds `selectedLabels`, using `.optionLabel()` when set and `labelColumn` otherwise. Preload is one more capped query per preloaded filter. The two run together (`Promise.all`) and both finish before `list()`. There is never one query per value or per row. On LucidSource a deleted id is dropped. On an ApiSource that does not implement `optionLabels`, the id cannot be checked, so it is forwarded and the chip shows the raw id.
+
+`.emptyOption()` is `whereNull`, or `whereNull` plus `orWhereIn` when real ids are selected too. That callback is the filter's default `.query()`, and LucidSource already runs every callback inside its own `where` group, so the `or` stays next to search and the other filters. `_none` alone is just `whereNull`. The token is fixed and reserved for every key type, the same way Filament reserves one empty-option token. `parseFilterInput` strips `_none` before it checks the key type and before any `whereIn`, so a real row whose id is the string `_none` cannot be selected. An empty `filter[key]=` still means cleared, as it does for every other filter.
+
+ApiSource forwards the value as a query param (`authorId=7`, `authorId[]=7&authorId[]=_none`) and loads options from `GET base/rel/:key?limit=20`. The filter route still slices the response to 20 when the upstream ignores `limit`, and the client shows "Type to search to see more." once that page is full. `optionLabels` is one request, `GET base/rel/:key/labels?id=1&id=2`. A `404` means the upstream has no label route: the ids stay, and the chip uses the label from the option that was picked, then the raw id. `.optionsQuery()` and `.optionLabel()` require `supportsLookupCallbacks`, which ApiSource does not set, so declaring either throws at `defineResource`. Declare the key on `ApiSource`'s `relations` config or the filter throws the same way a missing Lucid relation does.
+
+The dropdown for a filter is `GET /:resource/filter-rel/:key?q=`, registered beside `GET /:resource/rel/:field`. The form route still reads the source's `relations` entry. The filter route reads that filter's own `optionsQuery`, `optionLabel`, preload, and search, so a form field and a filter can share a key and still scope the lookup differently. Both return at most 20 matches. Without `.searchable()`, the client lists that page and, once the cap is hit, shows "Type to search to see more." Embedded relation tables use the child resource's route. `ScopedSource` forwards `options` and `optionLabels` to the inner source, and the owner foreign key is not part of that lookup.
+
+Filament 5 has no filter generator, so there is no `make:dashkit:filter` command.
 
 `.multiple()` and `.default()` throw when the filter is defined if the type does not match, and the definition is left as it was. A bare `filter.ternary('featured')` uses the labels Yes, No, and All. Duplicate keys in one resource throw from `defineResource`. On an `ApiSource`, a key of `skip`, `limit`, `q`, `sort`, or `dir` throws there too.
 
@@ -128,7 +178,7 @@ Applied values travel as `?filter[status][]=draft&filter[status][]=published` an
 
 Chips render under the toolbar from `table.filters` plus the labels in `meta.filters`. One chip per active filter (a multi-select lists every selected label on that one chip). Changing a filter returns to page 1. The same helper builds the query for the index and for relation tables (namespaced under `rel`).
 
-Every filter composes into the single list query. There is no extra round trip per filter. Relation tab badges stay the unfiltered count for that owner; filtering the active table does not add a count query per tab.
+Select and ternary filters are part of the single list query. A relation filter adds at most one label lookup and, when preloaded, one options query, as described above — still not one query per row. Relation tab badges stay the unfiltered count for that owner; filtering the active table does not add a count query per tab.
 
 LucidSource applies a `.query()` callback inside its own `where` group, so an `orWhere` cannot leak into search, the owner scope, or another filter. Without a callback it uses `where` for a string or boolean and `whereIn` for an array. ApiSource ignores `.query()` and forwards the value: booleans as `true` / `false`, arrays as repeated `key[]` params. That limit is the point of the data-source seam — an HTTP API has no query builder to hand the callback.
 

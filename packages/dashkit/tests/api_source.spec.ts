@@ -207,4 +207,100 @@ test.group('ApiSource', (group) => {
     const options = await source.options('relatedId', 'ke')
     assert.deepEqual(options[0], { value: 1, label: 'Keyboard' })
   })
+
+  test('forwards relation values, including _none, and ignores lookup options', async ({
+    assert,
+  }) => {
+    const api = makeApi()
+    server = api.server
+    const source = new ApiSource(await listen(server))
+    let scoped = false
+
+    await source.list({
+      page: 1,
+      perPage: 10,
+      filters: { authorId: ['_none', '7', '9'] },
+    })
+
+    await source.options('authorId', 'dan', {
+      scope: () => {
+        scoped = true
+      },
+      label: () => 'unused',
+      limit: 5,
+    })
+
+    const urls = api.requests.map((request) => decodeURIComponent(request.url))
+    const listed = urls.find((url) => url.includes('authorId[]='))
+    assert.exists(listed)
+    assert.include(listed!, 'authorId[]=_none')
+    assert.include(listed!, 'authorId[]=7')
+    assert.include(listed!, 'authorId[]=9')
+    const lookup = urls.find((url) => url.includes('/products/rel/authorId'))
+    assert.exists(lookup)
+    assert.include(lookup!, 'q=dan')
+    assert.include(lookup!, 'limit=5')
+    assert.isFalse(scoped)
+    assert.isFalse(source.hasRelation('authorId'))
+    assert.isTrue(
+      new ApiSource('http://example.test/products', { relations: { authorId: {} } }).hasRelation(
+        'authorId'
+      )
+    )
+  })
+
+  test('caps options at 20 when the upstream ignores limit', async ({ assert }) => {
+    const requests: string[] = []
+    const brands = Array.from({ length: 30 }, (_, index) => ({
+      value: index + 1,
+      label: `Brand ${index + 1}`,
+    }))
+    const local = createServer((req, res) => {
+      requests.push(req.url ?? '')
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ items: brands }))
+    })
+    server = local
+    const source = new ApiSource(await listen(local))
+
+    const options = await source.options('brandId', '')
+    assert.lengthOf(options, 20)
+    assert.equal(options[0].label, 'Brand 1')
+    assert.include(decodeURIComponent(requests[0]), 'limit=20')
+  })
+
+  test('optionLabels is one request for every selected id', async ({ assert }) => {
+    const requests: string[] = []
+    const local = createServer((req, res) => {
+      requests.push(req.url ?? '')
+      const url = new URL(req.url ?? '/', 'http://localhost')
+      if (url.pathname.endsWith('/brandId/labels')) {
+        const ids = url.searchParams.getAll('id')
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            items: ids.map((id) => ({ value: Number(id), label: `Brand ${id}` })),
+          })
+        )
+        return
+      }
+      res.writeHead(404, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ message: 'missing' }))
+    })
+    server = local
+    const source = new ApiSource(await listen(local))
+
+    const labels = await source.optionLabels('brandId', ['1', '4', '9'])
+    assert.equal(requests.length, 1)
+    const url = decodeURIComponent(requests[0])
+    assert.include(url, '/rel/brandId/labels')
+    assert.include(url, 'id=1')
+    assert.include(url, 'id=4')
+    assert.include(url, 'id=9')
+    assert.equal(labels?.get('1'), 'Brand 1')
+    assert.equal(labels?.get('9'), 'Brand 9')
+    assert.equal(labels?.size, 3)
+
+    assert.isNull(await source.optionLabels('missing', ['1']))
+  })
 })

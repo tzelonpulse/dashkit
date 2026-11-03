@@ -6,6 +6,7 @@ import {
   handleEdit,
   handleFile,
   handleIndex,
+  handleFilterRelationOptions,
   handleRelationOptions,
   handleShow,
   handleStore,
@@ -88,6 +89,9 @@ export default class DashkitProvider {
         this.get('/:resource/create', (ctx) => handleCreate(ctx, registry)).as('dashkit.create')
         this.get('/:resource/rel/:field', (ctx) => handleRelationOptions(ctx, registry)).as(
           'dashkit.relationOptions'
+        )
+        this.get('/:resource/filter-rel/:key', (ctx) => handleFilterRelationOptions(ctx, registry)).as(
+          'dashkit.filterRelationOptions'
         )
         this.post('/:resource/actions/:name', (ctx) => handleAction(ctx, registry)).as(
           'dashkit.action'

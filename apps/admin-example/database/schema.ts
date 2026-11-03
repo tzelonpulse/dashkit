@@ -8,8 +8,10 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
 export class CommentSchema extends BaseModel {
-  static $columns = ['authorName', 'body', 'createdAt', 'id', 'postId', 'status', 'updatedAt'] as const
+  static $columns = ['authorId', 'authorName', 'body', 'createdAt', 'id', 'postId', 'status', 'updatedAt'] as const
   $columns = CommentSchema.$columns
+  @column()
+  declare authorId: number | null
   @column()
   declare authorName: string
   @column()
