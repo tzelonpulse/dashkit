@@ -12,13 +12,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from './ui/select'
+import {
+  RELATION_EMPTY_TOKEN,
+  loadRelationOptions,
+  relationChoiceLabel,
+  type ListedOption,
+} from './relation_search'
 import type { FilterSpec, FilterValue, TableSchema } from './types'
-
-type ListedOption = { value: unknown; label: string }
 
 /** Matches `RELATION_OPTIONS_LIMIT`. A full page means the list is capped. */
 const RELATION_OPTIONS_CAP = 20
-const EMPTY_RELATION_TOKEN = '_none'
 
 const ALL_SENTINEL = '__all__'
 
@@ -296,22 +299,24 @@ function FilterRelation({
       return
     }
 
-    const handle = setTimeout(async () => {
+    const controller = new AbortController()
+    const handle = setTimeout(() => {
       setLoading(true)
-      try {
-        const response = await fetch(`${spec.optionsUrl}?q=${encodeURIComponent(query)}`, {
-          headers: { accept: 'application/json' },
+      void loadRelationOptions(spec.optionsUrl, query, controller.signal)
+        .then((rows) => {
+          if (controller.signal.aborted || rows === null) return
+          setFetched(rows)
+          setCapped(rows.length >= RELATION_OPTIONS_CAP)
         })
-        if (!response.ok) return
-        const rows = (await response.json()) as ListedOption[]
-        setFetched(Array.isArray(rows) ? rows : [])
-        setCapped(Array.isArray(rows) && rows.length >= RELATION_OPTIONS_CAP)
-      } finally {
-        setLoading(false)
-      }
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false)
+        })
     }, query === '' ? 0 : 300)
 
-    return () => clearTimeout(handle)
+    return () => {
+      clearTimeout(handle)
+      controller.abort()
+    }
   }, [open, query, spec.options, spec.optionsUrl, spec.preload])
 
   const options = mergeRelationOptions(spec, fetched, selected)
@@ -359,9 +364,9 @@ function FilterRelation({
           {spec.emptyOption && (
             <RelationChoice
               multiple={spec.multiple}
-              checked={selected.includes(EMPTY_RELATION_TOKEN)}
+              checked={selected.includes(RELATION_EMPTY_TOKEN)}
               label={spec.emptyOption.label}
-              onChoose={(checked) => choose(EMPTY_RELATION_TOKEN, checked)}
+              onChoose={(checked) => choose(RELATION_EMPTY_TOKEN, checked)}
             />
           )}
           {options.map((option) => {
@@ -430,19 +435,14 @@ function mergeRelationOptions(
   const byValue = new Map<string, string>()
   for (const option of fetched) byValue.set(String(option.value), option.label)
   for (const value of selected) {
-    if (value === EMPTY_RELATION_TOKEN || byValue.has(value)) continue
+    if (value === RELATION_EMPTY_TOKEN || byValue.has(value)) continue
     byValue.set(value, relationLabel(spec, value))
   }
   return [...byValue].map(([value, label]) => ({ value, label }))
 }
 
 function relationLabel(spec: Extract<FilterSpec, { type: 'relation' }>, value: string): string {
-  if (value === EMPTY_RELATION_TOKEN) return spec.emptyOption?.label ?? 'None'
-  return (
-    spec.selectedLabels[value] ??
-    spec.options?.find((option) => String(option.value) === value)?.label ??
-    value
-  )
+  return relationChoiceLabel(value, spec.selectedLabels, spec.options, spec.emptyOption?.label)
 }
 
 function selectedValues(value: FilterValue | undefined): string[] {

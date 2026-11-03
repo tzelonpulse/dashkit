@@ -1,10 +1,12 @@
-import type {
-  DataSource,
-  FilterValue,
-  ListParams,
-  Page,
-  RelationLookupOptions,
-  RelationOption,
+import { API_SOURCE_RESERVED_FILTER_KEYS } from '../filters.ts'
+import {
+  RELATION_OPTIONS_LIMIT,
+  type DataSource,
+  type FilterValue,
+  type ListParams,
+  type Page,
+  type RelationLookupOptions,
+  type RelationOption,
 } from './types.ts'
 
 /**
@@ -63,6 +65,8 @@ function appendFilters(url: URL, filters: Record<string, unknown> | undefined) {
 }
 
 export class ApiSource implements DataSource {
+  readonly reservedFilterKeys = API_SOURCE_RESERVED_FILTER_KEYS
+
   constructor(
     private base: string,
     private config: ApiSourceConfig = {}
@@ -120,11 +124,39 @@ export class ApiSource implements DataSource {
    * lookup (§8.2). Scope and label callbacks are Lucid-only, so `opts`
    * is ignored on purpose.
    */
-  async options(field: string, query: string, _opts?: RelationLookupOptions): Promise<RelationOption[]> {
+  async options(field: string, query: string, opts?: RelationLookupOptions): Promise<RelationOption[]> {
+    const limit = opts?.limit ?? RELATION_OPTIONS_LIMIT
     const url = new URL(`${this.base}/rel/${field}`)
     if (query) url.searchParams.set('q', query)
+    url.searchParams.set('limit', String(limit))
     const payload = await this.request(url.toString())
-    return (payload.items ?? []) as RelationOption[]
+    const items = (payload.items ?? []) as RelationOption[]
+    return items.slice(0, limit)
+  }
+
+  /**
+   * One request for every selected id. `404` means the upstream has no
+   * batched label route, so the caller keeps the ids.
+   */
+  async optionLabels(
+    field: string,
+    values: string[],
+    _opts?: RelationLookupOptions
+  ): Promise<Map<string, string> | null> {
+    if (values.length === 0) return new Map()
+    const url = new URL(`${this.base}/rel/${field}/labels`)
+    for (const id of values) url.searchParams.append('id', id)
+    try {
+      const payload = await this.request(url.toString())
+      const labels = new Map<string, string>()
+      for (const item of (payload.items ?? []) as RelationOption[]) {
+        labels.set(String(item.value), item.label)
+      }
+      return labels
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('responded 404')) return null
+      throw error
+    }
   }
 
   hasRelation(field: string): boolean {

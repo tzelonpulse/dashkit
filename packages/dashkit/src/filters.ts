@@ -1,6 +1,4 @@
 import type { LucidModel, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
-import { ApiSource } from './data_source/api_source.ts'
-import { unwrapSource } from './data_source/scoped_source.ts'
 import {
   RELATION_OPTIONS_LIMIT,
   type DataSource,
@@ -27,8 +25,6 @@ export const EMPTY_RELATION_TOKEN = '_none'
 
 /** Query keys ApiSource already uses. A filter with one of these names cannot be forwarded. */
 export const API_SOURCE_RESERVED_FILTER_KEYS = ['skip', 'limit', 'q', 'sort', 'dir'] as const
-
-const API_RESERVED = new Set<string>(API_SOURCE_RESERVED_FILTER_KEYS)
 
 type QueryFn<TValue> = (query: ModelQueryBuilderContract<LucidModel>, value: TValue) => void
 
@@ -141,7 +137,8 @@ export class FilterDef<TValue extends FilterValue = FilterValue> {
 
   /**
    * Relation only. Adds a choice that matches rows whose foreign key is
-   * null. The URL value is `_none`, which is reserved.
+   * null. The URL value is `_none`, which is reserved for every key type.
+   * A real id equal to that token cannot be selected.
    */
   emptyOption(label = 'None'): this {
     this.assertRelation('emptyOption')
@@ -150,8 +147,8 @@ export class FilterDef<TValue extends FilterValue = FilterValue> {
   }
 
   /**
-   * Relation only, LucidSource only. Labels the dropdown and the chip.
-   * ApiSource rejects this when the resource is defined.
+   * Relation only. Requires `supportsLookupCallbacks` on the source.
+   * Labels the dropdown and the chip.
    */
   optionLabel(fn: (record: any) => string): this {
     this.assertRelation('optionLabel')
@@ -160,8 +157,8 @@ export class FilterDef<TValue extends FilterValue = FilterValue> {
   }
 
   /**
-   * Relation only, LucidSource only. Scopes the options lookup and the
-   * selected-id check. ApiSource rejects this when the resource is defined.
+   * Relation only. Requires `supportsLookupCallbacks` on the source.
+   * Scopes the options lookup and the selected-id check.
    */
   optionsQuery(fn: (query: ModelQueryBuilderContract<LucidModel>) => void): this {
     this.assertRelation('optionsQuery')
@@ -294,15 +291,15 @@ export function parseFilterInput(
  * One lookup per relation filter that has selected ids, plus one capped
  * query per preloaded filter. Both run together, and both finish before
  * `list()`, because a missing or out-of-scope id is removed from `values`
- * and from the echo. A source with no `optionLabels` (an ApiSource that
- * cannot check the id) keeps the value so the chip can show the raw id.
+ * and from the echo. `null` from `optionLabels` means the source cannot
+ * check the id. The value stays, and the client shows the picked label
+ * or the raw id.
  */
 export async function resolveRelationFilters(
   defs: FilterDef[],
   parsed: ParsedFilters,
   source: DataSource<any>
 ): Promise<ResolvedRelationFilters> {
-  const concrete = unwrapSource(source)
   const selectedLabels: Record<string, Record<string, string>> = {}
   const preloaded: Record<string, RelationOption[]> = {}
   const tasks: Promise<void>[] = []
@@ -312,9 +309,9 @@ export async function resolveRelationFilters(
     selectedLabels[def.key] = {}
     const lookup = lookupOptions(def)
 
-    if (def.isPreload && concrete.options) {
+    if (def.isPreload && source.options) {
       tasks.push(
-        concrete.options(def.key, '', { ...lookup, limit: RELATION_OPTIONS_LIMIT }).then((rows) => {
+        source.options(def.key, '', { ...lookup, limit: RELATION_OPTIONS_LIMIT }).then((rows) => {
           preloaded[def.key] = rows
         })
       )
@@ -324,10 +321,11 @@ export async function resolveRelationFilters(
     if (raw === undefined || typeof raw === 'boolean') continue
     const all: string[] = Array.isArray(raw) ? raw : [raw]
     const ids = all.filter((item) => item !== EMPTY_RELATION_TOKEN)
-    if (ids.length === 0 || !concrete.optionLabels) continue
+    if (ids.length === 0 || !source.optionLabels) continue
 
     tasks.push(
-      concrete.optionLabels(def.key, ids, lookup).then((map) => {
+      source.optionLabels(def.key, ids, lookup).then((map) => {
+        if (map === null) return
         const labels: Record<string, string> = {}
         const keptIds = new Set<string>()
         for (const id of ids) {
@@ -419,7 +417,7 @@ export function stampRelationFilters(defs: FilterDef[], source: DataSource<any>)
  */
 export function assertResourceFilters(defs: FilterDef[], source: DataSource<any>): void {
   stampRelationFilters(defs, source)
-  const apiSource = source instanceof ApiSource
+  const reserved = new Set(source.reservedFilterKeys ?? [])
   const seen = new Set<string>()
   for (const def of defs) {
     if (seen.has(def.key)) {
@@ -427,9 +425,9 @@ export function assertResourceFilters(defs: FilterDef[], source: DataSource<any>
     }
     seen.add(def.key)
 
-    if (apiSource && API_RESERVED.has(def.key)) {
+    if (reserved.has(def.key)) {
       throw new Error(
-        `Filter "${def.key}" collides with reserved ApiSource parameter "${def.key}" (skip, limit, q, sort, dir).`
+        `Filter "${def.key}" collides with reserved source parameter "${def.key}" (${[...reserved].join(', ')}).`
       )
     }
 
@@ -439,19 +437,14 @@ export function assertResourceFilters(defs: FilterDef[], source: DataSource<any>
           `Filter "${def.key}": no relation configured for "${def.key}". Add it to the source's relations config.`
         )
       }
-      if (def.emptyOptionLabel !== undefined && def.relationKeyType === 'string') {
+      if (def.optionsQueryFn && source.supportsLookupCallbacks !== true) {
         throw new Error(
-          `Filter "${def.key}": .emptyOption() cannot be used when the relation key is a string. The token "${EMPTY_RELATION_TOKEN}" is reserved and could be a real id.`
+          `Filter "${def.key}": .optionsQuery() requires supportsLookupCallbacks on the source. ApiSource loads options from /rel/${def.key}.`
         )
       }
-      if (apiSource && def.optionsQueryFn) {
+      if (def.optionLabelFn && source.supportsLookupCallbacks !== true) {
         throw new Error(
-          `Filter "${def.key}": .optionsQuery() is LucidSource-only. ApiSource loads options from /rel/${def.key}.`
-        )
-      }
-      if (apiSource && def.optionLabelFn) {
-        throw new Error(
-          `Filter "${def.key}": .optionLabel() is LucidSource-only. ApiSource uses the label from /rel/${def.key}.`
+          `Filter "${def.key}": .optionLabel() requires supportsLookupCallbacks on the source. ApiSource uses the label from /rel/${def.key}.`
         )
       }
       if (def.defaultValue !== undefined) {
@@ -472,7 +465,7 @@ export function assertResourceFilters(defs: FilterDef[], source: DataSource<any>
  * wraps the callback in `where`, so the `or` cannot escape into search or
  * another filter. `_none` alone is just `whereNull`.
  */
-export function applyDefaultRelationQuery(
+function applyDefaultRelationQuery(
   query: ModelQueryBuilderContract<LucidModel>,
   key: string,
   value: FilterValue,
@@ -646,15 +639,23 @@ function coerceRelationValue(def: FilterDef, raw: unknown): FilterValue | undefi
   const list = collectValues(raw)
   if (list === null) return undefined
   const allowNone = def.emptyOptionLabel !== undefined
-  const picked = uniqueStrings(list)
-    .filter((item) => relationTokenFits(item, def.relationKeyType, allowNone))
-    .slice(0, MULTI_SELECT_VALUE_CAP)
+  const picked: string[] = []
+  for (const item of uniqueStrings(list)) {
+    if (picked.length >= MULTI_SELECT_VALUE_CAP) break
+    // `_none` is reserved for every key type. Strip it before the key-type
+    // check and before any whereIn, so a real id of `_none` cannot be selected.
+    if (item === EMPTY_RELATION_TOKEN) {
+      if (allowNone) picked.push(item)
+      continue
+    }
+    if (!relationIdFits(item, def.relationKeyType)) continue
+    picked.push(item)
+  }
   if (picked.length === 0) return undefined
   return def.isMultiple ? picked : picked[0]
 }
 
-function relationTokenFits(value: string, keyType: RelationKeyType, allowNone: boolean): boolean {
-  if (value === EMPTY_RELATION_TOKEN) return allowNone
+function relationIdFits(value: string, keyType: RelationKeyType): boolean {
   if (keyType === 'integer') return /^\d+$/.test(value)
   return true
 }

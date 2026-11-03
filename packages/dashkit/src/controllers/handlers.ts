@@ -3,7 +3,12 @@ import { normalize } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { HttpContext } from '@adonisjs/core/http'
 import { rawFilterBag } from '../filters.ts'
-import { RELATION_OPTIONS_LIMIT, type DataSource, type RelationLookupOptions } from '../data_source/types.ts'
+import {
+  RELATION_OPTIONS_LIMIT,
+  type DataSource,
+  type RelationLookupOptions,
+  type RelationOption,
+} from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 // Type-only side effect: applies the HttpRequest.validateUsing augmentation
 import type {} from '@adonisjs/core/providers/vinejs_provider'
@@ -174,30 +179,32 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
  * options differently, so each route reads its own definition and then
  * calls this.
  */
-async function respondWithRelationOptions(
+async function readRelationOptions(
   ctx: HttpContext,
   resource: ResourceDefinition,
   field: string,
   opts?: RelationLookupOptions
-) {
+): Promise<RelationOption[] | undefined> {
   const source: DataSource = resource.source
   if (!source.options) {
-    return ctx.response.badRequest({
+    ctx.response.badRequest({
       message: `Resource "${resource.name}" source does not implement options()`,
     })
+    return undefined
   }
 
-  const options = await source.options(field, String(ctx.request.input('q', '')), {
+  return source.options(field, String(ctx.request.input('q', '')), {
     ...opts,
     limit: RELATION_OPTIONS_LIMIT,
   })
-  return ctx.response.json(options)
 }
 
 export async function handleRelationOptions(ctx: HttpContext, registry: DashkitRegistry) {
   const resource = registry.get(ctx.params.resource)
   if (!(await ensureAuthorized(ctx, resource, 'viewAny'))) return
-  return respondWithRelationOptions(ctx, resource, ctx.params.field)
+  const options = await readRelationOptions(ctx, resource, ctx.params.field)
+  if (!options) return
+  return ctx.response.json(options)
 }
 
 /** Options for one relation filter, using that filter's scope and label. */
@@ -214,10 +221,13 @@ export async function handleFilterRelationOptions(ctx: HttpContext, registry: Da
     })
   }
 
-  return respondWithRelationOptions(ctx, resource, def.key, {
+  const options = await readRelationOptions(ctx, resource, def.key, {
     ...(def.optionsQueryFn ? { scope: def.optionsQueryFn } : {}),
     ...(def.optionLabelFn ? { label: def.optionLabelFn } : {}),
   })
+  if (!options) return
+  // An upstream that ignores `limit` still cannot ship more than one page.
+  return ctx.response.json(options.slice(0, RELATION_OPTIONS_LIMIT))
 }
 
 export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {

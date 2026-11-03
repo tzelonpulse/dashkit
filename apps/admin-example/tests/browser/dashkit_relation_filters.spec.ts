@@ -117,4 +117,48 @@ test.group('Dashkit relation filters (browser)', (group) => {
     await page.getByRole('button', { name: 'Remove Visibility: Public filter' }).waitFor()
     assert.equal(await page.getByRole('button', { name: /Remove Author:/ }).count(), 0)
   })
+
+  test('preload does not fetch, and a full page says to type to search', async ({
+    visit,
+    browserContext,
+    assert,
+  }) => {
+    const admin = await User.create({
+      fullName: 'Admin',
+      email: 'admin@example.com',
+      password: 'secret-password',
+    })
+    await User.createMany(
+      Array.from({ length: 21 }, (_, index) => ({
+        fullName: `Person ${String(index + 1).padStart(2, '0')}`,
+        email: `person${index + 1}@example.com`,
+        password: 'x',
+      }))
+    )
+    await Post.create({
+      title: 'Listed',
+      body: null,
+      status: 'draft',
+      publishedAt: null,
+      visibility: 'public',
+      authorId: admin.id,
+    })
+
+    await browserContext.loginAs(admin)
+    const page = await visit('/admin/posts')
+    const hits: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/filter-rel/')) hits.push(request.url())
+    })
+
+    await page.getByRole('cell', { name: 'Listed' }).waitFor()
+    await page.getByRole('button', { name: /^Author:/ }).click()
+    await page.getByText('Type to search to see more.').waitFor()
+    assert.deepEqual(hits, [])
+
+    const pending = page.waitForRequest((request) => request.url().includes('/filter-rel/'))
+    await page.getByPlaceholder('Search author…').fill('Person 01')
+    await pending
+    assert.isAbove(hits.length, 0)
+  })
 })

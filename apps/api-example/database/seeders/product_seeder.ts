@@ -21,6 +21,7 @@ export default class extends BaseSeeder {
         price: index === 0 ? '1234.50' : (19.5 + index).toFixed(2),
         stock: index === 0 ? 1234 : index + 1,
         featured: index % 5 === 0,
+        brandId: index < 5 ? 1 : index < 10 ? 2 : null,
       }))
     )
   }

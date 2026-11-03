@@ -70,13 +70,11 @@ export {
   API_SOURCE_RESERVED_FILTER_KEYS,
   EMPTY_RELATION_TOKEN,
   MULTI_SELECT_VALUE_CAP,
-  applyDefaultRelationQuery,
   assertResourceFilters,
   filter,
   parseFilterInput,
   rawFilterBag,
   resolveRelationFilters,
-  stampRelationFilters,
   toFilterSpec,
   FilterDef,
 } from './filters.ts'
@@ -87,7 +85,7 @@ export type {
   TernaryFilterOptions,
 } from './filters.ts'
 export { relation, RelationDef } from './relations.ts'
-export { ScopedSource, unwrapSource } from './data_source/scoped_source.ts'
+export { ScopedSource } from './data_source/scoped_source.ts'
 export { buildRelations } from './schema/relation_builder.ts'
 export type { BuildRelationsOptions } from './schema/relation_builder.ts'
 export type { RelationQuery, RelationSchema, RelationTab } from './schema/relation_types.ts'

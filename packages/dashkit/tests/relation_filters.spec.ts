@@ -5,6 +5,7 @@ import {
   ApiSource,
   EMPTY_RELATION_TOKEN,
   LucidSource,
+  ScopedSource,
   MULTI_SELECT_VALUE_CAP,
   buildTable,
   column,
@@ -90,6 +91,7 @@ test.group('resolveRelationFilters', () => {
     const events: string[] = []
 
     const source = relationSource({
+      supportsLookupCallbacks: true,
       async optionLabels(_field, values, opts) {
         started += 1
         events.push('labels-start')
@@ -222,7 +224,7 @@ test.group('relation filter definition', () => {
           source: new ApiSource('http://example.test/products', { relations: { authorId: {} } }),
           filters: () => [queried],
         }),
-      /Filter "authorId": \.optionsQuery\(\) is LucidSource-only/
+      /Filter "authorId": \.optionsQuery\(\) requires supportsLookupCallbacks/
     )
     assert.isFunction(queried.optionsQueryFn)
 
@@ -235,7 +237,7 @@ test.group('relation filter definition', () => {
           source: new ApiSource('http://example.test/products', { relations: { authorId: {} } }),
           filters: () => [labeled],
         }),
-      /Filter "authorId": \.optionLabel\(\) is LucidSource-only/
+      /Filter "authorId": \.optionLabel\(\) requires supportsLookupCallbacks/
     )
     assert.isFunction(labeled.optionLabelFn)
 
@@ -259,15 +261,11 @@ test.group('relation filter definition', () => {
     assert.equal(badDefault.defaultValue, 'abc')
 
     const none = filter.relation('sku').emptyOption('None')
-    assert.throws(
-      () =>
-        defineResource({
-          ...base,
-          source: relationSource(),
-          filters: () => [none],
-        }),
-      /Filter "sku": \.emptyOption\(\) cannot be used when the relation key is a string/
-    )
+    defineResource({
+      ...base,
+      source: relationSource(),
+      filters: () => [none],
+    })
     assert.equal(none.emptyOptionLabel, 'None')
 
     defineResource({
@@ -289,6 +287,64 @@ test.group('relation filter definition', () => {
     const parsed = parseFilterInput([def], { authorId: [EMPTY_RELATION_TOKEN, '4'] })
     parsed.filterQueries?.authorId({}, parsed.values.authorId)
     assert.deepEqual(received, [EMPTY_RELATION_TOKEN, '4'])
+  })
+
+  test('a string key can use emptyOption, and _none is never sent to whereIn', ({ assert }) => {
+    defineResource({
+      ...base,
+      source: relationSource({ supportsLookupCallbacks: true }),
+      filters: () => [filter.relation('sku').multiple().emptyOption('No sku')],
+    })
+
+    const sku = filter.relation('sku').multiple().emptyOption('No sku')
+    sku.relationKeyType = 'string'
+    const parsed = parseFilterInput([sku], {
+      sku: [EMPTY_RELATION_TOKEN, 'sku-1', EMPTY_RELATION_TOKEN],
+    })
+    assert.deepEqual(parsed.values, { sku: [EMPTY_RELATION_TOKEN, 'sku-1'] })
+
+    const bare = filter.relation('sku')
+    bare.relationKeyType = 'string'
+    const dropped = parseFilterInput([bare], { sku: EMPTY_RELATION_TOKEN })
+    assert.deepEqual(dropped.values, {})
+
+    const events: string[] = []
+    parsed.filterQueries?.sku(
+      {
+        whereNull(column: string) {
+          events.push(`null ${column}`)
+        },
+        orWhereIn(column: string, values: unknown[]) {
+          events.push(`in ${column}=${(values as string[]).join('|')}`)
+        },
+        where() {},
+        whereIn() {},
+      } as never,
+      parsed.values.sku
+    )
+    assert.deepEqual(events, ['null sku', 'in sku=sku-1'])
+    assert.notInclude(events.join(' '), EMPTY_RELATION_TOKEN)
+  })
+
+  test('supportsLookupCallbacks is read through a wrapped source', ({ assert }) => {
+    const capable = relationSource({ supportsLookupCallbacks: true })
+    defineResource({
+      ...base,
+      source: new ScopedSource(capable, 'postId', 1),
+      filters: () => [filter.relation('authorId').optionsQuery(() => {})],
+    })
+
+    const plain = filter.relation('authorId').optionLabel(() => 'Name')
+    assert.throws(
+      () =>
+        defineResource({
+          ...base,
+          source: new ScopedSource(relationSource(), 'postId', 1),
+          filters: () => [plain],
+        }),
+      /Filter "authorId": \.optionLabel\(\) requires supportsLookupCallbacks/
+    )
+    assert.isFunction(plain.optionLabelFn)
   })
 })
 
@@ -330,9 +386,10 @@ test.group('LucidSource relation lookup', () => {
     assert.lengthOf(calls, 1)
     assert.deepEqual(calls[0], ['id', [7, 9, 11]])
     assert.isTrue(scoped)
-    assert.equal(labels.get('7'), 'Dana!')
-    assert.equal(labels.get('9'), 'Sam!')
-    assert.isFalse(labels.has('11'))
+    assert.isNotNull(labels)
+    assert.equal(labels!.get('7'), 'Dana!')
+    assert.equal(labels!.get('9'), 'Sam!')
+    assert.isFalse(labels!.has('11'))
   })
 
   test('_none alone is whereNull, and _none plus ids stay in one group beside search', async ({

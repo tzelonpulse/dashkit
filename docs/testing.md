@@ -4,8 +4,8 @@ Two suites, both expected green on a fresh clone after the commands below.
 
 | Suite | Command | Expected |
 |---|---|---|
-| `packages/dashkit` unit | `pnpm --filter dashkit test` | 82 passed |
-| `apps/admin-example` functional + browser | `node ace test` | 91 passed |
+| `packages/dashkit` unit | `pnpm --filter dashkit test` | 89 passed |
+| `apps/admin-example` functional + browser | `node ace test` | 93 passed |
 
 GitHub Actions (`.github/workflows/test.yml`) runs both on pull requests and on pushes to `master`.
 
@@ -41,7 +41,7 @@ node ace build                   # generates the registry itself before Vite; no
 
 cp .env.example .env             # the test app boots for real and validates APP_KEY
 node ace generate:key
-node ace test                    # functional + browser, 91 passed
+node ace test                    # functional + browser, 93 passed
 ```
 
 `node ace test` generates the registry again itself. `tmp/.gitkeep` is committed (SQLite lives in `tmp/`). Do not delete that file; `.gitignore` ignores everything else under `tmp/`.

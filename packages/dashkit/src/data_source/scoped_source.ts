@@ -64,16 +64,25 @@ export class ScopedSource<T> implements DataSource<T> {
     field: string,
     values: string[],
     opts?: RelationLookupOptions
-  ): Promise<Map<string, string>> {
-    if (!this.inner.optionLabels) {
-      return Promise.reject(new Error('ScopedSource: inner source does not implement optionLabels()'))
-    }
+  ): Promise<Map<string, string> | null> {
+    if (!this.inner.optionLabels) return Promise.resolve(null)
     return this.inner.optionLabels(field, values, opts)
   }
 
-  /** The source this scope wraps. Relation resolution uses it for capability checks. */
-  innerSource(): DataSource<T> {
-    return this.inner
+  hasRelation(key: string): boolean {
+    return this.inner.hasRelation?.(key) ?? false
+  }
+
+  relationKeyType(key: string): 'integer' | 'string' {
+    return this.inner.relationKeyType?.(key) ?? 'integer'
+  }
+
+  get supportsLookupCallbacks(): boolean | undefined {
+    return this.inner.supportsLookupCallbacks
+  }
+
+  get reservedFilterKeys(): readonly string[] | undefined {
+    return this.inner.reservedFilterKeys
   }
 
   private withOwner(input: Record<string, unknown>): Record<string, unknown> {
@@ -90,10 +99,4 @@ export class ScopedSource<T> implements DataSource<T> {
     const value = (row as Record<string, unknown>)[this.foreignKey]
     return value !== undefined && value !== null && String(value) === String(this.ownerId)
   }
-}
-
-/** Walk nested owner scopes to the source that owns the relation config. */
-export function unwrapSource(source: DataSource<any>): DataSource<any> {
-  if (source instanceof ScopedSource) return unwrapSource(source.innerSource())
-  return source
 }

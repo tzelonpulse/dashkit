@@ -19,6 +19,9 @@ export default class Comment extends BaseModel {
   @column()
   declare postId: number
 
+  @column()
+  declare authorId: number | null
+
   @belongsTo(() => Post)
   declare post: BelongsTo<typeof Post>
 

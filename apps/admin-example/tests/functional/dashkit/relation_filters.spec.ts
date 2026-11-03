@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
 import { filter, parseFilterInput } from 'dashkit'
+import Comment from '#models/comment'
 import Post from '#models/post'
 import User from '#models/user'
 
@@ -227,7 +228,7 @@ test.group('Dashkit relation filters', (group) => {
     )
     const spec = acmeTable.meta.filters.find((item: { key: string }) => item.key === 'brandId')
     assert.equal(spec.type, 'relation')
-    assert.deepEqual(spec.selectedLabels, {})
+    assert.equal(spec.selectedLabels['1'], 'Acme')
     assert.equal(spec.optionsUrl, '/admin/products/filter-rel/brandId')
 
     const unbranded = await client
@@ -245,5 +246,55 @@ test.group('Dashkit relation filters', (group) => {
       .loginAs(admin)
     options.assertStatus(200)
     assert.deepEqual(options.body(), [{ value: 1, label: 'Acme' }])
+
+    const page = await client.get('/admin/products/filter-rel/brandId').loginAs(admin)
+    page.assertStatus(200)
+    const brands = page.body() as Array<{ label: string }>
+    assert.lengthOf(brands, 20)
+    assert.equal(brands[0].label, 'Acme')
+    assert.isFalse(brands.some((brand) => brand.label === 'Brand 25'))
+  })
+
+  test('an embedded relation table filters by a related record', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    const dana = await User.create({
+      fullName: 'Dana Levi',
+      email: 'dana@example.com',
+      password: 'x',
+    })
+    const post = await Post.create({
+      title: 'Owner',
+      body: null,
+      status: 'published',
+      publishedAt: null,
+    })
+    const other = await Post.create({
+      title: 'Other',
+      body: null,
+      status: 'draft',
+      publishedAt: null,
+    })
+    await Comment.createMany([
+      { authorName: 'Dana', body: 'On this post', status: 'pending', postId: post.id, authorId: dana.id },
+      { authorName: 'Anon', body: 'Also here', status: 'approved', postId: post.id, authorId: null },
+      { authorName: 'Dana', body: 'Elsewhere', status: 'pending', postId: other.id, authorId: dana.id },
+    ])
+
+    const response = await client
+      .get(`/admin/posts/${post.id}/edit`)
+      .qs({ relation: 'comments', rel: { filter: { authorId: String(dana.id) } } })
+      .withInertia()
+      .loginAs(admin)
+
+    const relations = response.inertiaProps.relations as any
+    assert.equal(relations.table.filters.authorId, String(dana.id))
+    assert.deepEqual(
+      relations.table.rows.map((row: { values: { body: string } }) => row.values.body),
+      ['On this post']
+    )
+    const spec = relations.table.meta.filters.find((item: { key: string }) => item.key === 'authorId')
+    assert.equal(spec.type, 'relation')
+    assert.equal(spec.optionsUrl, '/admin/comments/filter-rel/authorId')
+    assert.equal(spec.selectedLabels[String(dana.id)], 'Dana Levi')
   })
 })

@@ -73,13 +73,30 @@ export interface DataSource<T = Record<string, unknown>> {
    * Keys are the string ids that exist in scope. Missing keys are ids
    * the caller must drop. Sources that cannot check existence omit this.
    */
+  /**
+   * Labels for every selected relation-filter id, in one lookup.
+   * A `Map` means the source checked existence: missing keys are dropped.
+   * `null` means this source cannot resolve labels. The caller keeps the
+   * ids, and the client uses the label that was picked, then the raw id.
+   */
   optionLabels?(
     field: string,
     values: string[],
     opts?: RelationLookupOptions
-  ): Promise<Map<string, string>>
+  ): Promise<Map<string, string> | null>
   /** True when this source's `relations` config has `key`. */
   hasRelation?(key: string): boolean
   /** Primary-key type for a configured relation. Integer when omitted. */
   relationKeyType?(key: string): 'integer' | 'string'
+  /**
+   * The source can run `.optionsQuery()` and `.optionLabel()`. LucidSource
+   * sets this. ApiSource does not. `defineResource` reads the flag instead
+   * of the source's class.
+   */
+  supportsLookupCallbacks?: boolean
+  /**
+   * Filter keys that collide with this source's own list parameters.
+   * ApiSource sets `skip`, `limit`, `q`, `sort`, and `dir`.
+   */
+  reservedFilterKeys?: readonly string[]
 }

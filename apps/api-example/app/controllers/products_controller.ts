@@ -4,6 +4,11 @@ import Product from '#models/product'
 
 const SORTABLE = new Set(['name', 'category', 'created_at', 'createdAt'])
 
+const BRANDS = [
+  { value: 1, label: 'Acme' },
+  { value: 2, label: 'Globex' },
+]
+
 const productPayload = vine.compile(
   vine.object({
     name: vine.string().trim().minLength(1).maxLength(255),
@@ -40,6 +45,24 @@ export default class ProductsController {
     if (featured === 'true') query.where('featured', true)
     else if (featured === 'false') query.where('featured', false)
 
+    const rawBrand = request.qs().brandId
+    const brandValues = Array.isArray(rawBrand)
+      ? rawBrand.map(String).filter((value) => value !== '')
+      : typeof rawBrand === 'string' && rawBrand !== ''
+        ? [rawBrand]
+        : []
+    if (brandValues.length > 0) {
+      const wantsNull = brandValues.includes('_none')
+      const ids = brandValues.filter((value) => value !== '_none').map(Number)
+      query.where((builder) => {
+        if (wantsNull) builder.whereNull('brandId')
+        if (ids.length > 0) {
+          if (wantsNull) builder.orWhereIn('brandId', ids)
+          else builder.whereIn('brandId', ids)
+        }
+      })
+    }
+
     if (sort && SORTABLE.has(sort)) query.orderBy(sort, dir)
 
     const [items, total] = await Promise.all([
@@ -48,6 +71,26 @@ export default class ProductsController {
     ])
 
     return response.json({ items, total: Number(total[0].$extras.total) })
+  }
+
+  async relation({ params, request, response }: HttpContext) {
+    if (params.field !== 'brandId') return response.notFound({ message: 'Unknown relation' })
+    const q = String(request.input('q', '')).toLowerCase()
+    const limit = Math.min(20, Number(request.input('limit', 20)) || 20)
+    const items = (q ? BRANDS.filter((brand) => brand.label.toLowerCase().includes(q)) : BRANDS).slice(
+      0,
+      limit
+    )
+    return response.json({ items })
+  }
+
+  async labels({ params, request, response }: HttpContext) {
+    if (params.field !== 'brandId') return response.notFound({ message: 'Unknown relation' })
+    const raw = request.qs().id
+    const ids = new Set(
+      Array.isArray(raw) ? raw.map(String) : typeof raw === 'string' && raw !== '' ? [raw] : []
+    )
+    return response.json({ items: BRANDS.filter((brand) => ids.has(String(brand.value))) })
   }
 
   async show({ params, response }: HttpContext) {

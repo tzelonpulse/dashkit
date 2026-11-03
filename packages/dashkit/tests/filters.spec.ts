@@ -328,7 +328,7 @@ test.group('filter definition', () => {
           source: new ApiSource('http://example.test/products'),
           filters: () => [skip],
         }),
-      /Filter "skip" collides with reserved ApiSource parameter "skip"/
+      /Filter "skip" collides with reserved source parameter "skip"/
     )
     assert.equal(skip.labelText, 'Skip')
     assert.deepEqual(skip.optionsList, [{ value: '1', label: '1' }])

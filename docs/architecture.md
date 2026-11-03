@@ -104,7 +104,9 @@ type FilterSpec =
 
 A single select still echoes a `string`. `.multiple()` echoes a `string[]`. A ternary echoes a `boolean`. A relation echoes a string or a `string[]`, and `_none` means the empty-relation choice. `''` in `TableSchema.filters` means the user cleared that key (so a default stays off) and is not sent to the source. `ListParams.filterQueries` carries `.query()` callbacks keyed by filter. LucidSource runs each callback inside its own `where` group. ApiSource ignores the callbacks and forwards the values. Relation-tab badges stay unfiltered counts; the active table is the only place filters apply.
 
-`selectedLabels` is filled by `DataSource.optionLabels`, one `whereIn` per relation filter, before `list()`. Ids that lookup does not return are removed from the echo. A source with no `optionLabels` (ApiSource) leaves the map empty and the client shows the raw id. `.preload()` adds `options` from one capped `options()` call, run in the same `Promise.all` as the label lookup.
+`selectedLabels` is filled by `DataSource.optionLabels`, one lookup per relation filter, before `list()`. A returned `Map` means the source checked existence, and ids missing from it are removed from the echo. `null` means the source cannot resolve labels: the ids stay, and the client uses the label from the option that was picked, then the raw id. `.preload()` adds `options` from one capped `options()` call, run in the same `Promise.all` as the label lookup. The filter route slices that page to 20 even when the source does not.
+
+`DataSource.supportsLookupCallbacks` is the capability flag for `.optionsQuery()` and `.optionLabel()`. LucidSource sets it. ApiSource leaves it unset. ScopedSource passes the inner source's value through, along with `hasRelation`, `relationKeyType`, `options`, `optionLabels`, and `reservedFilterKeys`. `defineResource` reads the flag. It does not check the source's class.
 
 ```jsonc
 {

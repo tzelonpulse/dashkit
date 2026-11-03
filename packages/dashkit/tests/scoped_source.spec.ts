@@ -138,10 +138,41 @@ test.group('ScopedSource', () => {
     const labels = await scoped.optionLabels('authorId', ['1', '2'], { scope })
 
     assert.deepEqual(options, [{ value: 1, label: 'Dana' }])
-    assert.equal(labels.get('1'), 'Dana')
+    assert.isNotNull(labels)
+    assert.equal(labels!.get('1'), 'Dana')
     assert.deepEqual(calls, [
       { method: 'options', field: 'authorId', query: 'da', opts: { scope, limit: 20 } },
       { method: 'optionLabels', field: 'authorId', values: ['1', '2'], opts: { scope } },
     ])
+  })
+
+  test('passes relation capabilities through to the inner source', async ({ assert }) => {
+    const inner: DataSource<Row> = {
+      async list(params) {
+        return { rows: [], total: 0, page: params.page, perPage: params.perPage }
+      },
+      async find() {
+        return null
+      },
+      async create(input) {
+        return { id: 1, postId: input.postId as number, body: '' }
+      },
+      async update(id) {
+        return { id: Number(id), postId: 7, body: '' }
+      },
+      async delete() {},
+      hasRelation: (key) => key === 'authorId',
+      relationKeyType: () => 'string',
+      supportsLookupCallbacks: true,
+      reservedFilterKeys: ['q'],
+    }
+
+    const scoped = new ScopedSource(inner, 'postId', 7)
+    assert.isTrue(scoped.hasRelation('authorId'))
+    assert.isFalse(scoped.hasRelation('sku'))
+    assert.equal(scoped.relationKeyType('authorId'), 'string')
+    assert.isTrue(scoped.supportsLookupCallbacks)
+    assert.deepEqual(scoped.reservedFilterKeys, ['q'])
+    assert.isNull(await scoped.optionLabels('authorId', ['1']))
   })
 })

@@ -49,9 +49,14 @@ interface ProductRow {
   updatedAt: string
 }
 
+/** More than RELATION_OPTIONS_LIMIT. The stub ignores `limit` on purpose. */
 const BRANDS = [
   { value: 1, label: 'Acme' },
   { value: 2, label: 'Globex' },
+  ...Array.from({ length: 23 }, (_, index) => ({
+    value: index + 3,
+    label: `Brand ${index + 3}`,
+  })),
 ]
 
 function seedRows(): ProductRow[] {
@@ -129,8 +134,15 @@ export function startProductsStub(): Promise<{ url: string; close: () => Promise
       return json(200, { items: filtered.slice(skip, skip + limit), total: filtered.length })
     }
 
+    if (req.method === 'GET' && url.pathname === '/products/rel/brandId/labels') {
+      const ids = new Set(url.searchParams.getAll('id'))
+      const items = BRANDS.filter((brand) => ids.has(String(brand.value)))
+      return json(200, { items })
+    }
+
     if (req.method === 'GET' && url.pathname === '/products/rel/brandId') {
       const q = url.searchParams.get('q')?.toLowerCase() ?? ''
+      // Ignore `limit`. ApiSource and the filter route cap the page at 20.
       const items = q ? BRANDS.filter((brand) => brand.label.toLowerCase().includes(q)) : BRANDS
       return json(200, { items })
     }

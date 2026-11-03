@@ -1,6 +1,7 @@
 import vine from '@vinejs/vine'
 import Comment from '#models/comment'
 import Post from '#models/post'
+import User from '#models/user'
 import { LucidSource, action, column, defineResource, field, filter, section } from 'dashkit'
 
 const statusOptions = [
@@ -25,6 +26,7 @@ export default defineResource<Comment>({
     searchable: ['authorName', 'body'],
     relations: {
       postId: { model: () => Post, labelColumn: 'title' },
+      authorId: { model: () => User, labelColumn: 'fullName' },
     },
   }),
   transformer: (comment) => ({
@@ -54,7 +56,10 @@ export default defineResource<Comment>({
     column('status').badge(),
     column('createdAt').label('Created').dateTime().sortable(),
   ],
-  filters: () => [filter.select('status').options(statusOptions).multiple()],
+  filters: () => [
+    filter.select('status').options(statusOptions).multiple(),
+    filter.relation('authorId').label('Commenter').searchable().emptyOption('No account'),
+  ],
   actions: () => [
     action<Comment>('approve')
       .label('Approve')

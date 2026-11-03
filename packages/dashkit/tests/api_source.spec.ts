@@ -239,7 +239,7 @@ test.group('ApiSource', (group) => {
     const lookup = urls.find((url) => url.includes('/products/rel/authorId'))
     assert.exists(lookup)
     assert.include(lookup!, 'q=dan')
-    assert.notInclude(lookup!, 'limit=')
+    assert.include(lookup!, 'limit=5')
     assert.isFalse(scoped)
     assert.isFalse(source.hasRelation('authorId'))
     assert.isTrue(
@@ -247,5 +247,60 @@ test.group('ApiSource', (group) => {
         'authorId'
       )
     )
+  })
+
+  test('caps options at 20 when the upstream ignores limit', async ({ assert }) => {
+    const requests: string[] = []
+    const brands = Array.from({ length: 30 }, (_, index) => ({
+      value: index + 1,
+      label: `Brand ${index + 1}`,
+    }))
+    const local = createServer((req, res) => {
+      requests.push(req.url ?? '')
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ items: brands }))
+    })
+    server = local
+    const source = new ApiSource(await listen(local))
+
+    const options = await source.options('brandId', '')
+    assert.lengthOf(options, 20)
+    assert.equal(options[0].label, 'Brand 1')
+    assert.include(decodeURIComponent(requests[0]), 'limit=20')
+  })
+
+  test('optionLabels is one request for every selected id', async ({ assert }) => {
+    const requests: string[] = []
+    const local = createServer((req, res) => {
+      requests.push(req.url ?? '')
+      const url = new URL(req.url ?? '/', 'http://localhost')
+      if (url.pathname.endsWith('/brandId/labels')) {
+        const ids = url.searchParams.getAll('id')
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            items: ids.map((id) => ({ value: Number(id), label: `Brand ${id}` })),
+          })
+        )
+        return
+      }
+      res.writeHead(404, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ message: 'missing' }))
+    })
+    server = local
+    const source = new ApiSource(await listen(local))
+
+    const labels = await source.optionLabels('brandId', ['1', '4', '9'])
+    assert.equal(requests.length, 1)
+    const url = decodeURIComponent(requests[0])
+    assert.include(url, '/rel/brandId/labels')
+    assert.include(url, 'id=1')
+    assert.include(url, 'id=4')
+    assert.include(url, 'id=9')
+    assert.equal(labels?.get('1'), 'Brand 1')
+    assert.equal(labels?.get('9'), 'Brand 9')
+    assert.equal(labels?.size, 3)
+
+    assert.isNull(await source.optionLabels('missing', ['1']))
   })
 })

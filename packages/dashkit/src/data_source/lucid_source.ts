@@ -74,6 +74,8 @@ export interface LucidSourceConfig {
 }
 
 export class LucidSource<M extends LucidModel> implements DataSource<InstanceType<M>> {
+  readonly supportsLookupCallbacks = true
+
   constructor(
     private model: M,
     private config: LucidSourceConfig = {}
@@ -165,7 +167,7 @@ export class LucidSource<M extends LucidModel> implements DataSource<InstanceTyp
     field: string,
     values: string[],
     opts?: RelationLookupOptions
-  ): Promise<Map<string, string>> {
+  ): Promise<Map<string, string> | null> {
     const labels = new Map<string, string>()
     if (values.length === 0) return labels
 
