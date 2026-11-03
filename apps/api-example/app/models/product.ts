@@ -1,22 +1,10 @@
-import { DateTime } from 'luxon'
-import { BaseModel, column } from '@adonisjs/lucid/orm'
+import { ProductSchema } from '#database/schema'
 
-export default class Product extends BaseModel {
-  @column({ isPrimary: true })
-  declare id: number
-
-  @column()
-  declare name: string
-
-  @column()
-  declare description: string | null
-
-  @column()
+/**
+ * Columns live on `ProductSchema` (`database/schema.ts`), which migrations
+ * regenerate. `price` is text there so JSON matches the decimal strings
+ * pg and mysql drivers return.
+ */
+export default class Product extends ProductSchema {
   declare category: 'electronics' | 'kitchen' | 'toys'
-
-  @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
-
-  @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime
 }

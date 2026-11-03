@@ -4,6 +4,7 @@ import type { CanFn } from '../authorization.ts'
 import type { DataSource } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { FieldDef, RepeaterDef, humanize, type FormDef, type GetFn } from '../fields.ts'
+import { resolveFileUrl } from '../files.ts'
 import { isActionAllowed } from './action_access.ts'
 import type { IntrospectableValidator } from './hints.ts'
 import { deriveHints, deriveItemHints, type FieldHints } from './hints.ts'
@@ -265,10 +266,7 @@ async function buildFieldNode(def: FieldDef, context: BuildContext): Promise<Fie
       },
     }),
     ...(def.type === 'file' && {
-      valuePreviewUrl:
-        typeof value === 'string' && value !== '' && !value.startsWith('upl_')
-          ? `${context.prefix}/files/${value}`
-          : null,
+      valuePreviewUrl: resolveFileUrl(context.prefix, value),
       ...(def.acceptList !== undefined && { accept: def.acceptList }),
       ...(def.maxSizeKbValue !== undefined && { maxSizeKb: def.maxSizeKbValue }),
       upload: { endpoint: `${context.prefix}/uploads` },

@@ -2,7 +2,7 @@ import { Link, router } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
 import { ActionBar } from './actions/action_bar'
 import { ActionButton } from './actions/action_button'
-import { Badge } from './ui/badge'
+import { renderCell } from './cells/renderers'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
 import { Input } from './ui/input'
@@ -120,16 +120,7 @@ function FilterSelect({ table, spec }: { table: TableSchema; spec: FilterSpec })
 }
 
 function CellValue({ column, value }: { column: TableColumn; value: unknown }) {
-  if (value === null || value === undefined) {
-    return <span className="text-muted-foreground">—</span>
-  }
-  if (column.kind === 'badge') {
-    return <Badge variant="secondary">{String(value)}</Badge>
-  }
-  if (column.kind === 'datetime') {
-    return <span>{new Date(String(value)).toLocaleString()}</span>
-  }
-  return <span>{String(value)}</span>
+  return renderCell(column, value)
 }
 
 function SortableHeader({ table, column }: { table: TableSchema; column: TableColumn }) {

@@ -17,6 +17,7 @@ interface CommentRow {
   postId: number
   body: string
   status: string
+  avatar?: string | null
 }
 
 function commentSource(rows: CommentRow[]) {
@@ -235,5 +236,56 @@ test.group('buildRelations', () => {
     assert.deepEqual(viewPending.actions, [])
     assert.deepEqual(viewApproved.abilities, { view: false, update: false, delete: false })
     assert.deepEqual(viewApproved.actions, [])
+  })
+
+  test('relation tables rewrite image columns through the same buildTable', async ({ assert }) => {
+    const { source } = commentSource([
+      { id: 1, postId: 7, body: 'stored', status: 'pending', avatar: 'comments/a.png' },
+      { id: 2, postId: 7, body: 'remote', status: 'pending', avatar: 'https://cdn.example.com/a.png' },
+      { id: 3, postId: 7, body: 'none', status: 'pending', avatar: null },
+    ])
+
+    const comments = defineResource<CommentRow>({
+      name: 'comments',
+      source,
+      transformer: (row) => ({
+        body: row.body,
+        avatar: row.avatar ?? null,
+        postId: row.postId,
+      }),
+      validator: vine.compile(vine.object({})),
+      form: () => [],
+      table: () => [column('body'), column('avatar').image({ size: 32, rounded: true }), column('postId')],
+    })
+
+    const schema = await buildRelations({
+      definitions: [relation.hasMany('comments', 'postId')],
+      resolve: () => comments,
+      ownerId: 7,
+      ownerBase: '/admin/posts/7',
+      pageUrl: '/admin/posts/7/edit',
+      prefix: '/admin',
+      active: 'comments',
+      query: { page: 1, perPage: 15 },
+      readOnly: false,
+      can: () => true,
+    })
+
+    assert.deepEqual(
+      schema!.table.columns.find((col) => col.key === 'avatar'),
+      {
+        key: 'avatar',
+        label: 'Avatar',
+        sortable: false,
+        kind: 'image',
+        format: { size: 32, rounded: true },
+      }
+    )
+    const values = Object.fromEntries(schema!.table.rows.map((row) => [row.id, row.values.avatar]))
+    assert.deepEqual(values, {
+      1: '/admin/files/comments/a.png',
+      2: 'https://cdn.example.com/a.png',
+      3: null,
+    })
   })
 })

@@ -31,7 +31,7 @@ test.group('Dashkit CRUD surface', (group) => {
     assert.equal(table.resource, 'posts')
     assert.deepEqual(
       table.columns.map((col: any) => col.key),
-      ['title', 'status', 'publishedAt']
+      ['title', 'status', 'featured', 'visibility', 'coverImage', 'price', 'publishedAt']
     )
     assert.lengthOf(table.rows, 2)
     assert.equal(table.pagination.total, 2)

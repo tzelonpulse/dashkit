@@ -65,13 +65,58 @@ Invariants: `key` is unique and maps 1:1 to a transformer field + validator fiel
 
 ### TableSchema (abridged)
 
+`TableColumn` is a discriminated union on `kind`. `text`, `badge`, `datetime`, and `boolean` are valid with no `format` (`badge` may carry one). `number`, `money`, `icon`, and `image` always include `format`.
+
+```ts
+type TableColumn =
+  | { kind: 'text' }
+  | { kind: 'datetime' }
+  | { kind: 'boolean' }
+  | { kind: 'badge'; format?: { colors?: Record<string, ColumnColor> } }
+  | { kind: 'number'; format: { decimals?: number; locale?: string } }
+  | { kind: 'money'; format: { currency: string; locale?: string } }
+  | { kind: 'icon'; format: { map: Record<string, IconName>; colors?: Record<string, ColumnColor> } }
+  | { kind: 'image'; format: { size: number; rounded: boolean } }
+// every variant also has key, label, sortable
+```
+
+`ColumnColor` is `'gray' | 'primary' | 'success' | 'warning' | 'danger' | 'info'` or a `#rgb` / `#rrggbb` hex — not Badge variant names. The client maps the names in `client/cells/colors.ts`. `gray` and any value without a mapping use the `secondary` badge variant, which is what badge columns rendered before color maps existed. `success`, `warning`, and `info` are semantic variants; their tokens live in `theme.css` for light and dark. A hex badge is painted inline, and its text is whichever of `#ffffff` and `#1c1917` has the higher WCAG contrast. A hex icon is that color as plain text, with no contrast fallback. `.badge()` and `.icon()` reject any other color string when the column is defined.
+
+`IconName` is Lucide's own icon-name union (`lucide-react/dynamic`). `.icon()` checks each mapped name against Lucide's `iconNames` when the column is defined and throws if it is not a real icon. The cell loads that one icon on demand and reserves a `size-4` box until the chunk arrives. A value with no map entry renders as text. Boolean check and x stay direct named imports.
+
+Image cell values are URLs by the time they reach the client. `resolveFileUrl(prefix, value)` is the one helper: temp tokens and empty values become `null`, `http(s)://` and `/`-absolute values pass through, and any other string is prefixed with `/files/` under the mount prefix. `buildForm` uses it for a file field's `valuePreviewUrl`. `buildTable` computes the image column keys once, then rewrites only those keys. Relation tables call `buildTable`, so they get the same rewrite.
+
+Number and money formatting runs in the cell renderer (`column_format.ts`), not in LucidSource or ApiSource. Numeric strings are coerced with `Number`; a non-numeric string is shown as-is. Booleans accept `true`/`false`, `1`/`0`, and `"true"`/`"false"`/`"1"`/`"0"`. `.number()` and `.money()` build the `Intl.NumberFormat` when the column is defined. An invalid currency, locale, or `decimals` throws there, naming the column and the bad option, instead of throwing while the table renders. The formatter is cached by locale plus options and reused for every cell. Omitted `format.locale` uses `DEFAULT_COLUMN_LOCALE` (`en-US`), not the browser language. `ColumnDef` stores a spec discriminated on `kind`, and `toTableColumn` copies it. Image `size` 40 and `rounded` false are applied only in `.image()`.
+
+The client picks a renderer from `cellRenderers` in `client/cells/renderers.tsx` (`{ [K in ColumnKind]: CellRenderer<K> }`). That map is the extension point custom cells plug into.
+
 ```jsonc
 {
   "resource": "posts",
-  "columns": [{ "key": "title", "label": "Title", "sortable": true, "kind": "text" }],
+  "columns": [
+    { "key": "title", "label": "Title", "sortable": true, "kind": "text" },
+    { "key": "status", "label": "Status", "sortable": false, "kind": "badge",
+      "format": { "colors": { "draft": "gray", "published": "success" } } },
+    { "key": "featured", "label": "Featured", "sortable": false, "kind": "boolean" },
+    { "key": "price", "label": "Price", "sortable": false, "kind": "money",
+      "format": { "currency": "USD" } },
+    { "key": "stock", "label": "Stock", "sortable": false, "kind": "number",
+      "format": { "decimals": 0 } },
+    { "key": "visibility", "label": "Visibility", "sortable": false, "kind": "icon",
+      "format": { "map": { "public": "globe", "private": "lock" },
+                 "colors": { "public": "success" } } },
+    { "key": "coverImage", "label": "Cover", "sortable": false, "kind": "image",
+      "format": { "size": 40, "rounded": true } }
+  ],
   "rows": [{
     "id": 7,
-    "values": { "title": "Hello", "status": "draft" },   // transformer output only
+    "values": {
+      "title": "Hello",
+      "status": "draft",
+      "featured": true,
+      "price": "1234.50",          // raw — the client formats money and numbers
+      "coverImage": "/admin/files/posts/cover.png"  // image keys already resolved
+    },
     "abilities": { "view": true, "update": true, "delete": true },
     "actions": ["delete"]                 // row actions allowed for THIS record
   }],
@@ -169,7 +214,7 @@ The consumer's Vite/Tailwind compiles all of this via `@source`; there is no das
 ## Extension points
 
 - **New field type**: add the node interface + `FieldType` member + `field.x()` factory (server; the generic builder handles value/options/hints/visibility automatically) → input component in `FIELD_REGISTRY` → entry in `DISPLAY_REGISTRY`.
-- **New column kind**: extend `ColumnKind` + the `CellValue` switch in `client/resource_table.tsx`.
+- **New column kind**: extend `ColumnKind`, the `TableColumn` union, and `cellRenderers` in `client/cells/renderers.tsx`. `ResourceTable` only looks the renderer up.
 - **Relation manager**: `relations: () => [relation.hasMany('comments', 'postId')]` on the owner. The child must already be a registered resource.
 - **New data source**: implement `DataSource` — nothing else changes.
 - **Custom pages**: any Inertia page; wrap in `AdminShell` for the chrome; add nav items via a hidden resource or (future) explicit nav config.

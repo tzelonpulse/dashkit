@@ -9,7 +9,7 @@
 - [Running the tests](docs/testing.md): Node 24, pnpm 10, Chromium, `node ace tuyau:generate` (no .env), in-process products stub (`API_EXAMPLE_URL`), why `@poppinss/utils` is pinned to 7.1.2
 - [Resources](docs/resources.md): defineResource anatomy — source, transformer, validator, nav, authorize
 - [Forms & fields](docs/forms.md): 12 field types, sections, server-side visibleWhen, reactive reloads, validation hints
-- [Tables](docs/tables.md): columns, sort/search/filters/pagination, per-record row abilities and actions — server-driven, URL-addressable
+- [Tables](docs/tables.md): columns (`text`, `badge({ colors? })`, `boolean()`, `number({ decimals?, locale? })`, `money(currency, { locale? })`, `icon({ map, colors? })`, `image({ size?, rounded? })`, `dateTime()`), sort/search/filters/pagination, per-record row abilities and actions — server-driven, URL-addressable
 - [Actions](docs/actions.md): plain/confirm/modal-form/bulk actions, ActionContext, JSON ActionResult
 - [Data sources](docs/data-sources.md): the DataSource contract, LucidSource, ApiSource REST conventions, custom sources
 - [Authorization](docs/authorization.md): authorize hook, bouncerPolicy, `.visible()`/`.hidden()`, per-request ability memo, preload guidance
@@ -27,6 +27,11 @@
 - packages/dashkit/src: library server half (schema builders, handlers, sources, uploads, provider)
 - packages/dashkit/src/client: library client half (uncompiled TSX; registries, pages, vendored shadcn)
 - packages/dashkit/src/schema/types.ts: FormSchema/node type definitions (source of truth for shapes)
+- packages/dashkit/src/schema/table_types.ts: `TableColumn` discriminated union (`kind` + optional `format`)
+- packages/dashkit/src/columns.ts: `column()` chain, `ColumnSpec` (discriminated on `kind`), `ColumnColor` (named colors or `#rgb` / `#rrggbb`). `.badge()` / `.icon()` throw at definition time for any other color. `.icon()` takes any Lucide `IconName` and throws at definition time if the name is not in Lucide's `iconNames`. `.money()` / `.number()` throw at definition time for an invalid currency, locale, or `decimals`
+- packages/dashkit/src/column_format.ts: number/money/boolean coercion; formatter built when the column is defined and cached; `DEFAULT_COLUMN_LOCALE` is `en-US`
+- packages/dashkit/src/files.ts: `resolveFileUrl` (file field preview and image columns)
+- packages/dashkit/src/client/cells/: renderer map, dynamic Lucide icons, color → badge variant map
 - apps/admin-example/app/admin/resources: three complete working resource definitions (Lucid ×2, API ×1)
 - apps/admin-example/tests: functional + browser suites — executable behavior specification
 - apps/api-example: reference REST upstream for ApiSource

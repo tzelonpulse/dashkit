@@ -27,7 +27,7 @@ export class CommentSchema extends BaseModel {
 }
 
 export class PostSchema extends BaseModel {
-  static $columns = ['allowComments', 'authorId', 'blocks', 'body', 'coverImage', 'createdAt', 'featured', 'id', 'internalRef', 'publishedAt', 'status', 'tags', 'title', 'updatedAt', 'visibility'] as const
+  static $columns = ['allowComments', 'authorId', 'blocks', 'body', 'coverImage', 'createdAt', 'featured', 'id', 'internalRef', 'price', 'publishedAt', 'status', 'tags', 'title', 'updatedAt', 'visibility'] as const
   $columns = PostSchema.$columns
   @column()
   declare allowComments: boolean
@@ -47,6 +47,8 @@ export class PostSchema extends BaseModel {
   declare id: number
   @column()
   declare internalRef: string | null
+  @column()
+  declare price: string | null
   @column.dateTime()
   declare publishedAt: DateTime | null
   @column()

@@ -11,6 +11,7 @@ export default class PostTransformer extends BaseTransformer<Post> {
         'status',
         'authorId',
         'coverImage',
+        'price',
         'featured',
         'allowComments',
         'visibility',

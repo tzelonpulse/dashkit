@@ -22,6 +22,9 @@ export default defineResource({
     name: product.name,
     description: product.description,
     category: product.category,
+    // ApiSource JSON may send the decimal as a string. The money cell coerces it.
+    price: product.price,
+    stock: product.stock,
     createdAt: product.createdAt,
   }),
   validator: vine.object({
@@ -39,6 +42,8 @@ export default defineResource({
   table: () => [
     column('name').sortable(),
     column('category').badge(),
+    column('price').money('USD'),
+    column('stock').number({ decimals: 0 }),
     column('createdAt').label('Created').dateTime().sortable(),
   ],
   filters: () => [filter.select('category').options(categoryOptions)],

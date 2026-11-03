@@ -85,7 +85,14 @@ export default defineResource({
   ],
   table: () => [
     column('title').sortable(),
-    column('status').badge(),
+    column('status').badge({ colors: { draft: 'gray', published: '#16a34a' } }),
+    column('featured').boolean(),
+    column('visibility').icon({
+      map: { public: 'globe', members: 'users', private: 'lock' },
+      colors: { public: 'success', members: 'info', private: 'danger' },
+    }),
+    column('coverImage').label('Cover').image({ size: 40, rounded: true }),
+    column('price').money('USD'),
     column('publishedAt').label('Published at').dateTime().sortable(),
   ],
   filters: () => [filter.select('status').options(statusOptions)],
