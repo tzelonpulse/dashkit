@@ -1,12 +1,43 @@
-import type { LucidModel, LucidRow } from '@adonisjs/lucid/types/model'
+import type { LucidModel, LucidRow, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import { DateTime } from 'luxon'
-import type { DataSource, ListParams, Page, RelationOption } from './types.ts'
+import type { DataSource, FilterValue, ListParams, Page, RelationOption } from './types.ts'
 
 /**
  * VineJS validators emit JS Date instances; Lucid dateTime columns expect
  * luxon DateTime. The source owns this impedance match so neither the
  * validator nor the schema layer has to care.
  */
+
+/**
+ * Each callback runs inside its own grouped `where`, so an `orWhere` in the
+ * callback cannot escape and combine with search, the owner scope, or
+ * another filter. Keys without a callback use `where` for scalars and
+ * booleans, and `whereIn` for arrays.
+ */
+function applyFilters(
+  query: ModelQueryBuilderContract<LucidModel>,
+  filters: Record<string, unknown> | undefined,
+  filterQueries: ListParams['filterQueries']
+) {
+  if (!filters) return
+
+  for (const [key, value] of Object.entries(filters)) {
+    if (value === undefined || value === null || value === '') continue
+    if (Array.isArray(value) && value.length === 0) continue
+
+    const callback = filterQueries?.[key]
+    if (callback) {
+      query.where((sub) => {
+        callback(sub, value as FilterValue)
+      })
+      continue
+    }
+
+    if (Array.isArray(value)) query.whereIn(key, value as string[])
+    else query.where(key, value as string | number | boolean)
+  }
+}
+
 function coerceDates(input: Record<string, unknown>): Record<string, unknown> {
   const coerced: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(input)) {
@@ -47,13 +78,7 @@ export class LucidSource<M extends LucidModel> implements DataSource<InstanceTyp
       })
     }
 
-    if (filters) {
-      for (const [key, value] of Object.entries(filters)) {
-        if (value !== undefined && value !== null) {
-          query.where(key, value as string | number | boolean)
-        }
-      }
-    }
+    applyFilters(query, filters, params.filterQueries)
 
     if (sort) {
       query.orderBy(sort.key, sort.dir)

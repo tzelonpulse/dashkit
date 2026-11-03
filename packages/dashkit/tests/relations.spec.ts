@@ -288,4 +288,79 @@ test.group('buildRelations', () => {
       3: null,
     })
   })
+
+  test('a multi-select filter keeps the owner scope', async ({ assert }) => {
+    const rows: CommentRow[] = [
+      { id: 1, postId: 7, body: 'on this post', status: 'pending' },
+      { id: 2, postId: 7, body: 'also here', status: 'approved' },
+      { id: 3, postId: 9, body: 'elsewhere', status: 'spam' },
+      { id: 4, postId: 9, body: 'other pending', status: 'pending' },
+    ]
+    const calls: ListParams[] = []
+    const source: DataSource<CommentRow> = {
+      async list(params) {
+        calls.push(params)
+        const statuses = params.filters?.status
+        const matched = rows.filter((row) => {
+          if (params.filters?.postId !== undefined && row.postId !== params.filters.postId) return false
+          if (Array.isArray(statuses) && !statuses.includes(row.status)) return false
+          return true
+        })
+        return {
+          rows: matched.slice(0, params.perPage),
+          total: matched.length,
+          page: params.page,
+          perPage: params.perPage,
+        }
+      },
+      async find() {
+        return null
+      },
+      async create() {
+        throw new Error('unused')
+      },
+      async update() {
+        throw new Error('unused')
+      },
+      async delete() {},
+    }
+
+    const comments = defineResource<CommentRow>({
+      name: 'comments',
+      source,
+      transformer: (row) => ({ body: row.body, status: row.status, postId: row.postId }),
+      validator: vine.compile(vine.object({})),
+      form: () => [],
+      table: () => [column('body'), column('status'), column('postId')],
+      filters: () => [
+        filter.select('status').options([
+          { value: 'pending', label: 'Pending' },
+          { value: 'approved', label: 'Approved' },
+          { value: 'spam', label: 'Spam' },
+        ]).multiple(),
+      ],
+    })
+
+    const schema = await buildRelations({
+      definitions: [relation.hasMany('comments', 'postId')],
+      resolve: () => comments,
+      ownerId: 7,
+      ownerBase: '/admin/posts/7',
+      pageUrl: '/admin/posts/7/edit',
+      prefix: '/admin',
+      active: 'comments',
+      query: { page: 1, perPage: 15, filters: { status: ['pending', 'spam'] } },
+      readOnly: false,
+      can: () => true,
+    })
+
+    assert.equal(schema!.tabs[0].badge, 2)
+    assert.deepEqual(
+      schema!.table.rows.map((row) => row.id),
+      [1]
+    )
+    const filteredCall = calls.find((call) => Array.isArray(call.filters?.status))
+    assert.deepEqual(filteredCall?.filters, { status: ['pending', 'spam'], postId: 7 })
+    assert.isUndefined(filteredCall?.filterQueries?.postId)
+  })
 })

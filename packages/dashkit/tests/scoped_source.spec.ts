@@ -72,4 +72,37 @@ test.group('ScopedSource', () => {
     await scoped.delete(1)
     assert.deepEqual(calls[3], { method: 'delete', args: 1 })
   })
+
+  test('passes filter callbacks through and strips one on the foreign key', async ({ assert }) => {
+    const calls: ListParams[] = []
+    const inner: DataSource<Row> = {
+      async list(params) {
+        calls.push(params)
+        return { rows: [], total: 0, page: params.page, perPage: params.perPage }
+      },
+      async find() {
+        return null
+      },
+      async create(input) {
+        return { id: 1, postId: input.postId as number, body: '' }
+      },
+      async update(id) {
+        return { id: Number(id), postId: 7, body: '' }
+      },
+      async delete() {},
+    }
+
+    const statusQuery = () => {}
+    const scopeQuery = () => {}
+    await new ScopedSource(inner, 'postId', 7).list({
+      page: 1,
+      perPage: 15,
+      filters: { status: ['pending', 'spam'], postId: 9 },
+      filterQueries: { status: statusQuery, postId: scopeQuery },
+    })
+
+    assert.deepEqual(calls[0].filters, { status: ['pending', 'spam'], postId: 7 })
+    assert.strictEqual(calls[0].filterQueries?.status, statusQuery)
+    assert.isUndefined(calls[0].filterQueries?.postId)
+  })
 })

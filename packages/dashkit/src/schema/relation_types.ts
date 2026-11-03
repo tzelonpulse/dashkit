@@ -6,7 +6,8 @@ export interface RelationQuery {
   perPage: number
   sort?: { key: string; dir: 'asc' | 'desc' } | null
   search?: string | null
-  filters?: Record<string, string> | null
+  /** Raw query values. `buildTable` parses them with `parseFilterInput`. */
+  filters?: Record<string, unknown> | null
 }
 
 export interface RelationTab {

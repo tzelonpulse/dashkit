@@ -8,7 +8,8 @@ import { humanize } from '../fields.ts'
 import { resolveFileUrl } from '../files.ts'
 import { isActionAllowed, type ActionAccessContext } from './action_access.ts'
 import { buildActionSpec } from './builder.ts'
-import type { FilterSpec, TableColumn, TableRow, TableSchema } from './table_types.ts'
+import { parseFilterInput, toFilterSpec } from '../filters.ts'
+import type { TableColumn, TableRow, TableSchema } from './table_types.ts'
 import type { ActionSpec } from './types.ts'
 
 export interface BuildTableOptions {
@@ -16,8 +17,8 @@ export interface BuildTableOptions {
   perPage: number
   sort?: { key: string; dir: 'asc' | 'desc' } | null
   search?: string | null
-  /** Applied filter values, keyed by filter key (raw user input) */
-  filters?: Record<string, string> | null
+  /** Raw filter input, keyed by filter key. Absent keys use defaults. */
+  filters?: Record<string, unknown> | null
   /** URL prefix the dashkit routes are mounted under, e.g. "/admin" */
   prefix: string
   /** Ability check for meta.abilities and per-row checks. Absent = allow all. */
@@ -56,28 +57,18 @@ export async function buildTable<T>(
   const sortableKeys = new Set(columns.filter((col) => col.sortable).map((col) => col.key))
   const sort = options.sort && sortableKeys.has(options.sort.key) ? options.sort : null
 
-  const filterSpecs: FilterSpec[] = (resource.filters?.() ?? [])
-    .filter((def) => !omit.has(def.key))
-    .map((def) => ({
-      key: def.key,
-      label: def.labelText ?? humanize(def.key),
-      type: def.type,
-      options: def.optionsList,
-    }))
-
-  // Same rule as sort: only keys the table actually offers as filters
-  const filterKeys = new Set(filterSpecs.map((spec) => spec.key))
-  const filters: Record<string, string> = {}
-  for (const [key, value] of Object.entries(options.filters ?? {})) {
-    if (filterKeys.has(key) && value !== '') filters[key] = value
-  }
+  // Same rule as sort: only filters the table actually offers. The owner
+  // foreign key is omitted, so it cannot override the ScopedSource scope.
+  const filterDefs = (resource.filters?.() ?? []).filter((def) => !omit.has(def.key))
+  const parsed = parseFilterInput(filterDefs, options.filters)
 
   const result = await (options.source ?? resource.source).list({
     page,
     perPage,
     ...(sort && { sort }),
     ...(search && { search }),
-    ...(Object.keys(filters).length > 0 && { filters }),
+    ...(Object.keys(parsed.values).length > 0 && { filters: parsed.values }),
+    ...(parsed.filterQueries && { filterQueries: parsed.filterQueries }),
   })
 
   const base = `${trimTrailingSlash(prefix)}/${resource.name}`
@@ -122,7 +113,7 @@ export async function buildTable<T>(
     },
     sort,
     search: search ?? null,
-    filters,
+    filters: parsed.echo,
     meta: {
       idKey: resource.idKey,
       urls,
@@ -133,7 +124,7 @@ export async function buildTable<T>(
       },
       actions,
       bulkActions,
-      filters: filterSpecs,
+      filters: filterDefs.map((def) => toFilterSpec(def)),
       ...(options.embed && { embed: options.embed }),
     },
   }

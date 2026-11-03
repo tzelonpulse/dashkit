@@ -3,16 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { ActionBar } from './actions/action_bar'
 import { ActionButton } from './actions/action_button'
 import { renderCell } from './cells/renderers'
+import { ActiveFilterChips, FilterControls } from './table_filters'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
 import { Input } from './ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './ui/select'
 import {
   Table,
   TableBody,
@@ -22,14 +16,26 @@ import {
   TableRow,
 } from './ui/table'
 import { humanizeTitle } from './title'
-import type { FilterSpec, TableColumn, TableSchema } from './types'
+import type { TableColumn, TableSchema } from './types'
 
 function cleanQuery(query: Record<string, unknown>) {
   for (const [key, value] of Object.entries(query)) {
-    if (value === undefined || value === null || value === '') delete query[key]
-    if (typeof value === 'object' && value !== null && Object.keys(value).length === 0) {
+    if (value === undefined || value === null) {
       delete query[key]
+      continue
     }
+    // Keep '' inside `filter` so a cleared default stays cleared, and keep
+    // an empty filter object so a reset replaces the previous query instead
+    // of merging with it.
+    if (key === 'filter' && typeof value === 'object') {
+      const filters = value as Record<string, unknown>
+      for (const [filterKey, filterValue] of Object.entries(filters)) {
+        if (filterValue === undefined || filterValue === null) delete filters[filterKey]
+      }
+      continue
+    }
+    if (value === '') delete query[key]
+    else if (typeof value === 'object' && Object.keys(value).length === 0) delete query[key]
   }
   return query
 }
@@ -87,36 +93,6 @@ function visitIndex(table: TableSchema, overrides: Record<string, unknown>) {
   }
 
   router.get(table.meta.urls.index, state as Record<string, string>, { preserveScroll: true })
-}
-
-const ALL_SENTINEL = '__all__'
-
-function FilterSelect({ table, spec }: { table: TableSchema; spec: FilterSpec }) {
-  const applied = table.filters[spec.key]
-
-  function applyFilter(value: string) {
-    const nextFilters = { ...table.filters }
-    if (value === ALL_SENTINEL) delete nextFilters[spec.key]
-    else nextFilters[spec.key] = value
-    visitIndex(table, { filter: nextFilters, page: 1 })
-  }
-
-  return (
-    <Select value={applied ?? ALL_SENTINEL} onValueChange={applyFilter}>
-      <SelectTrigger size="sm" className="min-w-32">
-        <span className="text-muted-foreground">{spec.label}:</span>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL_SENTINEL}>All</SelectItem>
-        {spec.options.map((option) => (
-          <SelectItem key={String(option.value)} value={String(option.value)}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
 }
 
 function CellValue({ column, value }: { column: TableColumn; value: unknown }) {
@@ -190,21 +166,28 @@ export function ResourceTable({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          placeholder="Search…"
-          value={search}
-          onChange={(event) => handleSearchChange(event.target.value)}
-          className="max-w-xs"
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            placeholder="Search…"
+            value={search}
+            onChange={(event) => handleSearchChange(event.target.value)}
+            className="max-w-xs"
+          />
+          <FilterControls
+            table={table}
+            onApply={(filters) => visitIndex(table, { filter: filters, page: 1 })}
+          />
+          {embedded && table.meta.abilities.create && (
+            <Button asChild className="ml-auto">
+              <Link href={table.meta.urls.create}>New</Link>
+            </Button>
+          )}
+        </div>
+        <ActiveFilterChips
+          table={table}
+          onApply={(filters) => visitIndex(table, { filter: filters, page: 1 })}
         />
-        {table.meta.filters.map((spec) => (
-          <FilterSelect key={spec.key} table={table} spec={spec} />
-        ))}
-        {embedded && table.meta.abilities.create && (
-          <Button asChild className="ml-auto">
-            <Link href={table.meta.urls.create}>New</Link>
-          </Button>
-        )}
       </div>
 
       {selected.length > 0 && (

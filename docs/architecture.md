@@ -88,7 +88,16 @@ Image cell values are URLs by the time they reach the client. `resolveFileUrl(pr
 
 Number and money formatting runs in the cell renderer (`column_format.ts`), not in LucidSource or ApiSource. Numeric strings are coerced with `Number`; a non-numeric string is shown as-is. Booleans accept `true`/`false`, `1`/`0`, and `"true"`/`"false"`/`"1"`/`"0"`. `.number()` and `.money()` build the `Intl.NumberFormat` when the column is defined. An invalid currency, locale, or `decimals` throws there, naming the column and the bad option, instead of throwing while the table renders. The formatter is cached by locale plus options and reused for every cell. Omitted `format.locale` uses `DEFAULT_COLUMN_LOCALE` (`en-US`), not the browser language. `ColumnDef` stores a spec discriminated on `kind`, and `toTableColumn` copies it. Image `size` 40 and `rounded` false are applied only in `.image()`.
 
-The client picks a renderer from `cellRenderers` in `client/cells/renderers.tsx` (`{ [K in ColumnKind]: CellRenderer<K> }`). That map is the extension point custom cells plug into.
+The client picks a renderer from `cellRenderers` in `client/cells/renderers.tsx` (`{ [K in ColumnKind]: CellRenderer<K> }`). That map is the extension point custom cells plug into. Filter controls switch on `FilterSpec['type']` the same way, with an exhaustive `never` default.
+
+```ts
+type FilterValue = string | string[] | boolean
+type FilterSpec =
+  | { type: 'select'; key: string; label: string; options: OptionSpec[]; multiple: boolean; default?: string | string[] }
+  | { type: 'ternary'; key: string; label: string; trueLabel: string; falseLabel: string; placeholder: string; default?: boolean }
+```
+
+A single select still echoes a `string`. `.multiple()` echoes a `string[]`. A ternary echoes a `boolean`. `''` in `TableSchema.filters` means the user cleared that key (so a default stays off) and is not sent to the source. `ListParams.filterQueries` carries `.query()` callbacks keyed by filter. LucidSource runs each callback inside its own `where` group. ApiSource ignores the callbacks and forwards the values. Relation-tab badges stay unfiltered counts; the active table is the only place filters apply.
 
 ```jsonc
 {
@@ -123,7 +132,7 @@ The client picks a renderer from `cellRenderers` in `client/cells/renderers.tsx`
   "pagination": { "page": 1, "perPage": 15, "total": 42, "lastPage": 3 },
   "sort": { "key": "title", "dir": "asc" },   // echo of the APPLIED state
   "search": null,
-  "filters": { "status": "draft" },
+  "filters": { "status": ["draft", "published"], "featured": true, "visibility": "public" },
   "meta": {
     "idKey": "id",
     "urls": { "index": "/admin/posts", "create": "/admin/posts/create" },
@@ -133,7 +142,7 @@ The client picks a renderer from `cellRenderers` in `client/cells/renderers.tsx`
     // update and delete are forced false and actions is [].
     "actions": [ /* row (confirm-style) ActionSpecs */ ],
     "bulkActions": [ /* .bulk() ActionSpecs */ ],
-    "filters": [ /* FilterSpec[] — the available filters */ ]
+    "filters": [ /* FilterSpec[] — select (multiple?) and ternary */ ]
   }
 }
 ```
@@ -183,6 +192,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/actions`) are regist
 | `providers/dashkit_provider.ts` | container bindings (`dashkit.registry`, `dashkit.uploads`) + the `router.dashkit` macro |
 | `schema/builder.ts` | `buildForm` + ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
 | `schema/action_access.ts` | `isActionAllowed` (ability && visible && !hidden) and the per-request `(ability, recordKey)` memo |
+| `filters.ts` | `filter.select` / `filter.ternary`, `parseFilterInput` (one parser for index and relation tables) |
 | `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, per-row abilities and actions) |
 | `schema/relation_builder.ts` | `buildRelations` — owner page tabs + a scoped child `TableSchema` |
 | `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete |

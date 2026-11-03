@@ -38,7 +38,11 @@ test.group('Dashkit table column types', (group) => {
       price: null,
     })
 
-    const response = await client.get('/admin/posts').withInertia().loginAs(admin)
+    const response = await client
+      .get('/admin/posts')
+      .qs({ filter: { visibility: '' } })
+      .withInertia()
+      .loginAs(admin)
     response.assertStatus(200)
     const table = response.inertiaProps.table as {
       columns: Array<Record<string, unknown>>

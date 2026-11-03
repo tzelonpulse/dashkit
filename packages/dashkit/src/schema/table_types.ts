@@ -5,14 +5,32 @@ import type {
   MoneyColumnFormat,
   NumberColumnFormat,
 } from '../columns.ts'
+import type { FilterValue } from '../data_source/types.ts'
 import type { ActionSpec, OptionSpec } from './types.ts'
 
-export interface FilterSpec {
-  key: string
-  label: string
-  type: 'select'
-  options: OptionSpec[]
-}
+/**
+ * Discriminated on `type`. A single select echoes a string. `.multiple()`
+ * echoes a string[]. A ternary echoes a boolean. `default` is present only
+ * when the filter declared one.
+ */
+export type FilterSpec =
+  | {
+      type: 'select'
+      key: string
+      label: string
+      options: OptionSpec[]
+      multiple: boolean
+      default?: string | string[]
+    }
+  | {
+      type: 'ternary'
+      key: string
+      label: string
+      trueLabel: string
+      falseLabel: string
+      placeholder: string
+      default?: boolean
+    }
 
 interface TableColumnBase {
   key: string
@@ -66,8 +84,12 @@ export interface TableSchema {
   /** Applied sort, echoed back — null when none (or when rejected) */
   sort: { key: string; dir: 'asc' | 'desc' } | null
   search: string | null
-  /** Applied filter values, echoed back (only keys defined as filters) */
-  filters: Record<string, string>
+  /**
+   * Applied filter values, echoed back (only keys defined as filters).
+   * `''` means the user cleared that key, so a default stays off. It is not
+   * applied to the source.
+   */
+  filters: Record<string, FilterValue>
   meta: {
     idKey: string
     urls: { index: string; create: string }

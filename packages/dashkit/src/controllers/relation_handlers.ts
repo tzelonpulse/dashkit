@@ -2,6 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 // Type-only side effect: applies the HttpRequest.validateUsing augmentation
 import type {} from '@adonisjs/core/providers/vinejs_provider'
 import type { ResourceAbility } from '../authorization.ts'
+import { rawFilterBag } from '../filters.ts'
 import { ScopedSource } from '../data_source/scoped_source.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import type { DashkitRegistry } from '../registry.ts'
@@ -39,15 +40,7 @@ function parseRelQuery(qs: Record<string, unknown>): RelationQuery {
   const dir = rel.dir === 'desc' ? 'desc' : 'asc'
   const sort = typeof rel.sort === 'string' && rel.sort !== '' ? rel.sort : null
   const search = typeof rel.q === 'string' && rel.q !== '' ? rel.q : null
-  const filters =
-    rel.filter && typeof rel.filter === 'object'
-      ? Object.fromEntries(
-          Object.entries(rel.filter as Record<string, unknown>).map(([key, value]) => [
-            key,
-            String(value),
-          ])
-        )
-      : null
+  const filters = rawFilterBag(rel.filter)
 
   return {
     page: Math.max(1, Number(rel.page) || 1),

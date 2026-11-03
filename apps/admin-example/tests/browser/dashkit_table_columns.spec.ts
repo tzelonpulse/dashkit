@@ -57,7 +57,7 @@ test.group('Dashkit table column types (browser)', (group) => {
     })
 
     await browserContext.loginAs(admin)
-    const page = await visit('/admin/posts')
+    const page = await visit('/admin/posts?filter[visibility]=')
     await page.setViewportSize({ width: 1440, height: 900 })
 
     await page.getByRole('columnheader', { name: 'Published at' }).waitFor()
