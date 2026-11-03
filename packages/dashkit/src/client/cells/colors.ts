@@ -12,7 +12,7 @@ export const columnColorBadgeVariant = {
   warning: 'warning',
   danger: 'destructive',
   info: 'info',
-} as const
+} as const satisfies Record<ColumnColorName, string>
 
 export const UNMAPPED_BADGE_VARIANT = 'secondary' as const
 

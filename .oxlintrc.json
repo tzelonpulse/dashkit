@@ -226,9 +226,7 @@
             "property": "waitForTimeout",
             "message": "Don't sleep in browser tests. Wait on a condition instead of waitForTimeout."
           }
-        ],
-        // Writes preloadedRef.current during render so unmount cleanup sees the latest page. The effect only aborts.
-        "react/refs": "off"
+        ]
       }
     },
     {

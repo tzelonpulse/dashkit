@@ -1,5 +1,6 @@
 import { test } from '@japa/runner'
 import { spawnSync } from 'node:child_process'
+import { copyFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
@@ -20,6 +21,29 @@ function lint(relativePath: string) {
   return {
     status: result.status ?? 1,
     diagnostics: report.diagnostics,
+  }
+}
+
+const BAD_EFFECTS = [
+  'effect_fetch.tsx',
+  'effect_layout.tsx',
+  'effect_namespace.tsx',
+  'effect_default.tsx',
+  'effect_derive.tsx',
+] as const
+
+const EFFECT_PLACEMENTS = ['packages/dashkit/src/client', 'apps/admin-example/inertia'] as const
+
+function withCopies(copies: Array<{ from: string; to: string }>, run: () => void) {
+  const written = copies.map((copy) => {
+    const destination = join(repoRoot, copy.to)
+    copyFileSync(join(repoRoot, copy.from), destination)
+    return destination
+  })
+  try {
+    run()
+  } finally {
+    for (const destination of written) rmSync(destination, { force: true })
   }
 }
 
@@ -83,5 +107,53 @@ test.group('oxlint effect rule', () => {
     const result = lint('packages/dashkit/src/client/relation_search.ts')
     assert.equal(result.status, 0)
     assert.deepEqual(result.diagnostics, [])
+  })
+
+  test('the effect ban fails under the client override and the example-app override', ({
+    assert,
+  }) => {
+    const copies = BAD_EFFECTS.flatMap((name) =>
+      EFFECT_PLACEMENTS.map((directory) => ({
+        from: `packages/dashkit/tests/lint_fixtures/${name}`,
+        to: `${directory}/lint_probe_${name}`,
+      }))
+    )
+    withCopies(copies, () => {
+      for (const copy of copies) {
+        const result = lint(copy.to)
+        assert.notEqual(result.status, 0, copy.to)
+        const ruleIds = result.diagnostics.map((diagnostic) => diagnostic.code)
+        const expectsProperties = copy.from.endsWith('effect_default.tsx')
+        assert.include(
+          ruleIds,
+          expectsProperties ? 'eslint(no-restricted-properties)' : 'eslint(no-restricted-imports)',
+          copy.to
+        )
+      }
+    })
+  })
+
+  test('an example app cannot import dashkit internals', ({ assert }) => {
+    const copies = [
+      {
+        from: 'packages/dashkit/tests/lint_fixtures/app_deep_import.tsx',
+        to: 'apps/admin-example/inertia/lint_probe_app_deep_import.tsx',
+      },
+      {
+        from: 'packages/dashkit/tests/lint_fixtures/app_relative_packages.tsx',
+        to: 'apps/admin-example/lint_probe_app_relative_packages.tsx',
+      },
+    ]
+    withCopies(copies, () => {
+      for (const copy of copies) {
+        const result = lint(copy.to)
+        assert.notEqual(result.status, 0, copy.to)
+        assert.include(
+          result.diagnostics.map((diagnostic) => diagnostic.code),
+          'eslint(no-restricted-imports)',
+          copy.to
+        )
+      }
+    })
   })
 })

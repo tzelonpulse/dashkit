@@ -135,8 +135,6 @@ export function useRelationOptions(
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
   const hasPreloaded = preloaded !== undefined
-  const preloadedRef = useRef(preloaded)
-  preloadedRef.current = preloaded
 
   function cancelPending() {
     if (timerRef.current !== null) {
@@ -161,7 +159,7 @@ export function useRelationOptions(
 
   function showPreloaded() {
     cancelPending()
-    const options = preloadedRef.current ?? []
+    const options = preloaded ?? []
     dispatch({
       type: 'show-preloaded',
       options,

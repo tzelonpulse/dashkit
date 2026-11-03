@@ -30,7 +30,7 @@ No built-in rule can tell a data-fetch effect from any other effect, so effects 
 
 The one permanent allowlist entry is `packages/dashkit/src/client/relation_search.ts`. Its effect only aborts the in-flight relation request on unmount. `apps/admin-example/inertia/layouts/default.tsx` is also allowlisted: the Adonis starter layout syncs the URL and flash props to the sonner toaster, which is outside React. A new effect anywhere else is a deliberate edit to `.oxlintrc.json`.
 
-`packages/dashkit/tests/lint_fixtures/` holds the cases that must fail and the handler-fetch case that must pass. `pnpm lint` skips that directory (`--ignore-pattern '**/lint_fixtures/**'`). `packages/dashkit/tests/lint_rules.spec.ts` runs oxlint on each file and asserts the rule id and the exit code.
+`packages/dashkit/tests/lint_fixtures/` holds the cases that must fail and the handler-fetch case that must pass. `pnpm lint` skips that directory (`--ignore-pattern '**/lint_fixtures/**'`). fallow ignores it too, because the probes import paths that are banned on purpose. `packages/dashkit/tests/lint_rules.spec.ts` runs oxlint on each file and asserts the rule id and the exit code. Overrides replace rule options, so the same effect fixtures are also copied under `packages/dashkit/src/client/` and `apps/admin-example/inertia/` for the lint, then deleted. The example-app import fixtures are copied under `apps/admin-example/` the same way.
 
 Type-aware rules, run with `--type-aware`:
 

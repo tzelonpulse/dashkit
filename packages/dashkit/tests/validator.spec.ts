@@ -20,7 +20,8 @@ test.group('validator normalization', () => {
       validate(data: unknown): Promise<unknown>
       toJSONSchema(): unknown
     }
-    assert.isFunction(compiled.validate.bind(compiled))
+    // oxlint-disable-next-line typescript/unbound-method -- the assertion checks that validate exists; it does not call it
+    assert.isFunction(compiled.validate)
 
     // and it actually validates
     await assert.rejects(() => compiled.validate({ title: 'way too long a title' }))
