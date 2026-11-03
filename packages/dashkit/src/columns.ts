@@ -1,9 +1,14 @@
 // The `.js` suffix is required. lucide-react ships `dynamic.js` but no `exports`
 // map, and NodeNext will not resolve the bare `lucide-react/dynamic` subpath.
+// `iconNames` is the name list only. The icon components stay behind dynamic
+// import() and are not loaded when this module evaluates.
+import { iconNames } from 'lucide-react/dynamic.js'
 import type { IconName } from 'lucide-react/dynamic.js'
 import { defineColumnFormatter, moneyFormatOptions, numberFormatOptions } from './column_format.ts'
 
 export type { IconName }
+
+const LUCIDE_ICON_NAMES: ReadonlySet<string> = new Set(iconNames)
 
 export type ColumnKind =
   | 'text'
@@ -134,6 +139,13 @@ export class ColumnDef {
   }
 
   icon(options: { map: Record<string, IconName>; colors?: Record<string, ColumnColor> }): this {
+    for (const [value, name] of Object.entries(options.map)) {
+      if (!LUCIDE_ICON_NAMES.has(name)) {
+        throw new Error(
+          `column("${this.key}").icon() has an unknown icon "${String(name)}" for value "${value}". Use a Lucide icon name such as "globe".`
+        )
+      }
+    }
     this.spec = {
       kind: 'icon',
       format: {

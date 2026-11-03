@@ -9,7 +9,7 @@ import {
 } from '../../column_format.ts'
 import { Badge } from '../ui/badge'
 import type { TableColumn } from '../types'
-import { isLucideIconName } from './icons'
+import { iconCellContent } from './icon_cell'
 import {
   columnColorBadgeVariant,
   columnColorClassName,
@@ -75,18 +75,32 @@ const moneyCell: CellRenderer<'money'> = ({ column, value }) => {
   return <span>{formatMoneyValue(value, column.format)}</span>
 }
 
+/** Holds the icon's box while its chunk is still loading. */
+function IconSlot() {
+  return <span className="inline-block size-4" aria-hidden="true" />
+}
+
 const iconCell: CellRenderer<'icon'> = ({ column, value }) => {
-  if (isEmpty(value)) return <EmptyValue />
-  const name = column.format.map[String(value)]
-  if (!name || !isLucideIconName(name)) return <span>{String(value)}</span>
+  const content = iconCellContent(value, column.format.map)
+  if (content.kind === 'empty') return <EmptyValue />
+  if (content.kind === 'text') return <span>{content.text}</span>
   const color = column.format.colors?.[String(value)]
   return (
     <span
       role="img"
       aria-label={String(value)}
-      className={color ? `inline-flex ${columnColorClassName[color]}` : 'inline-flex'}
+      className={
+        color
+          ? `inline-flex size-4 items-center justify-center ${columnColorClassName[color]}`
+          : 'inline-flex size-4 items-center justify-center'
+      }
     >
-      <DynamicIcon name={name} className="size-4" aria-hidden="true" />
+      <DynamicIcon
+        name={content.name}
+        className="size-4"
+        aria-hidden="true"
+        fallback={IconSlot}
+      />
     </span>
   )
 }

@@ -75,11 +75,24 @@ test.group('column kinds', () => {
     assert.isUndefined(unchanged.format)
   })
 
-  test('icon() stores any lucide icon name', ({ assert }) => {
+  test('icon() stores any lucide icon name and rejects an unknown one', ({ assert }) => {
     const def = column('visibility').icon({
       map: { public: 'zoom-in', private: 'lock' },
     })
     assert.equal(def.kind, 'icon')
     assert.deepEqual(def.format, { map: { public: 'zoom-in', private: 'lock' } })
+
+    assert.throws(
+      () => column('visibility').icon({ map: { public: 'not-an-icon' as 'globe' } }),
+      /column\("visibility"\)\.icon\(\) has an unknown icon "not-an-icon" for value "public"/
+    )
+
+    const unchanged = column('visibility').badge()
+    assert.throws(
+      () => unchanged.icon({ map: { public: 'not-an-icon' as 'globe' } }),
+      /unknown icon "not-an-icon"/
+    )
+    assert.equal(unchanged.kind, 'badge')
+    assert.isUndefined(unchanged.format)
   })
 })

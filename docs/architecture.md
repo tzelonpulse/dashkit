@@ -82,7 +82,7 @@ type TableColumn =
 
 `ColumnColor` is `'gray' | 'primary' | 'success' | 'warning' | 'danger' | 'info'` — not Badge variant names. The client maps those names in `client/cells/colors.ts`. `gray` and any value without a mapping use the `secondary` badge variant, which is what badge columns rendered before color maps existed. `success`, `warning`, and `info` are semantic variants; their tokens live in `theme.css` for light and dark.
 
-`IconName` is Lucide's own icon-name union (`lucide-react/dynamic`). The icon cell loads that one icon on demand. A name Lucide does not have renders as text. Boolean check and x stay direct named imports.
+`IconName` is Lucide's own icon-name union (`lucide-react/dynamic`). `.icon()` checks each mapped name against Lucide's `iconNames` when the column is defined and throws if it is not a real icon. The cell loads that one icon on demand and reserves a `size-4` box until the chunk arrives. A value with no map entry renders as text. Boolean check and x stay direct named imports.
 
 Image cell values are URLs by the time they reach the client. `resolveFileUrl(prefix, value)` is the one helper: temp tokens and empty values become `null`, `http(s)://` and `/`-absolute values pass through, and any other string is prefixed with `/files/` under the mount prefix. `buildForm` uses it for a file field's `valuePreviewUrl`. `buildTable` computes the image column keys once, then rewrites only those keys. Relation tables call `buildTable`, so they get the same rewrite.
 

@@ -64,7 +64,7 @@ column('price').money('EUR', { locale: 'de-DE' })
 
 ### Icon
 
-`map` values are Lucide icon names (`globe`, `zoom-in`, …). The type is Lucide's own `IconName`, so a typo fails typecheck in the resource file. The client loads that one icon through `lucide-react/dynamic` instead of bundling a fixed set or `import *`. A value with no map entry, or a name Lucide does not have, renders as text. Boolean cells still use the `check` and `x` icons directly.
+`map` values are any Lucide icon name (`globe`, `zoom-in`, …). The type is Lucide's `IconName`, so a literal typo fails typecheck. `.icon()` also checks the name against Lucide's `iconNames` list when the column is defined, so a name from a variable or a cast throws then — the error names the column and the icon. The client loads that one icon through `lucide-react/dynamic`. While the chunk loads, the cell keeps a fixed `size-4` box. A value with no map entry renders as text. Boolean cells still use the `check` and `x` icons directly.
 
 ### Image
 
