@@ -19,11 +19,12 @@ test.group('column icons', () => {
     assert.deepEqual(iconCellContent(null, { public: 'globe' }), { kind: 'empty' })
   })
 
-  test('a hex badge uses the hex as its background and picks a readable text color', ({
-    assert,
-  }) => {
-    assert.deepEqual(hexBadgeStyle('#7c3aed'), { backgroundColor: '#7c3aed', color: '#ffffff' })
-    assert.deepEqual(hexBadgeStyle('#fff'), { backgroundColor: '#fff', color: '#1c1917' })
+  test('hex badge text is the candidate with the higher WCAG contrast', ({ assert }) => {
+    assert.equal(hexBadgeStyle('#f59e0b').color, '#1c1917')
+    assert.equal(hexBadgeStyle('#14b8a6').color, '#1c1917')
+    assert.equal(hexBadgeStyle('#fff').color, '#1c1917')
+    assert.equal(hexBadgeStyle('#000').color, '#ffffff')
+    assert.equal(hexBadgeStyle('#f59e0b').backgroundColor, '#f59e0b')
   })
 
   test('unmapped badge colors use the current secondary variant, not shadcn default', ({

@@ -85,7 +85,7 @@ export default defineResource({
   ],
   table: () => [
     column('title').sortable(),
-    column('status').badge({ colors: { draft: 'gray', published: 'success' } }),
+    column('status').badge({ colors: { draft: 'gray', published: '#16a34a' } }),
     column('featured').boolean(),
     column('visibility').icon({
       map: { public: 'globe', members: 'users', private: 'lock' },

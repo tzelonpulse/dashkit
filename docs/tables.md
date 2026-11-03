@@ -50,7 +50,7 @@ column('status').badge({
 })
 ```
 
-`gray` uses the secondary badge (the look a badge column has always used). A value with no entry in `colors`, and a `.badge()` with no map at all, also use that secondary look. `success`, `warning`, and `info` are semantic badge variants backed by tokens in `theme.css` (including dark mode). `primary` maps to the existing default badge, `danger` to `destructive`. A `#rgb` or `#rrggbb` value is painted on that one badge or icon. `.badge()` and `.icon()` throw when the column is defined if a color is neither a name nor a hex. The same hex is used in light and dark mode.
+`gray` uses the secondary badge (the look a badge column has always used). A value with no entry in `colors`, and a `.badge()` with no map at all, also use that secondary look. `success`, `warning`, and `info` are semantic badge variants backed by tokens in `theme.css` (including dark mode). `primary` maps to the existing default badge, `danger` to `destructive`. A `#rgb` or `#rrggbb` value is painted on that one badge or icon. `.badge()` and `.icon()` throw when the column is defined if a color is neither a name nor a hex. Badge text is whichever of white and near-black has the higher WCAG contrast against the hex. A hex icon is plain colored text with no contrast fallback and uses the same hex in light and dark mode, so a dark hex such as `#1e1b4b` can disappear in dark mode; theme-aware colors are planned in #39.
 
 ### Boolean
 

@@ -77,8 +77,10 @@ test.group('Dashkit table column types (browser)', (group) => {
     assert.include((await cover.getAttribute('class')) ?? '', 'rounded-full')
 
     const published = featured.locator('[data-slot="badge"]').filter({ hasText: 'published' })
-    assert.equal(await published.getAttribute('data-variant'), 'success')
-    assert.include((await published.getAttribute('class')) ?? '', 'bg-success')
+    assert.match(
+      (await published.getAttribute('style')) ?? '',
+      /background-color:\s*(#16a34a|rgb\(22,\s*163,\s*74\))/i
+    )
 
     const plain = page.getByRole('row', { name: /Plain note/ })
     await plain.getByRole('img', { name: 'No' }).locator('svg').waitFor()

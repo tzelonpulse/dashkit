@@ -48,7 +48,7 @@ test.group('Dashkit table column types', (group) => {
 
     assert.equal(byKey.title.kind, 'text')
     assert.notProperty(byKey.title, 'format')
-    assert.deepEqual(byKey.status.format, { colors: { draft: 'gray', published: 'success' } })
+    assert.deepEqual(byKey.status.format, { colors: { draft: 'gray', published: '#16a34a' } })
     assert.equal(byKey.featured.kind, 'boolean')
     assert.notProperty(byKey.featured, 'format')
     assert.equal(byKey.visibility.kind, 'icon')
