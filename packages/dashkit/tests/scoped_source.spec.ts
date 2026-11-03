@@ -105,4 +105,43 @@ test.group('ScopedSource', () => {
     assert.strictEqual(calls[0].filterQueries?.status, statusQuery)
     assert.isUndefined(calls[0].filterQueries?.postId)
   })
+
+  test('passes options and optionLabels through to the inner source', async ({ assert }) => {
+    const calls: unknown[] = []
+    const scope = () => {}
+    const inner: DataSource<Row> = {
+      async list(params) {
+        return { rows: [], total: 0, page: params.page, perPage: params.perPage }
+      },
+      async find() {
+        return null
+      },
+      async create(input) {
+        return { id: 1, postId: input.postId as number, body: '' }
+      },
+      async update(id) {
+        return { id: Number(id), postId: 7, body: '' }
+      },
+      async delete() {},
+      async options(field, query, opts) {
+        calls.push({ method: 'options', field, query, opts })
+        return [{ value: 1, label: 'Dana' }]
+      },
+      async optionLabels(field, values, opts) {
+        calls.push({ method: 'optionLabels', field, values, opts })
+        return new Map([['1', 'Dana']])
+      },
+    }
+
+    const scoped = new ScopedSource(inner, 'postId', 7)
+    const options = await scoped.options('authorId', 'da', { scope, limit: 20 })
+    const labels = await scoped.optionLabels('authorId', ['1', '2'], { scope })
+
+    assert.deepEqual(options, [{ value: 1, label: 'Dana' }])
+    assert.equal(labels.get('1'), 'Dana')
+    assert.deepEqual(calls, [
+      { method: 'options', field: 'authorId', query: 'da', opts: { scope, limit: 20 } },
+      { method: 'optionLabels', field: 'authorId', values: ['1', '2'], opts: { scope } },
+    ])
+  })
 })

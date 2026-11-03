@@ -1,4 +1,4 @@
-import type { DataSource, ListParams, Page } from './types.ts'
+import type { DataSource, ListParams, Page, RelationLookupOptions, RelationOption } from './types.ts'
 
 /**
  * Pins a DataSource to one owner. Every read and write carries the foreign
@@ -49,6 +49,33 @@ export class ScopedSource<T> implements DataSource<T> {
     await this.inner.delete(id)
   }
 
+  /**
+   * Relation lookups are not owner-scoped. The filter's own `optionsQuery`
+   * is the scope, and it lives on the inner source's relation config.
+   */
+  options(field: string, query: string, opts?: RelationLookupOptions): Promise<RelationOption[]> {
+    if (!this.inner.options) {
+      return Promise.reject(new Error('ScopedSource: inner source does not implement options()'))
+    }
+    return this.inner.options(field, query, opts)
+  }
+
+  optionLabels(
+    field: string,
+    values: string[],
+    opts?: RelationLookupOptions
+  ): Promise<Map<string, string>> {
+    if (!this.inner.optionLabels) {
+      return Promise.reject(new Error('ScopedSource: inner source does not implement optionLabels()'))
+    }
+    return this.inner.optionLabels(field, values, opts)
+  }
+
+  /** The source this scope wraps. Relation resolution uses it for capability checks. */
+  innerSource(): DataSource<T> {
+    return this.inner
+  }
+
   private withOwner(input: Record<string, unknown>): Record<string, unknown> {
     return { ...input, [this.foreignKey]: this.ownerId }
   }
@@ -63,4 +90,10 @@ export class ScopedSource<T> implements DataSource<T> {
     const value = (row as Record<string, unknown>)[this.foreignKey]
     return value !== undefined && value !== null && String(value) === String(this.ownerId)
   }
+}
+
+/** Walk nested owner scopes to the source that owns the relation config. */
+export function unwrapSource(source: DataSource<any>): DataSource<any> {
+  if (source instanceof ScopedSource) return unwrapSource(source.innerSource())
+  return source
 }

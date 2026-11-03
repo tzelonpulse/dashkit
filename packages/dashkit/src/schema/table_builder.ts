@@ -8,7 +8,7 @@ import { humanize } from '../fields.ts'
 import { resolveFileUrl } from '../files.ts'
 import { isActionAllowed, type ActionAccessContext } from './action_access.ts'
 import { buildActionSpec } from './builder.ts'
-import { parseFilterInput, toFilterSpec } from '../filters.ts'
+import { parseFilterInput, resolveRelationFilters, toFilterSpec } from '../filters.ts'
 import type { TableColumn, TableRow, TableSchema } from './table_types.ts'
 import type { ActionSpec } from './types.ts'
 
@@ -61,7 +61,15 @@ export async function buildTable<T>(
   // foreign key is omitted, so it cannot override the ScopedSource scope.
   const filterDefs = (resource.filters?.() ?? []).filter((def) => !omit.has(def.key))
   const parsed = parseFilterInput(filterDefs, options.filters)
+  // Resolve drops unknown relation ids before list(), and preloads options
+  // in the same round of queries.
+  const resolved = await resolveRelationFilters(
+    filterDefs,
+    parsed,
+    options.source ?? resource.source
+  )
 
+  const base = `${trimTrailingSlash(prefix)}/${resource.name}`
   const result = await (options.source ?? resource.source).list({
     page,
     perPage,
@@ -71,7 +79,6 @@ export async function buildTable<T>(
     ...(parsed.filterQueries && { filterQueries: parsed.filterQueries }),
   })
 
-  const base = `${trimTrailingSlash(prefix)}/${resource.name}`
   const urls = options.urls ?? { index: base, create: `${base}/create` }
 
   // Row actions: only confirm-style — form actions need a record in scope
@@ -124,7 +131,13 @@ export async function buildTable<T>(
       },
       actions,
       bulkActions,
-      filters: filterDefs.map((def) => toFilterSpec(def)),
+      filters: filterDefs.map((def) =>
+        toFilterSpec(def, {
+          optionsUrl: `${base}/filter-rel/${def.key}`,
+          selectedLabels: resolved.selectedLabels[def.key],
+          preloadedOptions: resolved.preloaded[def.key],
+        })
+      ),
       ...(options.embed && { embed: options.embed }),
     },
   }

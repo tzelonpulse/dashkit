@@ -1,12 +1,14 @@
 import type { LucidModel, LucidRow, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import { DateTime } from 'luxon'
-import type { DataSource, FilterValue, ListParams, Page, RelationOption } from './types.ts'
-
-/**
- * VineJS validators emit JS Date instances; Lucid dateTime columns expect
- * luxon DateTime. The source owns this impedance match so neither the
- * validator nor the schema layer has to care.
- */
+import {
+  RELATION_OPTIONS_LIMIT,
+  type DataSource,
+  type FilterValue,
+  type ListParams,
+  type Page,
+  type RelationLookupOptions,
+  type RelationOption,
+} from './types.ts'
 
 /**
  * Each callback runs inside its own grouped `where`, so an `orWhere` in the
@@ -38,6 +40,11 @@ function applyFilters(
   }
 }
 
+/**
+ * VineJS validators emit JS Date instances; Lucid dateTime columns expect
+ * luxon DateTime. The source owns this impedance match so neither the
+ * validator nor the schema layer has to care.
+ */
 function coerceDates(input: Record<string, unknown>): Record<string, unknown> {
   const coerced: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(input)) {
@@ -51,6 +58,12 @@ export interface RelationSourceConfig {
   model: () => LucidModel
   /** Model property used as the option label */
   labelColumn: string
+  /**
+   * Primary key type. Defaults to `integer` (Lucid increments). A string
+   * key skips the integer shape check. `_none` is reserved, so
+   * `.emptyOption()` is rejected for string keys.
+   */
+  keyType?: 'integer' | 'string'
 }
 
 export interface LucidSourceConfig {
@@ -116,20 +129,23 @@ export class LucidSource<M extends LucidModel> implements DataSource<InstanceTyp
     await row.delete()
   }
 
-  /** Search options for a relation-select — SQL whereILike, never a join */
-  async options(field: string, query: string): Promise<RelationOption[]> {
+  /** Search options for a relation-select or relation filter — SQL whereILike, never a join */
+  async options(field: string, query: string, opts?: RelationLookupOptions): Promise<RelationOption[]> {
     const relation = this.relationConfig(field)
     const relatedModel = relation.model()
 
-    const rows = await relatedModel
-      .query()
-      .if(query, (builder) => builder.whereILike(relation.labelColumn, `%${query}%`))
+    // `.if()` treats a function as the condition and calls it with no
+    // arguments, so a scope callback has to be applied directly.
+    const builder = relatedModel.query()
+    if (opts?.scope) opts.scope(builder)
+    const rows = await builder
+      .if(query, (inner) => inner.whereILike(relation.labelColumn, `%${query}%`))
       .orderBy(relation.labelColumn, 'asc')
-      .limit(20)
+      .limit(opts?.limit ?? RELATION_OPTIONS_LIMIT)
 
     return rows.map((row) => ({
       value: row.$primaryKeyValue,
-      label: String((row as unknown as Record<string, unknown>)[relation.labelColumn] ?? row.$primaryKeyValue),
+      label: this.rowLabel(row, relation, opts?.label),
     }))
   }
 
@@ -138,7 +154,54 @@ export class LucidSource<M extends LucidModel> implements DataSource<InstanceTyp
     const relation = this.relationConfig(field)
     const row = await relation.model().find(value as string | number)
     if (!row) return null
-    return String((row as unknown as Record<string, unknown>)[relation.labelColumn] ?? row.$primaryKeyValue)
+    return this.rowLabel(row, relation)
+  }
+
+  /**
+   * One `whereIn` for every selected id. Rows the scope excludes are
+   * absent from the map, and the caller drops those ids.
+   */
+  async optionLabels(
+    field: string,
+    values: string[],
+    opts?: RelationLookupOptions
+  ): Promise<Map<string, string>> {
+    const labels = new Map<string, string>()
+    if (values.length === 0) return labels
+
+    const relation = this.relationConfig(field)
+    const relatedModel = relation.model()
+    const ids =
+      (relation.keyType ?? 'integer') === 'integer' ? values.map((value) => Number(value)) : values
+
+    const builder = relatedModel.query().whereIn(relatedModel.primaryKey, ids)
+    if (opts?.scope) opts.scope(builder)
+    const rows = await builder
+
+    for (const row of rows) {
+      const id = row.$primaryKeyValue
+      if (id === null || id === undefined) continue
+      labels.set(String(id), this.rowLabel(row, relation, opts?.label))
+    }
+    return labels
+  }
+
+  hasRelation(field: string): boolean {
+    return Boolean(this.config.relations?.[field])
+  }
+
+  relationKeyType(field: string): 'integer' | 'string' {
+    return this.config.relations?.[field]?.keyType ?? 'integer'
+  }
+
+  private rowLabel(
+    row: { $primaryKeyValue?: unknown },
+    relation: RelationSourceConfig,
+    label?: RelationLookupOptions['label']
+  ): string {
+    if (label) return label(row)
+    const record = row as unknown as Record<string, unknown>
+    return String(record[relation.labelColumn] ?? row.$primaryKeyValue ?? '')
   }
 
   private relationConfig(field: string): RelationSourceConfig {

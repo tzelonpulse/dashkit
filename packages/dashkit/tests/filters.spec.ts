@@ -266,7 +266,7 @@ test.group('filter definition', () => {
     const featured = filter.ternary('featured', { trueLabel: 'Featured' })
     assert.throws(
       () => featured.multiple(),
-      /Filter "featured": \.multiple\(\) only applies to select filters/
+      /Filter "featured": \.multiple\(\) only applies to select and relation filters/
     )
     assert.throws(
       () => featured.default('yes' as never),

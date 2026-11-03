@@ -3,6 +3,8 @@ import { normalize } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { HttpContext } from '@adonisjs/core/http'
 import { rawFilterBag } from '../filters.ts'
+import { RELATION_OPTIONS_LIMIT, type DataSource, type RelationLookupOptions } from '../data_source/types.ts'
+import type { ResourceDefinition } from '../define_resource.ts'
 // Type-only side effect: applies the HttpRequest.validateUsing augmentation
 import type {} from '@adonisjs/core/providers/vinejs_provider'
 import type { ActionResult, ToastSpec } from '../actions.ts'
@@ -167,22 +169,55 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
   })
 }
 
-export async function handleRelationOptions(ctx: HttpContext, registry: DashkitRegistry) {
-  const resource = registry.get(ctx.params.resource)
-  if (!(await ensureAuthorized(ctx, resource, 'viewAny'))) return
-
-  if (!resource.source.options) {
+/**
+ * Form fields and relation filters can share a key and still scope their
+ * options differently, so each route reads its own definition and then
+ * calls this.
+ */
+async function respondWithRelationOptions(
+  ctx: HttpContext,
+  resource: ResourceDefinition,
+  field: string,
+  opts?: RelationLookupOptions
+) {
+  const source: DataSource = resource.source
+  if (!source.options) {
     return ctx.response.badRequest({
       message: `Resource "${resource.name}" source does not implement options()`,
     })
   }
 
-  const options = await resource.source.options(
-    ctx.params.field,
-    String(ctx.request.input('q', ''))
-  )
-
+  const options = await source.options(field, String(ctx.request.input('q', '')), {
+    ...opts,
+    limit: RELATION_OPTIONS_LIMIT,
+  })
   return ctx.response.json(options)
+}
+
+export async function handleRelationOptions(ctx: HttpContext, registry: DashkitRegistry) {
+  const resource = registry.get(ctx.params.resource)
+  if (!(await ensureAuthorized(ctx, resource, 'viewAny'))) return
+  return respondWithRelationOptions(ctx, resource, ctx.params.field)
+}
+
+/** Options for one relation filter, using that filter's scope and label. */
+export async function handleFilterRelationOptions(ctx: HttpContext, registry: DashkitRegistry) {
+  const resource = registry.get(ctx.params.resource)
+  if (!(await ensureAuthorized(ctx, resource, 'viewAny'))) return
+
+  const def = (resource.filters?.() ?? []).find(
+    (item) => item.type === 'relation' && item.key === ctx.params.key
+  )
+  if (!def) {
+    return ctx.response.notFound({
+      message: `Unknown relation filter "${ctx.params.key}" on resource "${resource.name}"`,
+    })
+  }
+
+  return respondWithRelationOptions(ctx, resource, def.key, {
+    ...(def.optionsQueryFn ? { scope: def.optionsQueryFn } : {}),
+    ...(def.optionLabelFn ? { label: def.optionLabelFn } : {}),
+  })
 }
 
 export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {

@@ -207,4 +207,45 @@ test.group('ApiSource', (group) => {
     const options = await source.options('relatedId', 'ke')
     assert.deepEqual(options[0], { value: 1, label: 'Keyboard' })
   })
+
+  test('forwards relation values, including _none, and ignores lookup options', async ({
+    assert,
+  }) => {
+    const api = makeApi()
+    server = api.server
+    const source = new ApiSource(await listen(server))
+    let scoped = false
+
+    await source.list({
+      page: 1,
+      perPage: 10,
+      filters: { authorId: ['_none', '7', '9'] },
+    })
+
+    await source.options('authorId', 'dan', {
+      scope: () => {
+        scoped = true
+      },
+      label: () => 'unused',
+      limit: 5,
+    })
+
+    const urls = api.requests.map((request) => decodeURIComponent(request.url))
+    const listed = urls.find((url) => url.includes('authorId[]='))
+    assert.exists(listed)
+    assert.include(listed!, 'authorId[]=_none')
+    assert.include(listed!, 'authorId[]=7')
+    assert.include(listed!, 'authorId[]=9')
+    const lookup = urls.find((url) => url.includes('/products/rel/authorId'))
+    assert.exists(lookup)
+    assert.include(lookup!, 'q=dan')
+    assert.notInclude(lookup!, 'limit=')
+    assert.isFalse(scoped)
+    assert.isFalse(source.hasRelation('authorId'))
+    assert.isTrue(
+      new ApiSource('http://example.test/products', { relations: { authorId: {} } }).hasRelation(
+        'authorId'
+      )
+    )
+  })
 })

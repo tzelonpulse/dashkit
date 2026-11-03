@@ -2,8 +2,7 @@ import type { ActionDef } from './actions.ts'
 import type { AuthorizeHook } from './authorization.ts'
 import type { ColumnDef } from './columns.ts'
 import type { DataSource } from './data_source/types.ts'
-import { ApiSource } from './data_source/api_source.ts'
-import { assertResourceFilters, type FilterDef } from './filters.ts'
+import { assertResourceFilters, stampRelationFilters, type FilterDef } from './filters.ts'
 import type { FormDef } from './fields.ts'
 import type { RelationDef } from './relations.ts'
 import type { IntrospectableValidator } from './schema/hints.ts'
@@ -62,9 +61,13 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
 export function defineResource<T = Record<string, unknown>>(
   config: ResourceConfig<T>
 ): ResourceDefinition<T> {
-  // Validate on the way in. A throw leaves every filter definition as the
-  // failing call left it — defineResource does not rewrite them.
-  assertResourceFilters(config.filters?.() ?? [], config.source instanceof ApiSource)
+  // `filters()` builds new definitions on every read. Stamp the relation
+  // key type each time, and validate once up front. A throw leaves every
+  // filter as the failing call left it — defineResource does not rewrite them.
+  const filters = config.filters
+    ? () => stampRelationFilters(config.filters!(), config.source)
+    : undefined
+  assertResourceFilters(filters?.() ?? [], config.source)
 
   return {
     name: config.name,
@@ -73,7 +76,7 @@ export function defineResource<T = Record<string, unknown>>(
     validator: normalizeValidator(config.validator),
     form: config.form,
     table: config.table,
-    filters: config.filters,
+    filters,
     actions: config.actions,
     relations: config.relations,
     nav: config.nav,

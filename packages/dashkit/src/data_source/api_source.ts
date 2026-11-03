@@ -1,4 +1,11 @@
-import type { DataSource, FilterValue, ListParams, Page, RelationOption } from './types.ts'
+import type {
+  DataSource,
+  FilterValue,
+  ListParams,
+  Page,
+  RelationLookupOptions,
+  RelationOption,
+} from './types.ts'
 
 /**
  * API-backed DataSource — same contract as LucidSource, different guts (§2.5.3).
@@ -11,12 +18,26 @@ import type { DataSource, FilterValue, ListParams, Page, RelationOption } from '
  *   DELETE base/:id
  *   GET    base/rel/:field?q           → { items: [{ value, label }] }
  *
+ * Relation filters forward their values, including the reserved `_none`
+ * token (`authorId=_none` or `authorId[]=_none`). `options` still calls
+ * `/rel/:field` and ignores scope and label callbacks — those are Lucid-only.
+ *
  * Real cross-dataset pagination: `total` comes from the upstream, so the
  * table paginates the WHOLE source — the thing Sushi-style emulation broke.
  */
+export interface ApiRelationConfig {
+  /** Primary key type. Defaults to integer. `_none` is reserved. */
+  keyType?: 'integer' | 'string'
+}
+
 export interface ApiSourceConfig {
   /** Extra headers on every request (auth tokens etc.) */
   headers?: Record<string, string>
+  /**
+   * Keys the upstream `GET base/rel/:field` endpoint can look up.
+   * A relation filter whose key is missing here fails at defineResource.
+   */
+  relations?: Record<string, ApiRelationConfig>
 }
 
 /**
@@ -94,12 +115,24 @@ export class ApiSource implements DataSource {
     await this.request(`${this.base}/${id}`, { method: 'DELETE' })
   }
 
-  /** relation-select options — the upstream does the lookup it can do (§8.2) */
-  async options(field: string, query: string): Promise<RelationOption[]> {
+  /**
+   * relation-select and relation-filter options. The upstream does the
+   * lookup (§8.2). Scope and label callbacks are Lucid-only, so `opts`
+   * is ignored on purpose.
+   */
+  async options(field: string, query: string, _opts?: RelationLookupOptions): Promise<RelationOption[]> {
     const url = new URL(`${this.base}/rel/${field}`)
     if (query) url.searchParams.set('q', query)
     const payload = await this.request(url.toString())
     return (payload.items ?? []) as RelationOption[]
+  }
+
+  hasRelation(field: string): boolean {
+    return Boolean(this.config.relations?.[field])
+  }
+
+  relationKeyType(field: string): 'integer' | 'string' {
+    return this.config.relations?.[field]?.keyType ?? 'integer'
   }
 
   private async request(
