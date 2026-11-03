@@ -5,11 +5,15 @@ The deliberate difference from Filament: **the data source is an interface, not 
 ## The contract
 
 ```ts
+type FilterValue = string | string[] | boolean
+
 interface ListParams {
   page: number
   perPage: number
   sort?: { key: string; dir: 'asc' | 'desc' }
   filters?: Record<string, unknown>   // intent — each source interprets
+  // .query() callbacks, keyed by filter. Lucid runs them; an API ignores them.
+  filterQueries?: Record<string, (query: unknown, value: FilterValue) => void>
   search?: string
 }
 
@@ -45,7 +49,7 @@ new LucidSource(Post, {
 })
 ```
 
-- `list`: search → `whereILike` over `searchable`; filters → `where(key, value)`; sort → `orderBy`; pagination via Lucid's `paginate` (typed totals).
+- `list`: search → `whereILike` over `searchable`; filters → `where` for a string or boolean and `whereIn` for an array, unless `filterQueries[key]` is set. Each callback runs inside `query.where((sub) => fn(sub, value))`, so an `orWhere` stays in that group. Sort → `orderBy`; pagination via Lucid's `paginate` (typed totals).
 - Dates: VineJS validators emit JS `Date`; Lucid dateTime columns want luxon `DateTime` — LucidSource coerces on create/update, so neither validators nor models need glue.
 - <a name="relations"></a>`relations`: powers `field.relation(key)` — `options` runs `whereILike` on the related model's `labelColumn` (limit 20, no N+1, never a join), `optionLabel` resolves the current value's display name at schema-build time. The `model` reference is lazy (`() => User`) to dodge circular imports.
 
@@ -66,7 +70,7 @@ DELETE base/:id
 GET    base/rel/:field?q           → { items: [{ value, label }] }   (only if relations are used)
 ```
 
-Filters forward as plain query params (`?category=kitchen`) — name filter keys to avoid the reserved `skip/limit/q/sort/dir`. `total` from the upstream gives real whole-dataset pagination. `apps/api-example` is a complete reference upstream.
+Filters forward as query params. A string is `category=kitchen`. A boolean is `featured=true` or `featured=false`. An array is repeated `category[]` params, added with `append` so values are not overwritten. `.query()` callbacks are ignored: the upstream only sees the value. `defineResource` throws when an ApiSource filter key is `skip`, `limit`, `q`, `sort`, or `dir`. `total` from the upstream gives real whole-dataset pagination. `apps/api-example` is a complete reference upstream (it honors `category`, repeated `category[]`, and `featured=true|false`).
 
 ## Writing your own
 

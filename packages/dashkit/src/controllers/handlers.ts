@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs'
 import { normalize } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { HttpContext } from '@adonisjs/core/http'
+import { rawFilterBag } from '../filters.ts'
 // Type-only side effect: applies the HttpRequest.validateUsing augmentation
 import type {} from '@adonisjs/core/providers/vinejs_provider'
 import type { ActionResult, ToastSpec } from '../actions.ts'
@@ -190,23 +191,14 @@ export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
   const qs = ctx.request.qs()
 
   const dir = qs.dir === 'desc' ? 'desc' : 'asc'
-  // ?filter[status]=draft parses to qs.filter = { status: 'draft' }
-  const appliedFilters =
-    qs.filter && typeof qs.filter === 'object'
-      ? Object.fromEntries(
-          Object.entries(qs.filter as Record<string, unknown>).map(([key, value]) => [
-            key,
-            String(value),
-          ])
-        )
-      : null
+  // Raw qs.filter, including arrays and empty strings. buildTable parses it.
 
   const table = await buildTable(resource, {
     page: Math.max(1, Number(qs.page) || 1),
     perPage: Math.min(100, Number(qs.perPage) || 15),
     sort: typeof qs.sort === 'string' && qs.sort !== '' ? { key: qs.sort, dir } : null,
     search: typeof qs.q === 'string' && qs.q !== '' ? qs.q : null,
-    filters: appliedFilters,
+    filters: rawFilterBag(qs.filter),
     prefix: registry.prefix,
     can: canFor(resource, ctx),
     http: ctx,

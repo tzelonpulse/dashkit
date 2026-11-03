@@ -54,7 +54,7 @@ export default defineResource<Comment>({
     column('status').badge(),
     column('createdAt').label('Created').dateTime().sortable(),
   ],
-  filters: () => [filter.select('status').options(statusOptions)],
+  filters: () => [filter.select('status').options(statusOptions).multiple()],
   actions: () => [
     action<Comment>('approve')
       .label('Approve')

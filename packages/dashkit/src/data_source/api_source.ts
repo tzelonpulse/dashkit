@@ -1,4 +1,4 @@
-import type { DataSource, ListParams, Page, RelationOption } from './types.ts'
+import type { DataSource, FilterValue, ListParams, Page, RelationOption } from './types.ts'
 
 /**
  * API-backed DataSource — same contract as LucidSource, different guts (§2.5.3).
@@ -19,6 +19,28 @@ export interface ApiSourceConfig {
   headers?: Record<string, string>
 }
 
+/**
+ * Booleans are `true` / `false`. Arrays are repeated `key[]` params via
+ * `append`, so a later value does not replace an earlier one.
+ */
+function appendFilters(url: URL, filters: Record<string, unknown> | undefined) {
+  for (const [key, value] of Object.entries(filters ?? {})) {
+    if (value === undefined || value === null || value === '') continue
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item === undefined || item === null || item === '') continue
+        url.searchParams.append(`${key}[]`, String(item))
+      }
+      continue
+    }
+    if (typeof value === 'boolean') {
+      url.searchParams.append(key, value ? 'true' : 'false')
+      continue
+    }
+    url.searchParams.append(key, String(value as Exclude<FilterValue, boolean | string[]>))
+  }
+}
+
 export class ApiSource implements DataSource {
   constructor(
     private base: string,
@@ -35,11 +57,10 @@ export class ApiSource implements DataSource {
       url.searchParams.set('sort', sort.key)
       url.searchParams.set('dir', sort.dir)
     }
-    // filters are intent: forwarded as plain query params for the upstream
-    // to interpret (avoid filter keys colliding with skip/limit/q/sort/dir)
-    for (const [key, value] of Object.entries(filters ?? {})) {
-      if (value !== undefined && value !== null) url.searchParams.set(key, String(value))
-    }
+    // `.query()` callbacks are Lucid-only. Values are forwarded for the
+    // upstream to interpret. defineResource rejects filter keys that collide
+    // with skip, limit, q, sort, or dir.
+    appendFilters(url, filters)
 
     const payload = await this.request(url.toString())
     return {

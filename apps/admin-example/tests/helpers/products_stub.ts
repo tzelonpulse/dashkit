@@ -42,6 +42,7 @@ interface ProductRow {
   /** Decimal as a string, the shape pg/mysql and this stub both send. */
   price: string
   stock: number
+  featured: boolean
   createdAt: string
   updatedAt: string
 }
@@ -55,6 +56,7 @@ function seedRows(): ProductRow[] {
     category: CATEGORIES[index % CATEGORIES.length],
     price: index === 0 ? '1234.50' : (19.5 + index).toFixed(2),
     stock: index === 0 ? 1234 : index + 1,
+    featured: index % 5 === 0,
     createdAt,
     updatedAt: createdAt,
   }))
@@ -78,10 +80,18 @@ export function startProductsStub(): Promise<{ url: string; close: () => Promise
 
     if (req.method === 'GET' && url.pathname === '/products') {
       const q = url.searchParams.get('q')?.toLowerCase()
-      const category = url.searchParams.get('category')
+      const categories = url.searchParams.getAll('category[]')
+      const category = categories.length > 0 ? null : url.searchParams.get('category')
+      const featured = url.searchParams.get('featured')
       let filtered = rows
       if (q) filtered = filtered.filter((row) => row.name.toLowerCase().includes(q))
-      if (category) filtered = filtered.filter((row) => row.category === category)
+      if (categories.length > 0) {
+        filtered = filtered.filter((row) => categories.includes(row.category))
+      } else if (category) {
+        filtered = filtered.filter((row) => row.category === category)
+      }
+      if (featured === 'true') filtered = filtered.filter((row) => row.featured)
+      else if (featured === 'false') filtered = filtered.filter((row) => !row.featured)
 
       const sort = url.searchParams.get('sort')
       const dir = url.searchParams.get('dir') === 'desc' ? -1 : 1
@@ -121,6 +131,7 @@ export function startProductsStub(): Promise<{ url: string; close: () => Promise
             category: (payload.category ?? 'toys') as ProductRow['category'],
             price: payload.price ?? '0.00',
             stock: payload.stock ?? 0,
+            featured: Boolean(payload.featured),
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           }

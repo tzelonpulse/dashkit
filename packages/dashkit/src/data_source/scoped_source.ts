@@ -14,10 +14,19 @@ export class ScopedSource<T> implements DataSource<T> {
   ) {}
 
   list(params: ListParams): Promise<Page<T>> {
-    return this.inner.list({
+    // The foreign key is a plain value. Drop a callback on that key so a
+    // child filter cannot replace the owner scope.
+    const filterQueries = params.filterQueries ? { ...params.filterQueries } : undefined
+    if (filterQueries) delete filterQueries[this.foreignKey]
+
+    const next: ListParams = {
       ...params,
       filters: { ...params.filters, [this.foreignKey]: this.ownerId },
-    })
+    }
+    if (filterQueries && Object.keys(filterQueries).length > 0) next.filterQueries = filterQueries
+    else delete next.filterQueries
+
+    return this.inner.list(next)
   }
 
   async find(id: string | number): Promise<T | null> {

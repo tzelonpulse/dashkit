@@ -18,7 +18,7 @@
 | Validation | Per-field Laravel rules + frontend hints ([Validation](https://filamentphp.com/docs/5.x/forms/validation)) | **Has** (VineJS authority + derived client hints) — different mechanism, see §4 |
 | Layout components | Grid, Flex, Fieldset, Section, Tabs, Wizard, Callout, responsive/container queries ([Layouts](https://filamentphp.com/docs/5.x/schemas/layouts)) | **Partial** — `section` (card, columns) + per-field `span` only |
 | Table columns | 8 built-in types + custom; sortable/searchable/toggleable/tooltips/alignment ([Columns](https://filamentphp.com/docs/5.x/tables/columns/overview)) | **Partial** — `text`, `badge`, `datetime`; server sort/search/pagination |
-| Table filters | Checkbox, select, ternary, trashed, query-builder, custom form ([Filters](https://filamentphp.com/docs/5.x/tables/filters/overview)) | **Missing** |
+| Table filters | Checkbox, select, ternary, trashed, query-builder, custom form ([Filters](https://filamentphp.com/docs/5.x/tables/filters/overview)) | **Partial** — select, multi-select, ternary, `.query()`, `.default()`, chips, and reset. Not checkbox, trashed (#12), query-builder, layouts, or session persistence |
 | Bulk actions / record selection | Full suite incl. chunking, per-record auth ([Table actions](https://filamentphp.com/docs/5.x/tables/actions)) | **Missing** |
 | Row grouping | [Grouping](https://filamentphp.com/docs/5.x/tables/grouping) | **Missing** |
 | Column summaries | Sum/avg/count/range/custom ([Summaries](https://filamentphp.com/docs/5.x/tables/summaries)) | **Missing** |

@@ -26,8 +26,20 @@ export default class ProductsController {
 
     const query = Product.query()
     if (q) query.whereILike('name', `%${q}%`)
-    const category = String(request.input('category', ''))
-    if (category) query.where('category', category)
+
+    const rawCategory = request.qs().category
+    const categories = Array.isArray(rawCategory)
+      ? rawCategory.map(String).filter((value) => value !== '')
+      : typeof rawCategory === 'string' && rawCategory !== ''
+        ? [rawCategory]
+        : []
+    if (categories.length === 1) query.where('category', categories[0])
+    else if (categories.length > 1) query.whereIn('category', categories)
+
+    const featured = String(request.input('featured', ''))
+    if (featured === 'true') query.where('featured', true)
+    else if (featured === 'false') query.where('featured', false)
+
     if (sort && SORTABLE.has(sort)) query.orderBy(sort, dir)
 
     const [items, total] = await Promise.all([

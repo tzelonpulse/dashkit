@@ -133,6 +133,42 @@ test.group('ApiSource', (group) => {
     assert.include(listRequest!.url, 'dir=desc')
   })
 
+  test('forwards ternary and multi-select values and ignores query callbacks', async ({
+    assert,
+  }) => {
+    const api = makeApi()
+    server = api.server
+    const source = new ApiSource(await listen(server))
+    let called = false
+
+    await source.list({
+      page: 1,
+      perPage: 10,
+      filters: { featured: true, category: ['electronics', 'toys'] },
+      filterQueries: {
+        featured: () => {
+          called = true
+        },
+      },
+    })
+
+    await source.list({
+      page: 1,
+      perPage: 10,
+      filters: { featured: false },
+    })
+
+    const urls = api.requests.map((request) => decodeURIComponent(request.url))
+    const multi = urls.find((url) => url.includes('category[]='))
+    assert.exists(multi)
+    assert.include(multi!, 'featured=true')
+    assert.include(multi!, 'category[]=electronics')
+    assert.include(multi!, 'category[]=toys')
+    assert.equal(multi!.split('category[]=').length - 1, 2)
+    assert.include(urls[1], 'featured=false')
+    assert.isFalse(called)
+  })
+
   test('find returns the row, and null on 404', async ({ assert }) => {
     const api = makeApi()
     server = api.server

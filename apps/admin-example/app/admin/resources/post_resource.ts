@@ -21,6 +21,19 @@ const statusOptions = [
   { value: 'published', label: 'Published' },
 ]
 
+const visibilityOptions = [
+  { value: 'public', label: 'Public' },
+  { value: 'members', label: 'Members only' },
+  { value: 'private', label: 'Private' },
+]
+
+const tagOptions = [
+  { value: 'news', label: 'News' },
+  { value: 'tips', label: 'Tips' },
+  { value: 'release', label: 'Release' },
+  { value: 'deep-dive', label: 'Deep dive' },
+]
+
 const blockTypeOptions = [
   { value: 'quote', label: 'Quote' },
   { value: 'image', label: 'Image' },
@@ -59,11 +72,7 @@ export default defineResource({
     section('Settings', { columns: 2 }, [
       field.toggle('featured'),
       field.checkbox('allowComments').label('Allow comments'),
-      field.radio('visibility').options([
-        { value: 'public', label: 'Public' },
-        { value: 'members', label: 'Members only' },
-        { value: 'private', label: 'Private' },
-      ]),
+      field.radio('visibility').options(visibilityOptions),
       field.checkboxList('tags').options([
         { value: 'news', label: 'News' },
         { value: 'tips', label: 'Tips' },
@@ -95,7 +104,18 @@ export default defineResource({
     column('price').money('USD'),
     column('publishedAt').label('Published at').dateTime().sortable(),
   ],
-  filters: () => [filter.select('status').options(statusOptions)],
+  filters: () => [
+    filter.select('status').options(statusOptions).multiple(),
+    filter.ternary('featured', { trueLabel: 'Featured', falseLabel: 'Not featured' }),
+    filter
+      .select('tag')
+      .label('Tag')
+      .options(tagOptions)
+      .query((query, value) => {
+        query.whereLike('tags', `%${value}%`)
+      }),
+    filter.select('visibility').options(visibilityOptions).default('public'),
+  ],
   relations: () => [relation.hasMany('comments', 'postId').label('Comments')],
   actions: () => [
     action<Post>('delete')

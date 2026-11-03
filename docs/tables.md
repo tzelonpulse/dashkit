@@ -94,18 +94,43 @@ Only columns whose kind is `image` are rewritten, and the key list is computed o
 
 ## Filters
 
+Filters are declared inline on the resource. Filament 5 has no `make:filament-filter` command (filters live in the table definition; the v5 file-generation list has no filter class generator), so dashkit has no `make:dashkit:filter` command either.
+
 ```ts
 import { filter } from 'dashkit'
 
 filters: () => [
-  filter.select('status').options([
-    { value: 'draft', label: 'Draft' },
-    { value: 'published', label: 'Published' },
-  ]),
+  filter.select('status').options(statusOptions).multiple(),
+  filter.ternary('featured', { trueLabel: 'Featured', falseLabel: 'Not featured' }),
+  filter
+    .select('tag')
+    .options(tagOptions)
+    .query((query, value) => {
+      query.whereLike('tags', `%${value}%`)
+    }),
+  filter.select('visibility').options(visibilityOptions).default('public'),
 ]
 ```
 
-Each filter renders a labeled select beside the search box ("Status: All ▾"). Applied values travel as `?filter[status]=draft` (bracket notation — namespaced so filter keys can't collide with `page`/`sort`/`q`), are validated against the declared filters, and reach the source as `ListParams.filters` — intent for the source to interpret (Lucid → `where`, API → upstream query params).
+| Chainable | Effect |
+|---|---|
+| `.label('…')` | control label (default: humanized key) |
+| `.options([...])` | static options for a select. Unknown values are dropped |
+| `.multiple()` | select only. Value becomes `string[]` (`whereIn`, capped at 50) |
+| `.query((query, value) => …)` | Lucid callback instead of the default `where` / `whereIn`. Typed with the filter's value |
+| `.default(value)` | used when the URL has no `filter[key]`. Must match the filter's value type and options |
+
+`.multiple()` and `.default()` throw when the filter is defined if the type does not match, and the definition is left as it was. A bare `filter.ternary('featured')` uses the labels Yes, No, and All. Duplicate keys in one resource throw from `defineResource`. On an `ApiSource`, a key of `skip`, `limit`, `q`, `sort`, or `dir` throws there too.
+
+Applied values travel as `?filter[status][]=draft&filter[status][]=published` and `?filter[featured]=true` (bracket notation — namespaced so filter keys can't collide with `page` / `sort` / `q`). One parser, `parseFilterInput`, serves the index and embedded relation tables. It keeps only declared keys, accepts a string, an array, or an index-object, and coerces per type. A ternary maps `'true'` and `'false'` to a boolean and drops anything else.
+
+**Absent vs cleared.** No `filter[key]` in the URL means the default applies, and its chip shows. `filter[key]=` (present but empty) means the user cleared it, so the default stays off. The echo uses `''` for that key so the next visit can send it again. Removing a chip for a filter that has a default writes the empty value. **Reset filters** removes every `filter[...]` param, which brings the defaults back.
+
+Chips render under the toolbar from `table.filters` plus the labels in `meta.filters`. One chip per active filter (a multi-select lists every selected label on that one chip). Changing a filter returns to page 1. The same helper builds the query for the index and for relation tables (namespaced under `rel`).
+
+Every filter composes into the single list query. There is no extra round trip per filter. Relation tab badges stay the unfiltered count for that owner; filtering the active table does not add a count query per tab.
+
+LucidSource applies a `.query()` callback inside its own `where` group, so an `orWhere` cannot leak into search, the owner scope, or another filter. Without a callback it uses `where` for a string or boolean and `whereIn` for an array. ApiSource ignores `.query()` and forwards the value: booleans as `true` / `false`, arrays as repeated `key[]` params. That limit is the point of the data-source seam — an HTTP API has no query builder to hand the callback.
 
 ## Row actions & bulk selection
 
