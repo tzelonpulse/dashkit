@@ -13,3 +13,6 @@ apps/*/tmp/*
 
 # env
 .env
+
+# oxlint probes copied by lint_rules.spec.ts; a killed run must not commit them
+lint_probe_*
