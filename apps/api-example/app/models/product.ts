@@ -14,6 +14,13 @@ export default class Product extends BaseModel {
   @column()
   declare category: 'electronics' | 'kitchen' | 'toys'
 
+  /** Decimal stored as text so JSON matches the pg/mysql string form. */
+  @column()
+  declare price: string | null
+
+  @column()
+  declare stock: number
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 

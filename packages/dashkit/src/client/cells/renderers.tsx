@@ -1,0 +1,132 @@
+import type { ReactNode } from 'react'
+import type { ColumnKind } from '../../columns.ts'
+import {
+  booleanCellLabel,
+  formatMoneyValue,
+  formatNumberValue,
+} from '../../column_format.ts'
+import { Badge } from '../ui/badge'
+import type { TableColumn } from '../types'
+import { COLUMN_ICONS } from './icons'
+import {
+  columnColorBadgeVariant,
+  columnColorClassName,
+  UNMAPPED_BADGE_VARIANT,
+} from './colors'
+
+export type CellRendererProps<K extends ColumnKind> = {
+  column: Extract<TableColumn, { kind: K }>
+  value: unknown
+}
+
+export type CellRenderer<K extends ColumnKind> = (props: CellRendererProps<K>) => ReactNode
+
+function EmptyValue() {
+  return <span className="text-muted-foreground">—</span>
+}
+
+function isEmpty(value: unknown): boolean {
+  return value === null || value === undefined
+}
+
+const textCell: CellRenderer<'text'> = ({ value }) => {
+  if (isEmpty(value)) return <EmptyValue />
+  return <span>{String(value)}</span>
+}
+
+const badgeCell: CellRenderer<'badge'> = ({ column, value }) => {
+  if (isEmpty(value)) return <EmptyValue />
+  const color = column.format?.colors?.[String(value)]
+  const variant = color ? columnColorBadgeVariant[color] : UNMAPPED_BADGE_VARIANT
+  return <Badge variant={variant}>{String(value)}</Badge>
+}
+
+const datetimeCell: CellRenderer<'datetime'> = ({ value }) => {
+  if (isEmpty(value)) return <EmptyValue />
+  return <span>{new Date(String(value)).toLocaleString()}</span>
+}
+
+const booleanCell: CellRenderer<'boolean'> = ({ value }) => {
+  if (isEmpty(value)) return <EmptyValue />
+  const label = booleanCellLabel(value)
+  if (label === null) return <span>{String(value)}</span>
+  const yes = label === 'Yes'
+  const Icon = yes ? COLUMN_ICONS.check : COLUMN_ICONS.x
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      className={yes ? 'inline-flex text-success' : 'inline-flex text-destructive'}
+    >
+      <Icon className="size-4" aria-hidden="true" />
+    </span>
+  )
+}
+
+const numberCell: CellRenderer<'number'> = ({ column, value }) => {
+  if (isEmpty(value)) return <EmptyValue />
+  return <span>{formatNumberValue(value, column.format)}</span>
+}
+
+const moneyCell: CellRenderer<'money'> = ({ column, value }) => {
+  if (isEmpty(value)) return <EmptyValue />
+  return <span>{formatMoneyValue(value, column.format)}</span>
+}
+
+const iconCell: CellRenderer<'icon'> = ({ column, value }) => {
+  if (isEmpty(value)) return <EmptyValue />
+  const name = column.format.map[String(value)]
+  const Icon = name ? COLUMN_ICONS[name] : undefined
+  if (!Icon) return <span>{String(value)}</span>
+  const color = column.format.colors?.[String(value)]
+  return (
+    <span
+      role="img"
+      aria-label={String(value)}
+      className={color ? `inline-flex ${columnColorClassName[color]}` : 'inline-flex'}
+    >
+      <Icon className="size-4" aria-hidden="true" />
+    </span>
+  )
+}
+
+const imageCell: CellRenderer<'image'> = ({ column, value }) => {
+  if (isEmpty(value) || value === '') return <EmptyValue />
+  const { size, rounded } = column.format
+  return (
+    <img
+      src={String(value)}
+      alt={column.label}
+      width={size}
+      height={size}
+      className={rounded ? 'rounded-full object-cover' : 'rounded-md object-cover'}
+      style={{ width: size, height: size }}
+    />
+  )
+}
+
+/**
+ * Lookup of cell renderers, one per `ColumnKind`. Custom cells (#16) plug
+ * in here. `ResourceTable` only indexes this map — it does not grow a
+ * switch of its own.
+ */
+export const cellRenderers: { [K in ColumnKind]: CellRenderer<K> } = {
+  text: textCell,
+  badge: badgeCell,
+  datetime: datetimeCell,
+  boolean: booleanCell,
+  number: numberCell,
+  money: moneyCell,
+  icon: iconCell,
+  image: imageCell,
+}
+
+export function renderCell(column: TableColumn, value: unknown): ReactNode {
+  // Correlated union: the entry for `column.kind` expects that variant.
+  // New kinds are added on `cellRenderers`; this lookup stays as it is.
+  const render = cellRenderers[column.kind] as (props: {
+    column: TableColumn
+    value: unknown
+  }) => ReactNode
+  return render({ column, value })
+}

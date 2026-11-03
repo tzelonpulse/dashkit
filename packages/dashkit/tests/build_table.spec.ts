@@ -267,4 +267,182 @@ test.group('buildTable', () => {
     }
     assert.deepEqual(asked, ['view', 'view'])
   })
+
+  test('emits kind and format, and rewrites only image column keys', async ({ assert }) => {
+    interface Row {
+      id: number
+      title: string
+      status: string
+      featured: number
+      price: string
+      stock: string
+      visibility: string
+      coverImage: string | null
+      notes: string
+    }
+
+    const rows: Row[] = [
+      {
+        id: 1,
+        title: 'Hello',
+        status: 'published',
+        featured: 1,
+        price: '1234.50',
+        stock: '8',
+        visibility: 'public',
+        coverImage: 'posts/pixel.png',
+        notes: 'posts/not-an-image.png',
+      },
+      {
+        id: 2,
+        title: 'Remote',
+        status: 'draft',
+        featured: 0,
+        price: '10',
+        stock: '0',
+        visibility: 'private',
+        coverImage: 'https://cdn.example.com/a.png',
+        notes: 'kept',
+      },
+      {
+        id: 3,
+        title: 'Temp',
+        status: 'draft',
+        featured: 0,
+        price: '10',
+        stock: '0',
+        visibility: 'members',
+        coverImage: 'upl_temp',
+        notes: 'kept',
+      },
+      {
+        id: 4,
+        title: 'Root',
+        status: 'draft',
+        featured: 0,
+        price: '10',
+        stock: '0',
+        visibility: 'public',
+        coverImage: '/covers/a.png',
+        notes: 'kept',
+      },
+      {
+        id: 5,
+        title: 'Empty',
+        status: 'draft',
+        featured: 0,
+        price: '10',
+        stock: '0',
+        visibility: 'public',
+        coverImage: null,
+        notes: 'kept',
+      },
+    ]
+
+    const source: DataSource<Row> = {
+      async list(params) {
+        return { rows, total: rows.length, page: params.page, perPage: params.perPage }
+      },
+      async find() {
+        return null
+      },
+      async create() {
+        throw new Error('unused')
+      },
+      async update() {
+        throw new Error('unused')
+      },
+      async delete() {},
+    }
+
+    const resource = defineResource<Row>({
+      name: 'posts',
+      source,
+      transformer: (row) => ({
+        title: row.title,
+        status: row.status,
+        featured: row.featured,
+        price: row.price,
+        stock: row.stock,
+        visibility: row.visibility,
+        coverImage: row.coverImage,
+        notes: row.notes,
+      }),
+      validator: vine.compile(vine.object({})),
+      form: () => [],
+      table: () => [
+        column('title').sortable(),
+        column('status').badge({ colors: { draft: 'gray', published: 'success' } }),
+        column('featured').boolean(),
+        column('price').money('USD'),
+        column('stock').number({ decimals: 0 }),
+        column('visibility').icon({
+          map: { public: 'globe', members: 'users', private: 'lock' },
+          colors: { public: 'success', private: 'danger' },
+        }),
+        column('coverImage').label('Cover').image({ size: 40, rounded: true }),
+        column('notes'),
+        column('createdAt').label('Created').dateTime(),
+      ],
+    })
+
+    const table = await buildTable(resource, { page: 1, perPage: 15, prefix: '/admin/' })
+
+    assert.deepEqual(
+      table.columns.map((col) => ({ key: col.key, kind: col.kind, format: 'format' in col ? col.format : undefined })),
+      [
+        { key: 'title', kind: 'text', format: undefined },
+        {
+          key: 'status',
+          kind: 'badge',
+          format: { colors: { draft: 'gray', published: 'success' } },
+        },
+        { key: 'featured', kind: 'boolean', format: undefined },
+        { key: 'price', kind: 'money', format: { currency: 'USD' } },
+        { key: 'stock', kind: 'number', format: { decimals: 0 } },
+        {
+          key: 'visibility',
+          kind: 'icon',
+          format: {
+            map: { public: 'globe', members: 'users', private: 'lock' },
+            colors: { public: 'success', private: 'danger' },
+          },
+        },
+        { key: 'coverImage', kind: 'image', format: { size: 40, rounded: true } },
+        { key: 'notes', kind: 'text', format: undefined },
+        { key: 'createdAt', kind: 'datetime', format: undefined },
+      ]
+    )
+
+    // text/badge/datetime omit format entirely — same shape as before
+    assert.notProperty(table.columns[0], 'format')
+    assert.notProperty(table.columns[2], 'format')
+    assert.notProperty(table.columns[8], 'format')
+
+    const byTitle = Object.fromEntries(table.rows.map((row) => [row.values.title, row.values]))
+    assert.equal(byTitle.Hello.coverImage, '/admin/files/posts/pixel.png')
+    assert.equal(byTitle.Hello.notes, 'posts/not-an-image.png')
+    assert.equal(byTitle.Hello.price, '1234.50')
+    assert.equal(byTitle.Remote.coverImage, 'https://cdn.example.com/a.png')
+    assert.equal(byTitle.Temp.coverImage, null)
+    assert.equal(byTitle.Root.coverImage, '/covers/a.png')
+    assert.equal(byTitle.Empty.coverImage, null)
+
+    const plainImage = defineResource<Row>({
+      name: 'posts',
+      source,
+      transformer: (row) => ({ coverImage: row.coverImage }),
+      validator: vine.compile(vine.object({})),
+      form: () => [],
+      table: () => [column('coverImage').image()],
+    })
+    const defaults = await buildTable(plainImage, { page: 1, perPage: 15, prefix: '/admin' })
+    assert.deepEqual(defaults.columns[0], {
+      key: 'coverImage',
+      label: 'Cover image',
+      sortable: false,
+      kind: 'image',
+      format: { size: 40, rounded: false },
+    })
+  })
 })

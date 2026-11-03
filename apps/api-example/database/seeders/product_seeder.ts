@@ -17,6 +17,9 @@ export default class extends BaseSeeder {
         name,
         description: `A very fine ${name.toLowerCase()}.`,
         category: CATEGORIES[index % CATEGORIES.length],
+        // Keyboard is the first row. Its price is the money-column fixture.
+        price: index === 0 ? '1234.50' : (19.5 + index).toFixed(2),
+        stock: index === 0 ? 1234 : index + 1,
       }))
     )
   }

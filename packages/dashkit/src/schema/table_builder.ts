@@ -1,9 +1,18 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { ActionDef } from '../actions.ts'
 import type { CanFn } from '../authorization.ts'
+import type { ColumnDef } from '../columns.ts'
+import type {
+  BadgeColumnFormat,
+  IconColumnFormat,
+  ImageColumnFormat,
+  MoneyColumnFormat,
+  NumberColumnFormat,
+} from '../columns.ts'
 import type { DataSource } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { humanize } from '../fields.ts'
+import { resolveFileUrl } from '../files.ts'
 import { isActionAllowed, type ActionAccessContext } from './action_access.ts'
 import { buildActionSpec } from './builder.ts'
 import type { FilterSpec, TableColumn, TableRow, TableSchema } from './table_types.ts'
@@ -44,12 +53,11 @@ export async function buildTable<T>(
   const omit = new Set(options.omitKeys ?? [])
   const columns: TableColumn[] = (resource.table?.() ?? [])
     .filter((def) => !omit.has(def.key))
-    .map((def) => ({
-      key: def.key,
-      label: def.labelText ?? humanize(def.key),
-      sortable: def.isSortable,
-      kind: def.kind,
-    }))
+    .map((def) => toTableColumn(def))
+
+  // Image URL rewrite is per column, not per cell. Relation tables call
+  // this same builder, so they pick the list up with no extra path.
+  const imageKeys = columns.flatMap((column) => (column.kind === 'image' ? [column.key] : []))
 
   // Reject sorts the table never offered — query params are user input
   const sortableKeys = new Set(columns.filter((col) => col.sortable).map((col) => col.key))
@@ -105,7 +113,7 @@ export async function buildTable<T>(
   }
   const rows = await Promise.all(
     result.rows.map((row) =>
-      buildRow(resource, row, rowActionDefs, access, options.readOnly === true)
+      buildRow(resource, row, rowActionDefs, access, options.readOnly === true, imageKeys, prefix)
     )
   )
 
@@ -143,15 +151,65 @@ export async function buildTable<T>(
  * table still asks `can('view', row)` (the View link) and forces update,
  * delete, and the action list off. Otherwise each row's checks run together.
  */
+function toTableColumn(def: ColumnDef): TableColumn {
+  const base = {
+    key: def.key,
+    label: def.labelText ?? humanize(def.key),
+    sortable: def.isSortable,
+  }
+
+  switch (def.kind) {
+    case 'text':
+    case 'datetime':
+    case 'boolean':
+      return { ...base, kind: def.kind }
+    case 'badge': {
+      const format = def.format as BadgeColumnFormat | undefined
+      return format ? { ...base, kind: 'badge', format } : { ...base, kind: 'badge' }
+    }
+    case 'number':
+      return { ...base, kind: 'number', format: (def.format ?? {}) as NumberColumnFormat }
+    case 'money':
+      return { ...base, kind: 'money', format: def.format as MoneyColumnFormat }
+    case 'icon':
+      return { ...base, kind: 'icon', format: def.format as IconColumnFormat }
+    case 'image':
+      return {
+        ...base,
+        kind: 'image',
+        format: (def.format ?? { size: 40, rounded: false }) as ImageColumnFormat,
+      }
+    default: {
+      const exhaustive: never = def.kind
+      return exhaustive
+    }
+  }
+}
+
+function rewriteImageValues(
+  values: Record<string, unknown>,
+  imageKeys: string[],
+  prefix: string
+): Record<string, unknown> {
+  if (imageKeys.length === 0) return values
+  const next = { ...values }
+  for (const key of imageKeys) {
+    if (key in next) next[key] = resolveFileUrl(prefix, next[key])
+  }
+  return next
+}
+
 async function buildRow<T>(
   resource: ResourceDefinition<T>,
   row: T,
   rowActionDefs: ActionDef<T>[],
   access: ActionAccessContext,
-  readOnly: boolean
+  readOnly: boolean,
+  imageKeys: string[],
+  prefix: string
 ): Promise<TableRow> {
   const id = (row as Record<string, unknown>)[resource.idKey] as string | number
-  const values = resource.serialize(row)
+  const values = rewriteImageValues(resource.serialize(row), imageKeys, prefix)
 
   if (readOnly) {
     return {

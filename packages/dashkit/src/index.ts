@@ -44,8 +44,20 @@ export type {
 export { buildForm } from './schema/builder.ts'
 export type { BuildFormOptions } from './schema/builder.ts'
 
-export { column, ColumnDef } from './columns.ts'
-export type { ColumnKind } from './columns.ts'
+export { column, ColumnDef, ICON_NAMES } from './columns.ts'
+export type {
+  BadgeColumnFormat,
+  ColumnColor,
+  ColumnFormat,
+  ColumnKind,
+  IconColumnFormat,
+  IconName,
+  ImageColumnFormat,
+  MoneyColumnFormat,
+  NumberColumnFormat,
+} from './columns.ts'
+export { DEFAULT_COLUMN_LOCALE } from './column_format.ts'
+export { resolveFileUrl } from './files.ts'
 export { filter, FilterDef } from './filters.ts'
 export { relation, RelationDef } from './relations.ts'
 export { ScopedSource } from './data_source/scoped_source.ts'

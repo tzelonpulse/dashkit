@@ -1,4 +1,10 @@
-import type { ColumnKind } from '../columns.ts'
+import type {
+  BadgeColumnFormat,
+  IconColumnFormat,
+  ImageColumnFormat,
+  MoneyColumnFormat,
+  NumberColumnFormat,
+} from '../columns.ts'
 import type { ActionSpec, OptionSpec } from './types.ts'
 
 export interface FilterSpec {
@@ -8,12 +14,27 @@ export interface FilterSpec {
   options: OptionSpec[]
 }
 
-export interface TableColumn {
+interface TableColumnBase {
   key: string
   label: string
   sortable: boolean
-  kind: ColumnKind
 }
+
+/**
+ * Discriminated on `kind`. `text`, `badge`, `datetime`, and `boolean` are
+ * valid without `format` (badge may carry a color map). `number`, `money`,
+ * `icon`, and `image` always carry `format`. Image `size` defaults to 40
+ * and `rounded` to false when the resource omits them.
+ */
+export type TableColumn =
+  | (TableColumnBase & { kind: 'text' })
+  | (TableColumnBase & { kind: 'datetime' })
+  | (TableColumnBase & { kind: 'boolean' })
+  | (TableColumnBase & { kind: 'badge'; format?: BadgeColumnFormat })
+  | (TableColumnBase & { kind: 'number'; format: NumberColumnFormat })
+  | (TableColumnBase & { kind: 'money'; format: MoneyColumnFormat })
+  | (TableColumnBase & { kind: 'icon'; format: IconColumnFormat })
+  | (TableColumnBase & { kind: 'image'; format: ImageColumnFormat })
 
 export interface RowAbilities {
   view: boolean

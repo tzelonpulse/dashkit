@@ -8,7 +8,7 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
 export class ProductSchema extends BaseModel {
-  static $columns = ['category', 'createdAt', 'description', 'id', 'name', 'updatedAt'] as const
+  static $columns = ['category', 'createdAt', 'description', 'id', 'name', 'price', 'stock', 'updatedAt'] as const
   $columns = ProductSchema.$columns
   @column()
   declare category: string
@@ -20,6 +20,10 @@ export class ProductSchema extends BaseModel {
   declare id: number
   @column()
   declare name: string
+  @column()
+  declare price: string | null
+  @column()
+  declare stock: number
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
 }

@@ -25,6 +25,11 @@ export default class Post extends BaseModel {
   @column()
   declare coverImage: string | null
 
+  // Text on purpose: pg/mysql decimals arrive as strings, and the money
+  // cell coerces them. sqlite would hand a numeric column back as a number.
+  @column()
+  declare price: string | null
+
   // sqlite stores booleans as 0/1 — normalize on read
   @column({ consume: (value: unknown) => Boolean(value) })
   declare featured: boolean

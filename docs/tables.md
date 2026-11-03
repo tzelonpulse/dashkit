@@ -9,7 +9,15 @@ import { column } from 'dashkit'
 
 table: () => [
   column('title').sortable(),
-  column('status').badge(),
+  column('status').badge({ colors: { draft: 'gray', published: 'success' } }),
+  column('featured').boolean(),
+  column('visibility').icon({
+    map: { public: 'globe', members: 'users', private: 'lock' },
+    colors: { public: 'success', members: 'info', private: 'danger' },
+  }),
+  column('coverImage').label('Cover').image({ size: 40, rounded: true }),
+  column('price').money('USD'),
+  column('stock').number({ decimals: 0 }),
   column('publishedAt').label('Published at').dateTime().sortable(),
 ]
 ```
@@ -18,10 +26,59 @@ table: () => [
 |---|---|
 | `.label('…')` | header text (default: humanized key) |
 | `.sortable()` | clickable header; sort key validated server-side against sortable columns |
-| `.badge()` | cell renders as a badge |
+| `.badge({ colors? })` | cell renders as a badge; optional value → color map |
+| `.boolean()` | check / x icon with accessible name Yes / No |
+| `.number({ decimals?, locale? })` | `Intl.NumberFormat` |
+| `.money(currency, { locale? })` | `Intl.NumberFormat` currency style |
+| `.icon({ map, colors? })` | value → allow-listed lucide icon |
+| `.image({ size?, rounded? })` | thumbnail; stored keys become file URLs |
 | `.dateTime()` | cell renders as a localized date-time |
 
-Cell values come from the transformer's output — a column's `key` must be a key the transformer emits.
+Kind setters are exclusive: the last call wins and replaces any previous format. `column('x').badge().money('USD')` is a money column. Combining styles (a badge that is also money) is a later slice.
+
+Cell values come from the transformer's output — a column's `key` must be a key the transformer emits. Formatting happens in the cell renderer, not in the data source, so a Lucid decimal string and an ApiSource numeric string render the same way. `null` renders as "—".
+
+### Colors
+
+`colors` values are a closed set, not Badge variant names:
+
+`'gray' | 'primary' | 'success' | 'warning' | 'danger' | 'info'`
+
+`gray` uses the secondary badge (the look a badge column has always used). A value with no entry in `colors`, and a `.badge()` with no map at all, also use that secondary look. `success`, `warning`, and `info` are semantic badge variants backed by tokens in `theme.css` (including dark mode). `primary` maps to the existing default badge, `danger` to `destructive`.
+
+### Boolean
+
+`true` / `false`, `1` / `0`, and the strings `"true"` / `"false"` / `"1"` / `"0"` render a lucide check or x. The icon's accessible name is "Yes" or "No". Anything else is shown as text. `null` is "—".
+
+### Number and money
+
+```ts
+column('stock').number({ decimals: 0 })
+column('price').money('USD')
+column('price').money('EUR', { locale: 'de-DE' })
+```
+
+`1234.5` and `"1234.50"` both render as `$1,234.50` for `money('USD')`. A value that is not numeric is shown unchanged (`Number('')` is not treated as 0).
+
+Each distinct locale + options pair builds one `Intl.NumberFormat`, shared by every cell in columns that use it — not one formatter per cell. When `locale` is omitted the formatter uses `DEFAULT_COLUMN_LOCALE` (`en-US`), not `navigator.language`, so the output does not depend on the machine.
+
+### Icon
+
+`map` values must be names from the server allow-list `ICON_NAMES` (a literal union, so a bad name fails typecheck in the resource file). `.icon()` also throws at definition time if a name is not on that list. The client renders from `COLUMN_ICONS`, a named-import map with exactly the same keys. An unmapped value renders as text.
+
+### Image
+
+```ts
+column('coverImage').label('Cover').image({ size: 40, rounded: true })
+```
+
+`size` defaults to 40 and `rounded` to false. `buildTable` resolves image-column values with `resolveFileUrl` — the same helper the file field uses for `valuePreviewUrl`:
+
+- a storage key becomes `` `${prefix}/files/${key}` ``
+- `http://` and `https://` URLs, and paths that start with `/`, pass through
+- `null`, `''`, and temp tokens (`upl_…`) become `null` (the cell shows "—")
+
+Only columns whose kind is `image` are rewritten, and the key list is computed once per table. Relation managers use `buildTable`, so their image columns resolve the same way. The rendered `<img>` uses the column label as `alt`.
 
 ## Sort, search, pagination
 

@@ -39,6 +39,9 @@ interface ProductRow {
   name: string
   description: string
   category: (typeof CATEGORIES)[number]
+  /** Decimal as a string, the shape pg/mysql and this stub both send. */
+  price: string
+  stock: number
   createdAt: string
   updatedAt: string
 }
@@ -50,6 +53,8 @@ function seedRows(): ProductRow[] {
     name,
     description: `A very fine ${name.toLowerCase()}.`,
     category: CATEGORIES[index % CATEGORIES.length],
+    price: index === 0 ? '1234.50' : (19.5 + index).toFixed(2),
+    stock: index === 0 ? 1234 : index + 1,
     createdAt,
     updatedAt: createdAt,
   }))
@@ -114,6 +119,8 @@ export function startProductsStub(): Promise<{ url: string; close: () => Promise
             name: String(payload.name ?? ''),
             description: String(payload.description ?? ''),
             category: (payload.category ?? 'toys') as ProductRow['category'],
+            price: payload.price ?? '0.00',
+            stock: payload.stock ?? 0,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           }
