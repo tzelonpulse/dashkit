@@ -1,4 +1,3 @@
-import { useRef, useState } from 'react'
 import { ChevronDownIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import {
@@ -9,56 +8,38 @@ import {
   CommandList,
 } from '../ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
-import type { FieldProps, OptionSpec, RelationSelectNode } from '../types'
+import { useRelationOptions } from '../relation_search'
+import type { FieldProps, RelationSelectNode } from '../types'
 import { FieldShell } from './field_shell'
-
-function initialOptions(node: RelationSelectNode): OptionSpec[] {
-  if (node.value === null || node.value === undefined || node.valueLabel === null) return []
-  return [{ value: node.value as OptionSpec['value'], label: node.valueLabel }]
-}
 
 export function RelationSelectField({ node, value, error, disabled, onChange }: FieldProps) {
   const relationNode = node as RelationSelectNode
-  const [open, setOpen] = useState(false)
-  const [options, setOptions] = useState<OptionSpec[]>(() => initialOptions(relationNode))
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const relation = useRelationOptions(relationNode.source.endpoint, {
+    debounceMs: relationNode.source.debounceMs,
+  })
 
-  const selected = options.find((option) => String(option.value) === String(value))
+  const selected = relation.options.find((option) => String(option.value) === String(value))
   const buttonLabel =
-    selected?.label ?? (value === null || value === undefined ? 'Select…' : String(value))
+    selected?.label ??
+    (value === null || value === undefined
+      ? 'Select…'
+      : relationNode.valueLabel ?? String(value))
 
   function handleSearchInput(query: string) {
     if (!relationNode.searchable) return
     if (query.length < relationNode.source.minChars) return
-    clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(async () => {
-      const response = await fetch(
-        `${relationNode.source.endpoint}?q=${encodeURIComponent(query)}`,
-        { headers: { accept: 'application/json' } }
-      )
-      if (response.ok) setOptions(await response.json())
-    }, relationNode.source.debounceMs)
-  }
-
-  async function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen)
-    if (nextOpen && options.length <= 1) {
-      const response = await fetch(`${relationNode.source.endpoint}?q=`, {
-        headers: { accept: 'application/json' },
-      })
-      if (response.ok) setOptions(await response.json())
-    }
+    relation.onQueryChange(query)
   }
 
   return (
     <FieldShell node={node} error={error}>
-      <Popover open={open} onOpenChange={handleOpenChange}>
+      <Popover open={relation.open} onOpenChange={relation.onOpenChange}>
         <PopoverTrigger asChild>
           <Button
             id={node.key}
             variant="outline"
             role="combobox"
-            aria-expanded={open}
+            aria-expanded={relation.open}
             aria-invalid={error ? true : undefined}
             disabled={disabled}
             className="w-full justify-between font-normal"
@@ -74,19 +55,24 @@ export function RelationSelectField({ node, value, error, disabled, onChange }: 
               <CommandInput placeholder="Search…" onValueChange={handleSearchInput} />
             )}
             <CommandList>
-              <CommandEmpty>No results.</CommandEmpty>
-              {options.map((option) => (
-                <CommandItem
-                  key={String(option.value)}
-                  value={String(option.value)}
-                  onSelect={() => {
-                    onChange(option.value)
-                    setOpen(false)
-                  }}
-                >
-                  {option.label}
-                </CommandItem>
-              ))}
+              {relation.status === 'error' ? (
+                <CommandEmpty>Couldn't load options.</CommandEmpty>
+              ) : (
+                <CommandEmpty>No results.</CommandEmpty>
+              )}
+              {relation.status !== 'error' &&
+                relation.options.map((option) => (
+                  <CommandItem
+                    key={String(option.value)}
+                    value={String(option.value)}
+                    onSelect={() => {
+                      onChange(option.value)
+                      relation.onOpenChange(false)
+                    }}
+                  >
+                    {option.label}
+                  </CommandItem>
+                ))}
             </CommandList>
           </Command>
         </PopoverContent>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { X } from 'lucide-react'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
@@ -14,14 +14,11 @@ import {
 } from './ui/select'
 import {
   RELATION_EMPTY_TOKEN,
-  loadRelationOptions,
   relationChoiceLabel,
+  useRelationOptions,
   type ListedOption,
 } from './relation_search'
 import type { FilterSpec, FilterValue, TableSchema } from './types'
-
-/** Matches `RELATION_OPTIONS_LIMIT`. A full page means the list is capped. */
-const RELATION_OPTIONS_CAP = 20
 
 const ALL_SENTINEL = '__all__'
 
@@ -285,41 +282,12 @@ function FilterRelation({
   apply: (patch: Record<string, FilterValue | null> | 'reset') => void
 }) {
   const selected = selectedValues(table.filters[spec.key])
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const [fetched, setFetched] = useState<ListedOption[]>(spec.options ?? [])
-  const [loading, setLoading] = useState(false)
-  const [capped, setCapped] = useState((spec.options?.length ?? 0) >= RELATION_OPTIONS_CAP)
+  const relation = useRelationOptions(spec.optionsUrl, {
+    debounceMs: 300,
+    preloaded: spec.preload ? (spec.options ?? []) : undefined,
+  })
 
-  useEffect(() => {
-    if (!open) return
-    if (spec.preload && query === '') {
-      setFetched(spec.options ?? [])
-      setCapped((spec.options?.length ?? 0) >= RELATION_OPTIONS_CAP)
-      return
-    }
-
-    const controller = new AbortController()
-    const handle = setTimeout(() => {
-      setLoading(true)
-      void loadRelationOptions(spec.optionsUrl, query, controller.signal)
-        .then((rows) => {
-          if (controller.signal.aborted || rows === null) return
-          setFetched(rows)
-          setCapped(rows.length >= RELATION_OPTIONS_CAP)
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false)
-        })
-    }, query === '' ? 0 : 300)
-
-    return () => {
-      clearTimeout(handle)
-      controller.abort()
-    }
-  }, [open, query, spec.options, spec.optionsUrl, spec.preload])
-
-  const options = mergeRelationOptions(spec, fetched, selected)
+  const options = mergeRelationOptions(spec, relation.options, selected)
   const summary =
     selected.length === 0 ? 'All' : selected.map((value) => relationLabel(spec, value)).join(', ')
 
@@ -333,17 +301,11 @@ function FilterRelation({
       return
     }
     apply({ [spec.key]: value })
-    setOpen(false)
+    relation.onOpenChange(false)
   }
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) setQuery('')
-      }}
-    >
+    <Popover open={relation.open} onOpenChange={relation.onOpenChange}>
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" className="min-w-32 max-w-80">
           <span className="text-muted-foreground">{spec.label}:</span>
@@ -355,8 +317,8 @@ function FilterRelation({
           <Input
             autoFocus
             placeholder={`Search ${spec.label.toLowerCase()}…`}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            value={relation.query}
+            onChange={(event) => relation.onQueryChange(event.target.value)}
             className="mb-2"
           />
         )}
@@ -381,12 +343,20 @@ function FilterRelation({
               />
             )
           })}
-          {!loading && options.length === 0 && !spec.emptyOption && (
-            <p className="px-2 py-1.5 text-sm text-muted-foreground">No results.</p>
+          {relation.status === 'error' && (
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">Couldn't load options.</p>
           )}
-          {loading && <p className="px-2 py-1.5 text-sm text-muted-foreground">Loading…</p>}
+          {relation.status !== 'loading' &&
+            relation.status !== 'error' &&
+            options.length === 0 &&
+            !spec.emptyOption && (
+              <p className="px-2 py-1.5 text-sm text-muted-foreground">No results.</p>
+            )}
+          {relation.status === 'loading' && (
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">Loading…</p>
+          )}
         </div>
-        {capped && (
+        {relation.capped && relation.status !== 'error' && (
           <p className="px-2 pt-2 text-xs text-muted-foreground">Type to search to see more.</p>
         )}
       </PopoverContent>

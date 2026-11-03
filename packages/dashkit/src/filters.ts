@@ -295,14 +295,30 @@ export function parseFilterInput(
  * check the id. The value stays, and the client shows the picked label
  * or the raw id.
  */
+export interface LookupLogger {
+  error(data: unknown, message?: string): void
+}
+
 export async function resolveRelationFilters(
   defs: FilterDef[],
   parsed: ParsedFilters,
-  source: DataSource<any>
+  source: DataSource<any>,
+  logger?: LookupLogger
 ): Promise<ResolvedRelationFilters> {
   const selectedLabels: Record<string, Record<string, string>> = {}
   const preloaded: Record<string, RelationOption[]> = {}
   const tasks: Promise<void>[] = []
+  const failed = new Set<string>()
+  const labelResults = new Map<
+    string,
+    { map: Map<string, string> | null; all: string[]; ids: string[] }
+  >()
+  const preloadResults = new Map<string, RelationOption[]>()
+
+  function noteFailure(key: string, error: unknown) {
+    failed.add(key)
+    logger?.error({ err: error, filter: key }, 'dashkit: relation filter lookup failed')
+  }
 
   for (const def of defs) {
     if (def.type !== 'relation') continue
@@ -311,9 +327,14 @@ export async function resolveRelationFilters(
 
     if (def.isPreload && source.options) {
       tasks.push(
-        source.options(def.key, '', { ...lookup, limit: RELATION_OPTIONS_LIMIT }).then((rows) => {
-          preloaded[def.key] = rows
-        })
+        source
+          .options(def.key, '', { ...lookup, limit: RELATION_OPTIONS_LIMIT })
+          .then((rows) => {
+            preloadResults.set(def.key, rows)
+          })
+          .catch((error: unknown) => {
+            noteFailure(def.key, error)
+          })
       )
     }
 
@@ -324,23 +345,41 @@ export async function resolveRelationFilters(
     if (ids.length === 0 || !source.optionLabels) continue
 
     tasks.push(
-      source.optionLabels(def.key, ids, lookup).then((map) => {
-        if (map === null) return
-        const labels: Record<string, string> = {}
-        const keptIds = new Set<string>()
-        for (const id of ids) {
-          if (!map.has(id)) continue
-          labels[id] = map.get(id) ?? ''
-          keptIds.add(id)
-        }
-        const ordered = all.filter((item) => item === EMPTY_RELATION_TOKEN || keptIds.has(item))
-        writeRelationValue(def, parsed, ordered)
-        selectedLabels[def.key] = labels
-      })
+      source
+        .optionLabels(def.key, ids, lookup)
+        .then((map) => {
+          labelResults.set(def.key, { map, all, ids })
+        })
+        .catch((error: unknown) => {
+          noteFailure(def.key, error)
+        })
     )
   }
 
   await Promise.all(tasks)
+
+  for (const def of defs) {
+    if (def.type !== 'relation') continue
+    if (failed.has(def.key)) continue
+
+    const labels = labelResults.get(def.key)
+    if (labels?.map) {
+      const keptIds = new Set<string>()
+      const resolved: Record<string, string> = {}
+      for (const id of labels.ids) {
+        if (!labels.map.has(id)) continue
+        resolved[id] = labels.map.get(id) ?? ''
+        keptIds.add(id)
+      }
+      const ordered = labels.all.filter((item) => item === EMPTY_RELATION_TOKEN || keptIds.has(item))
+      writeRelationValue(def, parsed, ordered)
+      selectedLabels[def.key] = resolved
+    }
+
+    const rows = preloadResults.get(def.key)
+    if (rows) preloaded[def.key] = rows
+  }
+
   return { selectedLabels, preloaded }
 }
 

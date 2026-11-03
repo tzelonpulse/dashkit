@@ -66,7 +66,8 @@ export async function buildTable<T>(
   const resolved = await resolveRelationFilters(
     filterDefs,
     parsed,
-    options.source ?? resource.source
+    options.source ?? resource.source,
+    options.http?.logger
   )
 
   const base = `${trimTrailingSlash(prefix)}/${resource.name}`

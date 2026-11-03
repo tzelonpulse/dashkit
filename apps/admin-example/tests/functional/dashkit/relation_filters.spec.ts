@@ -297,4 +297,43 @@ test.group('Dashkit relation filters', (group) => {
     assert.equal(spec.optionsUrl, '/admin/comments/filter-rel/authorId')
     assert.equal(spec.selectedLabels[String(dana.id)], 'Dana Levi')
   })
+
+  test('a thrown relation lookup still renders the index', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    const dana = await User.create({
+      fullName: 'Dana Levi',
+      email: 'dana@example.com',
+      password: 'x',
+    })
+    await Post.create(post("Dana's post", dana.id))
+
+    const model = User as unknown as { query: (...args: unknown[]) => { whereIn: Function } }
+    const original = model.query
+    model.query = function query(...args: unknown[]) {
+      const builder = original.apply(this, args)
+      builder.whereIn = () => {
+        throw new Error('relation lookup failed')
+      }
+      return builder
+    }
+
+    try {
+      const response = await client
+        .get('/admin/posts')
+        .qs({ filter: { authorId: String(dana.id) } })
+        .withInertia()
+        .loginAs(admin)
+
+      response.assertStatus(200)
+      const table = response.inertiaProps.table as any
+      assert.deepEqual(table.filters.authorId, [String(dana.id)])
+      assert.equal(table.pagination.total, 1)
+      assert.equal(table.rows[0].values.title, "Dana's post")
+      const spec = table.meta.filters.find((item: { key: string }) => item.key === 'authorId')
+      assert.deepEqual(spec.selectedLabels, {})
+      assert.deepEqual(spec.options, [])
+    } finally {
+      model.query = original
+    }
+  })
 })

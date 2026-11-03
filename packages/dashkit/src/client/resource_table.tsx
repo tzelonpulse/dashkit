@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { ActionBar } from './actions/action_bar'
 import { ActionButton } from './actions/action_button'
 import { renderCell } from './cells/renderers'
@@ -133,16 +133,28 @@ export function ResourceTable({
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const selectable = table.meta.bulkActions.length > 0
-  const [selected, setSelected] = useState<Array<string | number>>([])
   const rowIdsKey = table.rows.map((row) => String(row.id)).join(',')
-  useEffect(() => setSelected([]), [rowIdsKey])
+  const [selection, setSelection] = useState<{ key: string; ids: Array<string | number> }>({
+    key: rowIdsKey,
+    ids: [],
+  })
+  // A selection belongs to one page of row ids. A new page reads as empty
+  // without an effect copying the key into state.
+  const selected = selection.key === rowIdsKey ? selection.ids : []
+
+  function updateSelected(update: (current: Array<string | number>) => Array<string | number>) {
+    setSelection((current) => {
+      const ids = current.key === rowIdsKey ? current.ids : []
+      return { key: rowIdsKey, ids: update(ids) }
+    })
+  }
 
   function toggleRow(id: string | number, checked: boolean) {
-    setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))
+    updateSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))
   }
 
   function toggleAll(checked: boolean) {
-    setSelected(checked ? table.rows.map((row) => row.id) : [])
+    updateSelected(() => (checked ? table.rows.map((row) => row.id) : []))
   }
 
   function handleSearchChange(value: string) {
@@ -198,7 +210,7 @@ export function ResourceTable({
               key={`${action.name}:${selected.join(',')}`}
               action={action}
               recordIds={selected}
-              onDone={() => setSelected([])}
+              onDone={() => updateSelected(() => [])}
             />
           ))}
         </div>
