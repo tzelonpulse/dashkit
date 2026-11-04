@@ -23,14 +23,15 @@
 
 [Ground rules](docs/testing.md#ground-rules) hold the examples.
 
-1. **Layers.** Unit tests cover builders, `parseFilterInput`, data sources, reducers, and pure helpers; debounces use fake timers. Functional tests cover HTTP status, Inertia props, authorization, validation, and query strings. Browser tests cover user flows only. Every PRD acceptance criterion maps to a named test listed in the PR.
-2. **Type tests.** Every public generic API gets a no-cast fixture compiled by typecheck, with an `AssertExact` check that rejects `any` and at least one `@ts-expect-error`.
-3. **Both sources.** Data features are tested on LucidSource and ApiSource through the products stub. When a feature cannot apply to a source, the PR says so and the test asserts the documented error or fallback. `dataSourceContract(name, makeSource)` is the shared suite and is not built yet.
-4. **Behavior.** Assert on props, response JSON, DOM text, roles, and `toSQL()`. Call dashkit modules directly. Stub only `fetch`, the upstream API, and the clock. Prefer role and label locators. Index and relation tests keep the same query count at 1 row and at 25 rows. That helper is not built yet.
-5. **Fixed data.** Use fixed values. Functional tests run in a global transaction; browser tests truncate in setup. Freeze the clock before reading it.
-6. **No sleeps.** Wait on `locator.waitFor()`, `waitForURL`, `waitForResponse`, or a condition poll. oxlint bans `waitForTimeout`.
-7. **Regression.** A bug fix names the test that fails without the fix, runs it on the parent commit, and pastes the failing output.
-8. **Every PR** includes each layer the feature has, and the PRD test plan names the tests. One behavior per test, no committed `.pin()`, and a skipped test links an issue.
+1. **Layers.** Unit tests cover builders, `parseFilterInput`, data sources, reducers, and pure helpers; debounces use fake timers. Functional tests cover HTTP status, Inertia props, authorization, validation, and query strings. Browser tests cover user flows only. Type tests: every public generic API gets a no-cast fixture compiled by typecheck, with an `AssertExact` check that rejects `any` and at least one `@ts-expect-error`. Every PRD acceptance criterion maps to a named test listed in the PR.
+2. **Both sources.** Data features are tested on LucidSource and ApiSource through the products stub. When a feature cannot apply to a source, the PR says so and the test asserts the documented error or fallback. `dataSourceContract(name, makeSource)` is the shared suite and is not built yet.
+3. **Behavior, not internals.** Assert on props, response JSON, DOM text, roles, and `toSQL()`. Call dashkit modules directly. Stub only `fetch`, the upstream API, and the clock. Prefer role and label locators. Index and relation tests keep the same query count at 1 row and at 25 rows. That helper is not built yet.
+4. **Fixed data.** Use fixed values. Functional tests run in a global transaction; browser tests truncate in setup. Freeze the clock before reading it.
+5. **No sleeps.** Wait on `locator.waitFor()`, `waitForURL`, `waitForResponse`, or a condition poll. oxlint bans `waitForTimeout`.
+6. **Every bug fix has a regression test.** The test fails without the fix. The PR names it, runs it on the parent commit, and pastes the failing output.
+7. **Every PR covers the layers the feature has.** The PR includes each layer the feature has, and the PRD test plan names the tests.
+
+**Hygiene.** One behavior per test, and the name states it. oxlint bans a committed `.pin()`. A skipped test links an issue.
 
 ## Reference
 
