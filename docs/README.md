@@ -23,6 +23,8 @@ The one idea everything follows from: **a Resource is data, not code.** You decl
 
 - [Filament gap analysis](filament-gap-analysis.md) — researched feature map vs Filament v5; doubles as the roadmap.
 
+[AGENT.md](../AGENT.md) is the short map of the repo and these docs.
+
 ## Orientation for agents
 
 - The library lives in `packages/dashkit` — server half in `src/`, client half in `src/client/` (uncompiled TSX, compiled by the consumer's Vite/Tailwind).

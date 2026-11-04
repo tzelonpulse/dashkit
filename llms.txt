@@ -4,6 +4,7 @@
 
 ## Docs
 
+- [AGENT.md](AGENT.md): what dashkit is, how the repo is laid out, and links to the docs
 - [Docs index](docs/README.md): table of contents + orientation for agents
 - [Getting started](docs/getting-started.md): install from git, provider/routes/CSS/pages wiring, first resource
 - [Running the tests](docs/testing.md): Node 24, pnpm 10, Chromium, `node ace tuyau:generate` (no .env), in-process products stub (`API_EXAMPLE_URL`), why `@poppinss/utils` is pinned to 7.1.2
