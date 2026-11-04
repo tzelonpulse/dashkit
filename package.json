@@ -23,6 +23,7 @@
     }
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
     "dev": "pnpm --filter admin-example dev",
     "build": "pnpm --filter dashkit build && pnpm --filter admin-example build",
     "test": "pnpm --filter dashkit test && pnpm --filter admin-example test",

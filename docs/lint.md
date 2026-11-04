@@ -1,6 +1,6 @@
 # Lint and codebase health
 
-Run these before pushing. CI runs the same checks on every pull request.
+The pre-push hook runs `pnpm check` and `fallow architecture --boundaries`. `pnpm install` sets `core.hooksPath` to `.githooks`, so every push runs those commands and stops when one exits non-zero. CI runs the same checks on every pull request.
 
 | Command | What it does |
 |---|---|
