@@ -1,9 +1,6 @@
 # Codebase-health gate. `pnpm fallow` audits the diff against origin/master.
 # `fallow architecture --boundaries` is a whole-repo hard gate.
 
-# Oxlint probes. They import banned paths on purpose, so they are not part of the module graph.
-ignorePatterns = ["packages/dashkit/tests/lint_fixtures/**"]
-
 entry = [
   "apps/*/bin/*.ts",
   "apps/*/start/**/*.ts",

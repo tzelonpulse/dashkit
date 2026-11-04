@@ -4,7 +4,7 @@ Two suites, both expected green on a fresh clone after the commands below.
 
 | Suite | Command | Expected |
 |---|---|---|
-| `packages/dashkit` unit | `pnpm --filter dashkit test` | 101 passed |
+| `packages/dashkit` unit | `pnpm --filter dashkit test` | 92 passed |
 | `apps/admin-example` functional + browser | `node ace test` | 95 passed |
 
 GitHub Actions (`.github/workflows/test.yml`) runs both on pull requests and on pushes to `master`.
