@@ -18,12 +18,16 @@ import { configure, processCLIArgs, run } from '@japa/runner'
 import { startProductsStub } from '../tests/helpers/products_stub.js'
 
 /**
- * ProductResource reads API_EXAMPLE_URL when it loads. Start the stub
- * before boot unless the caller already pointed at an upstream.
+ * ProductResource reads API_EXAMPLE_URL when it loads. The stub lives for
+ * the run and closes itself; a close error does not fail the suite.
  */
-if (!process.env.API_EXAMPLE_URL) {
+async function openProductsUpstream(): Promise<AsyncDisposable> {
+  if (process.env.API_EXAMPLE_URL) {
+    return { async [Symbol.asyncDispose]() {} }
+  }
   const stub = await startProductsStub()
   process.env.API_EXAMPLE_URL = stub.url
+  return stub
 }
 
 /**
@@ -43,28 +47,36 @@ const IMPORTER = (filePath: string) => {
   return import(filePath)
 }
 
-new Ignitor(APP_ROOT, { importer: IMPORTER })
-  .tap((app) => {
-    app.booting(async () => {
-      await import('#start/env')
-    })
-    app.listen('SIGTERM', () => app.terminate())
-    app.listenIf(app.managedByPm2, 'SIGINT', () => app.terminate())
-  })
-  .testRunner()
-  .configure(async (app) => {
-    const { runnerHooks, ...config } = await import('../tests/bootstrap.js')
+async function main() {
+  await using productsUpstream = await openProductsUpstream()
+  void productsUpstream
 
-    processCLIArgs(process.argv.splice(2))
-    configure({
-      ...app.rcFile.tests,
-      ...config,
-      setup: runnerHooks.setup,
-      teardown: runnerHooks.teardown.concat([() => app.terminate()]),
-    })
-  })
-  .run(() => run())
-  .catch((error) => {
+  try {
+    await new Ignitor(APP_ROOT, { importer: IMPORTER })
+      .tap((app) => {
+        app.booting(async () => {
+          await import('#start/env')
+        })
+        app.listen('SIGTERM', () => app.terminate())
+        app.listenIf(app.managedByPm2, 'SIGINT', () => app.terminate())
+      })
+      .testRunner()
+      .configure(async (app) => {
+        const { runnerHooks, ...config } = await import('../tests/bootstrap.js')
+
+        processCLIArgs(process.argv.splice(2))
+        configure({
+          ...app.rcFile.tests,
+          ...config,
+          setup: runnerHooks.setup,
+          teardown: runnerHooks.teardown.concat([() => app.terminate()]),
+        })
+      })
+      .run(() => run())
+  } catch (error) {
     process.exitCode = 1
     prettyPrintError(error)
-  })
+  }
+}
+
+await main()

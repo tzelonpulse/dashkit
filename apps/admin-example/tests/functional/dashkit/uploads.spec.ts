@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from '@japa/runner'
+import { allowConsole } from '#tests/helpers/console_guard'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import Post from '#models/post'
@@ -151,6 +152,8 @@ test.group('Dashkit uploads', (group) => {
   })
 
   test('path traversal on the files endpoint is rejected', async ({ client, assert }) => {
+    // Vite logs when the traversal path falls outside its fs allow list. The assertion is the status.
+    allowConsole(/Vite serving allow list|server-fs-allow/)
     const admin = await createAdmin()
 
     const response = await client.get('/admin/files/../../.env').loginAs(admin)

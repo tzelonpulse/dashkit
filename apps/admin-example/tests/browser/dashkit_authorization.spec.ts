@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { allowConsole } from '#tests/helpers/console_guard'
 import vine from '@vinejs/vine'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { action, column, defineResource, field, type DataSource } from 'dashkit'
@@ -195,6 +196,8 @@ test.group('Dashkit authorization (browser)', (group) => {
     })
 
     await browserContext.loginAs(admin)
+    // The browser logs the forbidden action response. The test asserts the toast.
+    allowConsole(/status of 403/)
     const page = await visit('/admin/posts')
     const row = page.getByRole('row', { name: /Flip me/ })
     await row.getByRole('button', { name: 'Delete', exact: true }).waitFor()

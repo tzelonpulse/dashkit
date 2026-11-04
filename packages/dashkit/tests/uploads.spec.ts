@@ -1,18 +1,19 @@
-import { mkdtemp, readFile, writeFile, access, mkdir } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile, writeFile, access, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from '@japa/runner'
 import { UploadService } from '../src/index.ts'
+import { openUploadDir } from './upload_dir.ts'
 
 async function makeService(ttlMs = 60_000) {
-  const root = await mkdtemp(join(tmpdir(), 'dashkit-uploads-'))
+  const dir = await openUploadDir()
   return {
     service: new UploadService({
-      tmpDir: join(root, 'tmp'),
-      permanentDir: join(root, 'files'),
+      tmpDir: join(dir.root, 'tmp'),
+      permanentDir: join(dir.root, 'files'),
       ttlMs,
     }),
-    root,
+    root: dir.root,
+    [Symbol.asyncDispose]: () => dir[Symbol.asyncDispose](),
   }
 }
 
@@ -29,7 +30,8 @@ test.group('UploadService', () => {
   test('store issues a token and keeps sidecar metadata; info() reads it back', async ({
     assert,
   }) => {
-    const { service, root } = await makeService()
+    await using fixture = await makeService()
+    const { service, root } = fixture
     await mkdir(join(root, 'incoming'), { recursive: true })
     const incoming = join(root, 'incoming', 'photo.jpg')
     await writeFile(incoming, 'fake-image-bytes')
@@ -53,7 +55,8 @@ test.group('UploadService', () => {
   test('promote moves temp → permanent, returns the key, and is a no-op on permanent keys', async ({
     assert,
   }) => {
-    const { service, root } = await makeService()
+    await using fixture = await makeService()
+    const { service, root } = fixture
     await mkdir(join(root, 'incoming'), { recursive: true })
     const incoming = join(root, 'incoming', 'photo.jpg')
     await writeFile(incoming, 'fake-image-bytes')
@@ -75,12 +78,14 @@ test.group('UploadService', () => {
   })
 
   test('promote throws loudly for an unknown or expired token', async ({ assert }) => {
-    const { service } = await makeService()
+    await using fixture = await makeService()
+    const { service } = fixture
     await assert.rejects(() => service.promote('upl_nonsense', { dir: 'avatars' }))
   })
 
   test('pruneExpired deletes expired temp files, keeps fresh ones', async ({ assert }) => {
-    const { service, root } = await makeService(50)
+    await using fixture = await makeService(50)
+    const { service, root } = fixture
     await mkdir(join(root, 'incoming'), { recursive: true })
     const oldFile = join(root, 'incoming', 'old.jpg')
     await writeFile(oldFile, 'old')
@@ -104,7 +109,8 @@ test.group('UploadService', () => {
   })
 
   test('remove deletes a permanent file by key', async ({ assert }) => {
-    const { service, root } = await makeService()
+    await using fixture = await makeService()
+    const { service, root } = fixture
     await mkdir(join(root, 'incoming'), { recursive: true })
     const incoming = join(root, 'incoming', 'photo.jpg')
     await writeFile(incoming, 'bytes')
