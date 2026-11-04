@@ -37,6 +37,16 @@ export interface TextNode extends FieldNodeBase {
   type: 'text'
 }
 
+export interface NumberNode extends FieldNodeBase {
+  type: 'number'
+}
+
+export interface DateNode extends FieldNodeBase {
+  type: 'date'
+  /** Full ISO datetime instead of `YYYY-MM-DD`. */
+  time?: boolean
+}
+
 export interface TextareaNode extends FieldNodeBase {
   type: 'textarea'
 }
@@ -109,8 +119,10 @@ export interface HiddenNode extends FieldNodeBase {
 
 export type FieldNode =
   | TextNode
+  | NumberNode
   | TextareaNode
   | SelectNode
+  | DateNode
   | DatetimeNode
   | RelationSelectNode
   | RepeaterNode

@@ -1,7 +1,9 @@
 import { X } from 'lucide-react'
+import { FilterFormControl } from './form_filter'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
+import { Switch } from './ui/switch'
 import { Input } from './ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import {
@@ -17,7 +19,7 @@ import {
   useRelationOptions,
   type ListedOption,
 } from './relation_search'
-import type { FilterSpec, FilterValue, TableSchema } from './types'
+import type { FilterIndicator, FilterSpec, FilterValue, TableSchema } from './types'
 
 const ALL_SENTINEL = '__all__'
 
@@ -27,10 +29,12 @@ const ALL_SENTINEL = '__all__'
  * default does not come back. `'reset'` drops every key, which brings
  * defaults back.
  */
+export type SerializedFilter = string | string[] | Record<string, string>
+
 export function buildFilterQuery(
   current: Record<string, FilterValue>,
   patch: Record<string, FilterValue | null> | 'reset'
-): Record<string, string | string[]> {
+): Record<string, SerializedFilter> {
   if (patch === 'reset') return {}
 
   const next: Record<string, FilterValue> = { ...current }
@@ -39,21 +43,34 @@ export function buildFilterQuery(
     else next[key] = value
   }
 
-  const query: Record<string, string | string[]> = {}
+  const query: Record<string, SerializedFilter> = {}
   for (const [key, value] of Object.entries(next)) {
-    query[key] = typeof value === 'boolean' ? (value ? 'true' : 'false') : value
+    query[key] = serializeFilterValue(value)
   }
   return query
 }
 
+function serializeFilterValue(value: FilterValue): SerializedFilter {
+  if (typeof value === 'boolean') return value ? 'true' : 'false'
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return value
+  const record: Record<string, string> = {}
+  for (const [field, item] of Object.entries(value)) {
+    if (item === null || item === undefined) continue
+    record[field] = typeof item === 'boolean' ? (item ? 'true' : 'false') : String(item)
+  }
+  return record
+}
+
 function clearedPatch(spec: FilterSpec): Record<string, FilterValue | null> {
+  if (spec.type === 'form' || spec.type === 'dateRange') return { [spec.key]: '' }
   if (spec.default !== undefined) return { [spec.key]: '' }
   return { [spec.key]: null }
 }
 
 function applyFilters(
   table: TableSchema,
-  onApply: (filters: Record<string, string | string[]>) => void
+  onApply: (filters: Record<string, SerializedFilter>) => void
 ) {
   return (patch: Record<string, FilterValue | null> | 'reset') => {
     onApply(buildFilterQuery(table.filters, patch))
@@ -66,7 +83,7 @@ export function FilterControls({
   onApply,
 }: {
   table: TableSchema
-  onApply: (filters: Record<string, string | string[]>) => void
+  onApply: (filters: Record<string, SerializedFilter>) => void
 }) {
   const apply = applyFilters(table, onApply)
   if (table.meta.filters.length === 0) return null
@@ -80,40 +97,37 @@ export function FilterControls({
 }
 
 /**
- * One chip per applied filter, from the echo plus `meta.filters` labels.
- * A cleared key (`''`) has no chip. Reset drops every filter param.
+ * Chips come from the server. A cleared key (`''`) has no chip. Removing a
+ * chip clears that filter, or one field when the chip names `removeField`.
+ * Reset drops every filter param, including a chip that cannot be removed.
  */
 export function ActiveFilterChips({
   table,
   onApply,
 }: {
   table: TableSchema
-  onApply: (filters: Record<string, string | string[]>) => void
+  onApply: (filters: Record<string, SerializedFilter>) => void
 }) {
   const apply = applyFilters(table, onApply)
-  const chips = table.meta.filters.flatMap((spec) => {
-    const value = table.filters[spec.key]
-    if (value === undefined || value === '') return []
-    const text = chipText(spec, value)
-    if (!text) return []
-    return [{ spec, text }]
-  })
+  const chips = table.filterIndicators
 
   if (chips.length === 0 && Object.keys(table.filters).length === 0) return null
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {chips.map((chip) => (
-        <Badge key={chip.spec.key} variant="secondary" className="gap-1 pr-1">
-          <span>{chip.text}</span>
-          <button
-            type="button"
-            className="rounded-full p-0.5 hover:bg-background"
-            aria-label={`Remove ${chip.text} filter`}
-            onClick={() => apply(clearedPatch(chip.spec))}
-          >
-            <X className="size-3" />
-          </button>
+      {chips.map((chip, index) => (
+        <Badge key={`${chip.filter}:${chip.removeField ?? ''}:${index}`} variant="secondary" className="gap-1 pr-1">
+          <span>{chip.label}</span>
+          {chip.removable && (
+            <button
+              type="button"
+              className="rounded-full p-0.5 hover:bg-background"
+              aria-label={`Remove ${chip.label} filter`}
+              onClick={() => apply(removeIndicator(table, chip))}
+            >
+              <X className="size-3" />
+            </button>
+          )}
         </Badge>
       ))}
       <Button variant="ghost" size="sm" onClick={() => apply('reset')}>
@@ -121,6 +135,20 @@ export function ActiveFilterChips({
       </Button>
     </div>
   )
+}
+
+function removeIndicator(
+  table: TableSchema,
+  chip: FilterIndicator
+): Record<string, FilterValue | null> {
+  const spec = table.meta.filters.find((item) => item.key === chip.filter)
+  if (!chip.removeField) return spec ? clearedPatch(spec) : { [chip.filter]: null }
+
+  const current = table.filters[chip.filter]
+  if (!current || typeof current !== 'object' || Array.isArray(current)) {
+    return spec ? clearedPatch(spec) : { [chip.filter]: null }
+  }
+  return { [chip.filter]: { ...current, [chip.removeField]: '' } }
 }
 
 function FilterControl({
@@ -141,6 +169,11 @@ function FilterControl({
       )
     case 'ternary':
       return <FilterTernary table={table} spec={spec} apply={apply} />
+    case 'checkbox':
+      return <FilterCheckbox table={table} spec={spec} apply={apply} />
+    case 'form':
+    case 'dateRange':
+      return <FilterFormControl table={table} spec={spec} apply={apply} />
     case 'relation':
       return <FilterRelation table={table} spec={spec} apply={apply} />
     default: {
@@ -268,6 +301,44 @@ function FilterTernary({
         <SelectItem value="false">{spec.falseLabel}</SelectItem>
       </SelectContent>
     </Select>
+  )
+}
+
+function FilterCheckbox({
+  table,
+  spec,
+  apply,
+}: {
+  table: TableSchema
+  spec: Extract<FilterSpec, { type: 'checkbox' }>
+  apply: (patch: Record<string, FilterValue | null> | 'reset') => void
+}) {
+  const checked = table.filters[spec.key] === true
+  const control = spec.toggle ? (
+    <Switch
+      id={`filter-${spec.key}`}
+      checked={checked}
+      onCheckedChange={(next) => {
+        if (next) apply({ [spec.key]: true })
+        else apply(clearedPatch(spec))
+      }}
+    />
+  ) : (
+    <Checkbox
+      id={`filter-${spec.key}`}
+      checked={checked}
+      onCheckedChange={(next) => {
+        if (next === true) apply({ [spec.key]: true })
+        else apply(clearedPatch(spec))
+      }}
+    />
+  )
+
+  return (
+    <label htmlFor={`filter-${spec.key}`} className="flex items-center gap-2 rounded-md border px-2 py-1 text-sm">
+      {control}
+      {spec.label}
+    </label>
   )
 }
 
@@ -422,25 +493,4 @@ function selectedValues(value: FilterValue | undefined): string[] {
 
 function optionLabel(spec: Extract<FilterSpec, { type: 'select' }>, value: string): string {
   return spec.options.find((option) => String(option.value) === value)?.label ?? value
-}
-
-function chipText(spec: FilterSpec, value: FilterValue): string {
-  switch (spec.type) {
-    case 'select': {
-      const labels = selectedValues(value).map((item) => optionLabel(spec, item))
-      return labels.length > 0 ? `${spec.label}: ${labels.join(', ')}` : ''
-    }
-    case 'ternary':
-      if (value === true) return `${spec.label}: ${spec.trueLabel}`
-      if (value === false) return `${spec.label}: ${spec.falseLabel}`
-      return ''
-    case 'relation': {
-      const labels = selectedValues(value).map((item) => relationLabel(spec, item))
-      return labels.length > 0 ? `${spec.label}: ${labels.join(', ')}` : ''
-    }
-    default: {
-      const exhaustive: never = spec
-      return exhaustive
-    }
-  }
 }

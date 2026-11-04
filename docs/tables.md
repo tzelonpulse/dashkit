@@ -180,11 +180,54 @@ Applied values travel as `?filter[status][]=draft&filter[status][]=published` an
 
 **Absent vs cleared.** No `filter[key]` in the URL means the default applies, and its chip shows. `filter[key]=` (present but empty) means the user cleared it, so the default stays off. The echo uses `''` for that key so the next visit can send it again. Removing a chip for a filter that has a default writes the empty value. **Reset filters** removes every `filter[...]` param, which brings the defaults back.
 
-Chips render under the toolbar from `table.filters` plus the labels in `meta.filters`. One chip per active filter (a multi-select lists every selected label on that one chip). Changing a filter returns to page 1. The same helper builds the query for the index and for relation tables (namespaced under `rel`).
+Changing a filter returns to page 1. The same helper builds the query for the index and for relation tables (namespaced under `rel`).
+
+## Filter indicators
+
+Chip text is computed on the server by `buildFilterIndicators` and sent as `TableSchema.filterIndicators`: `{ filter, label, removeField?, removable }[]`. The callbacks stay on the server. Select, ternary, and relation chips keep the text they had before: `Status: Draft, Published`, `Featured: Featured`, `Author: No author, Dana Levi`. A multi-select is still one chip.
+
+`.indicator('Overdue')` replaces that generated label on any filter, including select and ternary. `.indicateUsing((data, indicate) => …)` builds the chips from the filter's value. It may return a string, one `Indicator`, an array of those (falsy entries are dropped), or `null`. `indicate('Price ≥ 10').removeField('min')` clears only that field. `.removable(false)` hides the remove button. Reset still clears it. A `removeField` that is not one of the filter's fields throws when the table is built. A throw inside `indicateUsing` is not caught.
+
+The typed `indicate` is the second argument. Its `removeField` only accepts keys of that filter's data. The exported `indicator()` helper is untyped.
+
+## Checkbox filters
+
+`filter.checkbox('allowComments')` is a one-click boolean. `.query((query) => …)` runs only when the box is on, and the callback takes no value. `.toggle()` renders a switch. The chip is the filter label, or `.indicator('Comments open')`, and it shows only while the box is on. On LucidSource a checkbox with no `.query()` throws when the resource is defined, because the source would otherwise fall back to `where(key, value)`. ApiSource forwards `allowComments=true` and does not need a callback.
+
+## Custom form filters
+
+`filter.form(key, fields)` builds a filter from `field.text`, `field.number`, `field.select`, `field.date`, and `field.checkbox`. Anything else is a type error and throws when the filter is defined. So do duplicate field names and a name that contains `[` or `]`.
+
+```ts
+filter
+  .form('price', [field.number('min'), field.number('max')])
+  .query((query, { min, max }) => {
+    if (min != null) query.where('price', '>=', min)
+    if (max != null) query.where('price', '<=', max)
+  })
+  .indicateUsing(({ min, max }, indicate) => [
+    min != null && indicate(`Price ≥ ${min}`).removeField('min'),
+    max != null && indicate(`Price ≤ ${max}`).removeField('max'),
+  ])
+```
+
+Inside `filters: (filter) =>`, `query` is the source's query and `data` is inferred from the fields. Every declared key is present. A missing value is `null`, so destructuring is safe. Numbers are numbers and checkboxes are booleans. The URL is `filter[price][min]=10&filter[price][max]=20`. An unknown sub-key is dropped. An array sub-value is dropped. An invalid value is dropped. `filter[price][min]=` clears that field and its default does not come back. `filter[price]=` clears the whole filter. A per-field `.default()` applies only when that field is absent.
+
+The popover renders those fields with the same field resolver as a resource form. Text and number inputs commit on blur or Enter.
+
+On LucidSource a form filter with no `.query()` throws at `defineResource`. ApiSource ignores the callback and forwards each field as `price[min]=10`.
+
+## Date range filter
+
+`filter.dateRange('publishedAt', { column: 'published_at' })` is a form filter with `from` and `until` date fields, a default query, and two removable chips (`Published from Oct 1, 2026`, `Published until Oct 15, 2026`). The column defaults to the filter key. Pass `{ column }` when the database column is snake_case.
+
+Day bounds use the process `TZ` environment variable (Adonis `.env` `TZ`), falling back to UTC when it is unset or not a real zone. Datetime cells still format in the browser. The range is half-open on the raw column: `column >= startOfDay(from)` and `column < startOfDay(until + 1 day)`. A row at 23:30 on the `until` day is included. The bound is `yyyy-MM-dd HH:mm:ss` in that timezone. The bounds assume datetime columns store wall time in `TZ`, which is Lucid's default on sqlite and mysql. Postgres `timestamptz` compares in the session zone. `{ time: true }` compares the exact instants with `>=` and `<=` in that same zone. If `from` is after `until`, both values are kept and nothing is swapped.
+
+ApiSource forwards `createdAt[from]` and `createdAt[until]`. The upstream applies the same half-open rule. `.query()` still replaces the default on LucidSource and is ignored on ApiSource.
 
 Select and ternary filters are part of the single list query. A relation filter adds at most one label lookup and, when preloaded, one options query, as described above — still not one query per row. Relation tab badges stay the unfiltered count for that owner; filtering the active table does not add a count query per tab.
 
-LucidSource applies a `.query()` callback inside its own `where` group, so an `orWhere` cannot leak into search, the owner scope, or another filter. Without a callback it uses `where` for a string or boolean and `whereIn` for an array. ApiSource ignores `.query()` and forwards the value: booleans as `true` / `false`, arrays as repeated `key[]` params. That limit is the point of the data-source seam — an HTTP API has no query builder to hand the callback.
+LucidSource applies a `.query()` callback inside its own `where` group, so an `orWhere` cannot leak into search, the owner scope, or another filter. Without a callback it uses `where` for a string or boolean and `whereIn` for an array. An object value with no callback throws. ApiSource ignores `.query()` and forwards the value: booleans as `true` / `false`, arrays as repeated `key[]` params, and a form record as `key[field]`. That limit is the point of the data-source seam — an HTTP API has no query builder to hand the callback. Indicators add no query.
 
 ## Row actions & bulk selection
 

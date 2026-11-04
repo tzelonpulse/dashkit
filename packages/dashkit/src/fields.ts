@@ -5,8 +5,10 @@ export type VisiblePredicate = (get: GetFn) => boolean
 
 export type FieldType =
   | 'text'
+  | 'number'
   | 'textarea'
   | 'select'
+  | 'date'
   | 'datetime'
   | 'relation-select'
   | 'file'
@@ -20,7 +22,7 @@ export type FieldType =
  * Chainable definition for a single field. This is pure data + server-side
  * closures — nothing here ships to the browser.
  */
-export class FieldDef {
+export class FieldDef<T extends FieldType = FieldType, N extends string = string> {
   labelText?: string
   spanValue?: number
   isReactive = false
@@ -31,11 +33,22 @@ export class FieldDef {
   debounceMsValue = 250
   acceptList?: string[]
   maxSizeKbValue?: number
+  /** Used by form filters. Forms ignore it. */
+  defaultValue?: unknown
+  /** Date fields inside `filter.dateRange({ time: true })` accept a full ISO value. */
+  acceptsTime = false
 
   constructor(
-    readonly type: FieldType,
-    readonly key: string
+    readonly type: T,
+    readonly key: N
   ) {}
+
+  /** Per-field default for a form filter. An empty URL value still clears it. */
+  // fallow-ignore-next-line unused-class-member -- public field DSL, called from resources
+  default(value: unknown): this {
+    this.defaultValue = value
+    return this
+  }
 
   label(label: string): this {
     this.labelText = label
@@ -149,19 +162,25 @@ export function repeater(key: string, children: FormDef[]): RepeaterDef {
 
 export type FormDef = FieldDef | SectionDef | RepeaterDef
 
+function named<const N extends string, T extends FieldType>(type: T, name: N) {
+  return new FieldDef(type, name)
+}
+
 export const field = {
-  text: (key: string) => new FieldDef('text', key),
-  textarea: (key: string) => new FieldDef('textarea', key),
-  select: (key: string) => new FieldDef('select', key),
-  datetime: (key: string) => new FieldDef('datetime', key),
-  relation: (key: string) => new FieldDef('relation-select', key),
-  file: (key: string) => new FieldDef('file', key),
-  checkbox: (key: string) => new FieldDef('checkbox', key),
-  toggle: (key: string) => new FieldDef('toggle', key),
-  radio: (key: string) => new FieldDef('radio', key),
-  checkboxList: (key: string) => new FieldDef('checkbox-list', key),
+  text: <const N extends string>(name: N) => named('text', name),
+  number: <const N extends string>(name: N) => named('number', name),
+  textarea: <const N extends string>(name: N) => named('textarea', name),
+  select: <const N extends string>(name: N) => named('select', name),
+  date: <const N extends string>(name: N) => named('date', name),
+  datetime: <const N extends string>(name: N) => named('datetime', name),
+  relation: <const N extends string>(name: N) => named('relation-select', name),
+  file: <const N extends string>(name: N) => named('file', name),
+  checkbox: <const N extends string>(name: N) => named('checkbox', name),
+  toggle: <const N extends string>(name: N) => named('toggle', name),
+  radio: <const N extends string>(name: N) => named('radio', name),
+  checkboxList: <const N extends string>(name: N) => named('checkbox-list', name),
   /** No visual input — the value rides form state and submits as-is */
-  hidden: (key: string) => new FieldDef('hidden', key),
+  hidden: <const N extends string>(name: N) => named('hidden', name),
 }
 
 export function section(

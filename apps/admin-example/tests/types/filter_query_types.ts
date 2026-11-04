@@ -56,7 +56,7 @@ function filterQueryTypes(): void {
   const titleColumn = column('title')
   const titleField = field.text('title')
   const _columnKey: AssertExact<typeof titleColumn.key, string> = true
-  const _fieldKey: AssertExact<typeof titleField.key, string> = true
+  const _fieldKey: AssertExact<typeof titleField.key, 'title'> = true
   const _knownColumn: keyof Post = 'title'
   const _knownField: keyof Post = 'status'
   // @ts-expect-error not a column or field on Post

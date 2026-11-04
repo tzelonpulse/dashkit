@@ -11,8 +11,10 @@ import { field, repeater, section } from 'dashkit'
 | Factory | Renders as | Value | Extra chainables |
 |---|---|---|---|
 | `field.text(key)` | Input | string | — |
+| `field.number(key)` | number input | number | — |
 | `field.textarea(key)` | Textarea | string | — |
 | `field.select(key)` | Select | string | `.options([{value,label}])` |
+| `field.date(key)` | date input | `YYYY-MM-DD` string \| null | — |
 | `field.datetime(key)` | datetime-local input | ISO-ish string \| null | — |
 | `field.relation(key)` | async-search combobox | related id | `.searchable()` `.minChars(n)` `.debounceMs(ms)` — see below |
 | `field.file(key)` | file picker + preview | upload token or permanent key (string) \| null | `.accept(mimes[])` `.maxSizeKb(n)` — see [uploads](uploads.md) |
@@ -23,7 +25,7 @@ import { field, repeater, section } from 'dashkit'
 | `field.hidden(key)` | nothing (value rides form state and submits) | anything JSON-safe | — |
 | `repeater(key, children)` | add/remove/reorder row cards | array of row objects | `.min(n)` `.max(n)` `.reorderable()` `.itemLabel(field, fallback)` |
 
-Common chainables on every field: `.label('…')` (default: humanized key — camelCase and snake_case both split), `.span(n)` (grid columns inside a section), `.reactive()`, `.visibleWhen(get => …)`.
+Common chainables on every field: `.label('…')` (default: humanized key — camelCase and snake_case both split), `.span(n)` (grid columns inside a section), `.reactive()`, `.visibleWhen(get => …)`. Field factories take a literal name, so `field.number('min')` has key `'min'`. `field.number` and `field.date` are also the fields a form filter accepts, along with text, select, and checkbox. `.default(value)` on a field is read by form filters only.
 
 ## Layout
 

@@ -1,5 +1,7 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
+import db from '@adonisjs/lucid/services/db'
+import { DateTime } from 'luxon'
 import Comment from '#models/comment'
 import Post from '#models/post'
 import User from '#models/user'
@@ -10,6 +12,12 @@ async function createAdmin() {
     email: 'admin@example.com',
     password: 'secret-password',
   })
+}
+
+function containsFunction(value: unknown): boolean {
+  if (typeof value === 'function') return true
+  if (!value || typeof value !== 'object') return false
+  return Object.values(value as Record<string, unknown>).some(containsFunction)
 }
 
 test.group('Dashkit table filters', (group) => {
@@ -45,6 +53,60 @@ test.group('Dashkit table filters', (group) => {
         { value: 'published', label: 'Published' },
       ],
     })
+  })
+
+  test('filter indicators are plain data and keep the existing chip labels', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await createAdmin()
+    await Post.createMany([
+      { title: 'Draft one', body: null, status: 'draft', publishedAt: null },
+      { title: 'Published one', body: null, status: 'published', publishedAt: null },
+    ])
+
+    const response = await client
+      .get('/admin/posts')
+      .qs({ filter: { status: ['draft', 'published'], featured: 'true' } })
+      .withInertia()
+      .loginAs(admin)
+
+    const table = response.inertiaProps.table as {
+      filterIndicators: Array<Record<string, unknown>>
+    }
+    assert.deepEqual(table.filterIndicators, [
+      { filter: 'status', label: 'Status: Draft, Published', removable: true },
+      { filter: 'featured', label: 'Pinned', removable: true },
+      { filter: 'visibility', label: 'Visibility: Public', removable: true },
+      { filter: 'scope', label: 'All posts', removable: false },
+    ])
+    assert.isFalse(containsFunction(response.inertiaProps))
+    for (const chip of table.filterIndicators) {
+      assert.deepEqual(Object.keys(chip).sort(), ['filter', 'label', 'removable'])
+    }
+  })
+
+  test('a ternary indicator replaces the generated chip label', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    await Post.create({
+      title: 'Featured news',
+      body: null,
+      status: 'published',
+      publishedAt: null,
+      visibility: 'public',
+      featured: true,
+    })
+
+    const response = await client
+      .get('/admin/posts')
+      .qs({ filter: { featured: 'true' } })
+      .withInertia()
+      .loginAs(admin)
+    const table = response.inertiaProps.table as {
+      filterIndicators: Array<{ filter: string; label: string; removable: boolean }>
+    }
+    const chip = table.filterIndicators.find((item) => item.filter === 'featured')
+    assert.deepEqual(chip, { filter: 'featured', label: 'Pinned', removable: true })
   })
 
   test('undefined filter keys are dropped, not forwarded to the source', async ({
@@ -226,6 +288,226 @@ test.group('Dashkit table filters', (group) => {
     )
   })
 
+  function postOn(title: string, publishedAt: DateTime | null) {
+    return {
+      title,
+      body: null,
+      status: 'draft' as const,
+      publishedAt,
+      visibility: 'public' as const,
+    }
+  }
+
+  test('a date range with only from keeps that day and later', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    const zone = 'Asia/Jerusalem'
+    await Post.createMany([
+      postOn('Before', DateTime.fromISO('2026-09-30T23:30:00', { zone })),
+      postOn('Opening', DateTime.fromISO('2026-10-01T00:15:00', { zone })),
+      postOn('Later', DateTime.fromISO('2026-10-20T12:00:00', { zone })),
+    ])
+
+    const previous = process.env.TZ
+    process.env.TZ = zone
+    try {
+      const response = await client
+        .get('/admin/posts')
+        .qs({ filter: { publishedAt: { from: '2026-10-01' } } })
+        .withInertia()
+        .loginAs(admin)
+      const table = response.inertiaProps.table as any
+      assert.deepEqual(
+        table.rows.map((row: { values: { title: string } }) => row.values.title).sort(),
+        ['Later', 'Opening']
+      )
+    } finally {
+      if (previous === undefined) delete process.env.TZ
+      else process.env.TZ = previous
+    }
+  })
+
+  test('a date range with only until includes 23:30 on that day', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    const zone = 'Asia/Jerusalem'
+    await Post.createMany([
+      postOn('Evening', DateTime.fromISO('2026-10-15T23:30:00', { zone })),
+      postOn('Next morning', DateTime.fromISO('2026-10-16T00:30:00', { zone })),
+    ])
+
+    const previous = process.env.TZ
+    process.env.TZ = zone
+    try {
+      const response = await client
+        .get('/admin/posts')
+        .qs({ filter: { publishedAt: { until: '2026-10-15' } } })
+        .withInertia()
+        .loginAs(admin)
+      const table = response.inertiaProps.table as any
+      assert.deepEqual(
+        table.rows.map((row: { values: { title: string } }) => row.values.title),
+        ['Evening']
+      )
+    } finally {
+      if (previous === undefined) delete process.env.TZ
+      else process.env.TZ = previous
+    }
+  })
+
+  test('a date range with both bounds includes 23:30 on the until day', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    const zone = 'Asia/Jerusalem'
+    await Post.createMany([
+      postOn('Before', DateTime.fromISO('2026-09-30T23:30:00', { zone })),
+      postOn('Opening', DateTime.fromISO('2026-10-01T00:15:00', { zone })),
+      postOn('Evening', DateTime.fromISO('2026-10-15T23:30:00', { zone })),
+      postOn('Next morning', DateTime.fromISO('2026-10-16T00:30:00', { zone })),
+    ])
+
+    const previous = process.env.TZ
+    process.env.TZ = zone
+    try {
+      const response = await client
+        .get('/admin/posts')
+        .qs({ filter: { publishedAt: { from: '2026-10-01', until: '2026-10-15' } } })
+        .withInertia()
+        .loginAs(admin)
+      const table = response.inertiaProps.table as any
+      assert.deepEqual(
+        table.rows.map((row: { values: { title: string } }) => row.values.title).sort(),
+        ['Evening', 'Opening']
+      )
+      assert.deepEqual(
+        table.filterIndicators.filter((chip: { filter: string }) => chip.filter === 'publishedAt'),
+        [
+          {
+            filter: 'publishedAt',
+            label: 'Published from Oct 1, 2026',
+            removeField: 'from',
+            removable: true,
+          },
+          {
+            filter: 'publishedAt',
+            label: 'Published until Oct 15, 2026',
+            removeField: 'until',
+            removable: true,
+          },
+        ]
+      )
+    } finally {
+      if (previous === undefined) delete process.env.TZ
+      else process.env.TZ = previous
+    }
+  })
+
+  test('a date range does not add a query', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    await Post.create(postOn('Opening', DateTime.fromISO('2026-10-01T00:15:00', { zone: 'UTC' })))
+
+    async function countQueries(run: () => Promise<void>) {
+      const knex = db.connection().getReadClient()
+      let count = 0
+      const onQuery = () => {
+        count += 1
+      }
+      knex.on('query', onQuery)
+      try {
+        await run()
+      } finally {
+        knex.off('query', onQuery)
+      }
+      return count
+    }
+
+    const plain = await countQueries(async () => {
+      await client.get('/admin/posts').withInertia().loginAs(admin)
+    })
+    const ranged = await countQueries(async () => {
+      await client
+        .get('/admin/posts')
+        .qs({ filter: { publishedAt: { from: '2026-10-01', until: '2026-10-15' } } })
+        .withInertia()
+        .loginAs(admin)
+    })
+    assert.equal(ranged, plain)
+  })
+
+  test('a price form filter keeps rows inside the number range', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    await Post.createMany([
+      { title: 'Cheap', body: null, status: 'draft', publishedAt: null, visibility: 'public', price: '5' },
+      { title: 'Mid', body: null, status: 'draft', publishedAt: null, visibility: 'public', price: '15' },
+      { title: 'Dear', body: null, status: 'draft', publishedAt: null, visibility: 'public', price: '25' },
+    ])
+
+    const response = await client
+      .get('/admin/posts')
+      .qs({ filter: { price: { min: '10', max: '20' } } })
+      .withInertia()
+      .loginAs(admin)
+    const table = response.inertiaProps.table as any
+    assert.deepEqual(table.filters.price, { min: 10, max: 20 })
+    assert.deepEqual(
+      table.rows.map((row: { values: { title: string } }) => row.values.title),
+      ['Mid']
+    )
+    assert.deepEqual(
+      table.filterIndicators.filter((chip: { filter: string }) => chip.filter === 'price'),
+      [
+        { filter: 'price', label: 'Price ≥ 10', removeField: 'min', removable: true },
+        { filter: 'price', label: 'Price ≤ 20', removeField: 'max', removable: true },
+      ]
+    )
+    assert.isFalse(containsFunction(table.filterIndicators))
+  })
+
+  test('a checkbox filter runs its query only when checked', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    await Post.createMany([
+      {
+        title: 'Open post',
+        body: null,
+        status: 'draft',
+        publishedAt: null,
+        visibility: 'public',
+        allowComments: true,
+      },
+      {
+        title: 'Closed post',
+        body: null,
+        status: 'draft',
+        publishedAt: null,
+        visibility: 'public',
+        allowComments: false,
+      },
+    ])
+
+    const off = await client.get('/admin/posts').withInertia().loginAs(admin)
+    const offTable = off.inertiaProps.table as any
+    assert.deepEqual(
+      offTable.rows.map((row: { values: { title: string } }) => row.values.title).sort(),
+      ['Closed post', 'Open post']
+    )
+    assert.isFalse(
+      offTable.filterIndicators.some((chip: { filter: string }) => chip.filter === 'allowComments')
+    )
+
+    const on = await client
+      .get('/admin/posts')
+      .qs({ filter: { allowComments: 'true' } })
+      .withInertia()
+      .loginAs(admin)
+    const onTable = on.inertiaProps.table as any
+    assert.equal(onTable.filters.allowComments, true)
+    assert.deepEqual(
+      onTable.rows.map((row: { values: { title: string } }) => row.values.title),
+      ['Open post']
+    )
+    assert.deepEqual(
+      onTable.filterIndicators.find((chip: { filter: string }) => chip.filter === 'allowComments'),
+      { filter: 'allowComments', label: 'Comments open', removable: true }
+    )
+  })
+
   test('products ApiSource receives ternary and multi-select values', async ({
     client,
     assert,
@@ -280,6 +562,74 @@ test.group('Dashkit table filters', (group) => {
       categoryTable.rows.some(
         (row: { values: { category: string } }) => row.values.category === 'kitchen'
       )
+    )
+  })
+
+  test('products ApiSource applies a half-open createdAt range', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    const previous = process.env.TZ
+    process.env.TZ = 'Asia/Jerusalem'
+    try {
+      const response = await client
+        .get('/admin/products')
+        .qs({ perPage: 100, filter: { createdAt: { from: '2026-10-15', until: '2026-10-15' } } })
+        .withInertia()
+        .loginAs(admin)
+      const table = response.inertiaProps.table as any
+      assert.deepEqual(table.filters.createdAt, { from: '2026-10-15', until: '2026-10-15' })
+      assert.deepEqual(
+        table.rows.map((row: { values: { name: string } }) => row.values.name),
+        ['Keyboard']
+      )
+    } finally {
+      if (previous === undefined) delete process.env.TZ
+      else process.env.TZ = previous
+    }
+  })
+
+  test('products ApiSource forwards each form field as key[field]', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    const response = await client
+      .get('/admin/products')
+      .qs({ perPage: 100, filter: { price: { min: '1000', max: '2000' } } })
+      .withInertia()
+      .loginAs(admin)
+    const table = response.inertiaProps.table as any
+    assert.deepEqual(table.filters.price, { min: 1000, max: 2000 })
+    assert.deepEqual(
+      table.rows.map((row: { values: { name: string } }) => row.values.name),
+      ['Keyboard']
+    )
+  })
+
+  test('products ApiSource forwards a checkbox only when it is on', async ({ client, assert }) => {
+    const admin = await createAdmin()
+
+    const on = await client
+      .get('/admin/products')
+      .qs({ perPage: 100, filter: { inStock: 'true' } })
+      .withInertia()
+      .loginAs(admin)
+    const onTable = on.inertiaProps.table as any
+    assert.equal(onTable.filters.inStock, true)
+    assert.equal(onTable.pagination.total, 24)
+    assert.isFalse(onTable.rows.some((row: { values: { name: string } }) => row.values.name === 'Mouse'))
+    assert.deepEqual(
+      onTable.filterIndicators.find((chip: { filter: string }) => chip.filter === 'inStock'),
+      { filter: 'inStock', label: 'In stock', removable: true }
+    )
+
+    const off = await client
+      .get('/admin/products')
+      .qs({ perPage: 100, filter: { inStock: 'false' } })
+      .withInertia()
+      .loginAs(admin)
+    const offTable = off.inertiaProps.table as any
+    assert.equal(offTable.filters.inStock, false)
+    assert.equal(offTable.pagination.total, 25)
+    assert.isTrue(offTable.rows.some((row: { values: { name: string } }) => row.values.name === 'Mouse'))
+    assert.isFalse(
+      offTable.filterIndicators.some((chip: { filter: string }) => chip.filter === 'inStock')
     )
   })
 })

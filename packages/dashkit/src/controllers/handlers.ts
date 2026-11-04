@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs'
 import { normalize } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { HttpContext } from '@adonisjs/core/http'
-import { rawFilterBag } from '../filters.ts'
+import { FilterDef, rawFilterBag } from '../filters.ts'
 import {
   RELATION_OPTIONS_LIMIT,
   type DataSource,
@@ -213,7 +213,8 @@ export async function handleFilterRelationOptions(ctx: HttpContext, registry: Da
   if (!(await ensureAuthorized(ctx, resource, 'viewAny'))) return
 
   const def = (resource.filters?.() ?? []).find(
-    (item) => item.type === 'relation' && item.key === ctx.params.key
+    (item): item is FilterDef =>
+      item instanceof FilterDef && item.type === 'relation' && item.key === ctx.params.key
   )
   if (!def) {
     return ctx.response.notFound({

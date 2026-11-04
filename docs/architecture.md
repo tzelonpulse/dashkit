@@ -91,7 +91,7 @@ Number and money formatting runs in the cell renderer (`shared/column_format.ts`
 The client picks a renderer from `cellRenderers` in `client/cells/renderers.tsx` (`{ [K in ColumnKind]: CellRenderer<K> }`). That map is the extension point custom cells plug into. Filter controls switch on `FilterSpec['type']` the same way, with an exhaustive `never` default.
 
 ```ts
-type FilterValue = string | string[] | boolean
+type FilterValue = string | string[] | boolean | Record<string, string | number | boolean | null>
 type FilterSpec =
   | { type: 'select'; key: string; label: string; options: OptionSpec[]; multiple: boolean; default?: string | string[] }
   | { type: 'ternary'; key: string; label: string; trueLabel: string; falseLabel: string; placeholder: string; default?: boolean }
@@ -100,13 +100,19 @@ type FilterSpec =
       options?: RelationOption[];              // only with .preload(): first 20
       selectedLabels: Record<string, string>;  // keyed by the stringified id
       default?: string | string[] }
+  | { type: 'checkbox'; key: string; label: string; toggle: boolean; default?: boolean }
+  | { type: 'form'; key: string; label: string; fields: FieldNode[] }
+  | { type: 'dateRange'; key: string; label: string; time: boolean; fields: FieldNode[] }
+type FilterIndicator = { filter: string; label: string; removeField?: string; removable: boolean }
 ```
 
-A single select still echoes a `string`. `.multiple()` echoes a `string[]`. A ternary echoes a `boolean`. A relation echoes a string or a `string[]`, and `_none` means the empty-relation choice. `''` in `TableSchema.filters` means the user cleared that key (so a default stays off) and is not sent to the source. `ListParams.filterQueries` carries `.query()` callbacks keyed by filter. LucidSource runs each callback inside its own `where` group. ApiSource ignores the callbacks and forwards the values. Relation-tab badges stay unfiltered counts; the active table is the only place filters apply.
+A single select still echoes a `string`. `.multiple()` echoes a `string[]`. A ternary echoes a `boolean`. A relation echoes a string or a `string[]`, and `_none` means the empty-relation choice. A checkbox echoes a `boolean`. A form filter, including `dateRange`, echoes a record of its fields. `''` in `TableSchema.filters` means the user cleared that key (so a default stays off) and is not sent to the source. `''` inside a form record clears that one field. `ListParams.filterQueries` carries `.query()` callbacks keyed by filter. LucidSource runs each callback inside its own `where` group. An object value with no callback throws there, because `where(key, value)` cannot take an object. ApiSource ignores the callbacks and forwards the values: a record becomes `key[field]=value`. Relation-tab badges stay unfiltered counts; the active table is the only place filters apply.
+
+`TableSchema.filterIndicators` is the chip list. `buildFilterIndicators` produces it from the parsed filters after `resolveRelationFilters`, with no extra query. The client renders those labels and does not build chip text.
 
 `selectedLabels` is filled by `DataSource.optionLabels`, one lookup per relation filter, before `list()`. A returned `Map` means the source checked existence, and ids missing from it are removed from the echo. `null` means the source cannot resolve labels: the ids stay, and the client uses the label from the option that was picked, then the raw id. `.preload()` adds `options` from one capped `options()` call, run in the same `Promise.all` as the label lookup. The filter route slices that page to 20 even when the source does not.
 
-`DataSource.supportsLookupCallbacks` is the capability flag for `.optionsQuery()` and `.optionLabel()`. LucidSource sets it. ApiSource leaves it unset. ScopedSource passes the inner source's value through, along with `hasRelation`, `relationKeyType`, `options`, `optionLabels`, and `reservedFilterKeys`. `defineResource` reads the flag. It does not check the source's class.
+`DataSource.supportsLookupCallbacks` is the capability flag for `.optionsQuery()` and `.optionLabel()`. LucidSource sets it. ApiSource leaves it unset. `DataSource.requiresFilterQuery` is the flag for the `where(key, value)` fallback. LucidSource sets it, so a `form()` or `checkbox()` filter with no `.query()` throws from `defineResource`. `dateRange` brings its own query. ApiSource leaves the flag unset and forwards the value. ScopedSource passes the inner source's value through, along with `hasRelation`, `relationKeyType`, `options`, `optionLabels`, `reservedFilterKeys`, and `requiresFilterQuery`. `defineResource` reads the flags. It does not check the source's class.
 
 ```jsonc
 {
@@ -141,7 +147,12 @@ A single select still echoes a `string`. `.multiple()` echoes a `string[]`. A te
   "pagination": { "page": 1, "perPage": 15, "total": 42, "lastPage": 3 },
   "sort": { "key": "title", "dir": "asc" },   // echo of the APPLIED state
   "search": null,
-  "filters": { "status": ["draft", "published"], "featured": true, "visibility": "public" },
+  "filters": { "status": ["draft", "published"], "featured": true, "visibility": "public",
+               "publishedAt": { "from": "2026-10-01", "until": "2026-10-15" } },
+  "filterIndicators": [
+    { "filter": "status", "label": "Status: Draft, Published", "removable": true },
+    { "filter": "publishedAt", "label": "Published from Oct 1, 2026", "removeField": "from", "removable": true }
+  ],
   "meta": {
     "idKey": "id",
     "urls": { "index": "/admin/posts", "create": "/admin/posts/create" },
@@ -151,7 +162,7 @@ A single select still echoes a `string`. `.multiple()` echoes a `string[]`. A te
     // update and delete are forced false and actions is [].
     "actions": [ /* row (confirm-style) ActionSpecs */ ],
     "bulkActions": [ /* .bulk() ActionSpecs */ ],
-    "filters": [ /* FilterSpec[] — select, ternary, and relation */ ]
+    "filters": [ /* FilterSpec[] — select, ternary, relation, checkbox, form, dateRange */ ]
   }
 }
 ```
@@ -202,7 +213,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `providers/dashkit_provider.ts` | container bindings (`dashkit.registry`, `dashkit.uploads`) + the `router.dashkit` macro |
 | `schema/builder.ts` | `buildForm` + ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
 | `schema/action_access.ts` | `isActionAllowed` (ability && visible && !hidden) and the per-request `(ability, recordKey)` memo |
-| `filters.ts` | `filter.select` / `filter.ternary` / `filter.relation`, `parseFilterInput` (one parser for index and relation tables), `resolveRelationFilters` (one batched label lookup per relation filter, before `list()`) |
+| `filters.ts` | `filter.select` / `filter.ternary` / `filter.relation` / `filter.checkbox` / `filter.form` / `filter.dateRange`, `parseFilterInput` (one parser for index and relation tables), `resolveRelationFilters` (one batched label lookup per relation filter, before `list()`), `buildFilterIndicators` |
 | `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, per-row abilities and actions) |
 | `schema/relation_builder.ts` | `buildRelations` — owner page tabs + a scoped child `TableSchema` |
 | `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete; passes `options` and `optionLabels` through |

@@ -8,7 +8,8 @@ import { humanize } from '../fields.ts'
 import { resolveFileUrl } from '../files.ts'
 import { isActionAllowed, type ActionAccessContext } from './action_access.ts'
 import { buildActionSpec } from './builder.ts'
-import { parseFilterInput, resolveRelationFilters, toFilterSpec } from '../filters.ts'
+import { buildFilterIndicators } from '../filter_indicators.ts'
+import { EMPTY_RELATION_TOKEN, parseFilterInput, resolveRelationFilters, toFilterSpec } from '../filters.ts'
 import type { TableColumn, TableRow, TableSchema } from './table_types.ts'
 import type { ActionSpec } from './types.ts'
 
@@ -69,6 +70,12 @@ export async function buildTable<T>(
     options.source ?? resource.source,
     options.http?.logger
   )
+  const filterIndicators = buildFilterIndicators(
+    filterDefs,
+    parsed,
+    indicatorLabels(filterDefs, resolved),
+    EMPTY_RELATION_TOKEN
+  )
 
   const base = `${trimTrailingSlash(prefix)}/${resource.name}`
   const result = await (options.source ?? resource.source).list({
@@ -122,6 +129,7 @@ export async function buildTable<T>(
     sort,
     search: search ?? null,
     filters: parsed.echo,
+    filterIndicators,
     meta: {
       idKey: resource.idKey,
       urls,
@@ -232,6 +240,29 @@ async function buildRow<T>(
     },
     actions: rowActionDefs.filter((_, index) => actionFlags[index]).map((def) => def.name),
   }
+}
+
+/**
+ * Chip labels prefer the existence lookup. A source that cannot resolve
+ * labels leaves that map empty, and a preloaded option supplies the same
+ * fallback the client used to compute.
+ */
+function indicatorLabels(
+  defs: Array<{ type: string; key: string }>,
+  resolved: { selectedLabels: Record<string, Record<string, string>>; preloaded: Record<string, Array<{ value: unknown; label: string }>> }
+): Record<string, Record<string, string>> {
+  const labels: Record<string, Record<string, string>> = {}
+  for (const def of defs) {
+    if (def.type !== 'relation') continue
+    const map = { ...resolved.selectedLabels[def.key] }
+    for (const option of resolved.preloaded[def.key] ?? []) {
+      const id = String(option.value)
+      if (id === EMPTY_RELATION_TOKEN) continue
+      if (!Object.prototype.hasOwnProperty.call(map, id)) map[id] = option.label
+    }
+    labels[def.key] = map
+  }
+  return labels
 }
 
 function trimTrailingSlash(prefix: string): string {

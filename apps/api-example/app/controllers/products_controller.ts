@@ -1,5 +1,6 @@
 import vine from '@vinejs/vine'
 import type { HttpContext } from '@adonisjs/core/http'
+import { appTimeZone, dateRangeBounds } from '#date_range'
 import Product from '#models/product'
 
 const SORTABLE = new Set(['name', 'category', 'created_at', 'createdAt'])
@@ -31,38 +32,7 @@ export default class ProductsController {
 
     const query = Product.query()
     if (q) query.whereILike('name', `%${q}%`)
-
-    const rawCategory = request.qs().category
-    const categories = Array.isArray(rawCategory)
-      ? rawCategory.map(String).filter((value) => value !== '')
-      : typeof rawCategory === 'string' && rawCategory !== ''
-        ? [rawCategory]
-        : []
-    if (categories.length === 1) query.where('category', categories[0])
-    else if (categories.length > 1) query.whereIn('category', categories)
-
-    const featured = String(request.input('featured', ''))
-    if (featured === 'true') query.where('featured', true)
-    else if (featured === 'false') query.where('featured', false)
-
-    const rawBrand = request.qs().brandId
-    const brandValues = Array.isArray(rawBrand)
-      ? rawBrand.map(String).filter((value) => value !== '')
-      : typeof rawBrand === 'string' && rawBrand !== ''
-        ? [rawBrand]
-        : []
-    if (brandValues.length > 0) {
-      const wantsNull = brandValues.includes('_none')
-      const ids = brandValues.filter((value) => value !== '_none').map(Number)
-      query.where((builder) => {
-        if (wantsNull) builder.whereNull('brandId')
-        if (ids.length > 0) {
-          if (wantsNull) builder.orWhereIn('brandId', ids)
-          else builder.whereIn('brandId', ids)
-        }
-      })
-    }
-
+    applyProductFilters(query, request.qs())
     if (sort && SORTABLE.has(sort)) query.orderBy(sort, dir)
 
     const [items, total] = await Promise.all([
@@ -120,4 +90,76 @@ export default class ProductsController {
     await product.delete()
     return response.json({ deleted: true })
   }
+}
+
+type ProductListQuery = ReturnType<typeof Product.query>
+
+function applyProductFilters(query: ProductListQuery, qs: Record<string, unknown>) {
+  applyCategories(query, qs.category)
+  applyFeatured(query, qs.featured)
+  if (qs.inStock === 'true') query.where('stock', '>', 0)
+  applyPrice(query, qs.price)
+  applyCreatedAt(query, qs.createdAt)
+  applyBrand(query, qs.brandId)
+}
+
+function stringList(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map(String).filter((value) => value !== '')
+  if (typeof raw === 'string' && raw !== '') return [raw]
+  return []
+}
+
+function applyCategories(query: ProductListQuery, raw: unknown) {
+  const categories = stringList(raw)
+  const only = categories[0]
+  if (categories.length === 1 && only !== undefined) query.where('category', only)
+  else if (categories.length > 1) query.whereIn('category', categories)
+}
+
+function applyFeatured(query: ProductListQuery, raw: unknown) {
+  const featured = String(raw ?? '')
+  if (featured === 'true') query.where('featured', true)
+  else if (featured === 'false') query.where('featured', false)
+}
+
+export function applyPrice(query: ProductListQuery, raw: unknown) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return
+  const record = raw as { min?: unknown; max?: unknown }
+  const min = finitePrice(record.min)
+  const max = finitePrice(record.max)
+  if (min !== undefined) query.where('price', '>=', min)
+  if (max !== undefined) query.where('price', '<=', max)
+}
+
+function finitePrice(value: unknown): number | undefined {
+  if (typeof value !== 'string' || value === '') return undefined
+  const numeric = Number(value)
+  return Number.isFinite(numeric) ? numeric : undefined
+}
+
+function applyCreatedAt(query: ProductListQuery, raw: unknown) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return
+  const record = raw as { from?: unknown; until?: unknown }
+  const bounds = dateRangeBounds(
+    {
+      from: typeof record.from === 'string' ? record.from : null,
+      until: typeof record.until === 'string' ? record.until : null,
+    },
+    { time: false, zone: appTimeZone() }
+  )
+  if (bounds.from) query.where('created_at', bounds.from.operator, bounds.from.value)
+  if (bounds.until) query.where('created_at', bounds.until.operator, bounds.until.value)
+}
+
+function applyBrand(query: ProductListQuery, raw: unknown) {
+  const values = stringList(raw)
+  if (values.length === 0) return
+  const wantsNull = values.includes('_none')
+  const ids = values.filter((value) => value !== '_none').map(Number)
+  query.where((builder) => {
+    if (wantsNull) builder.whereNull('brandId')
+    if (ids.length === 0) return
+    if (wantsNull) builder.orWhereIn('brandId', ids)
+    else builder.whereIn('brandId', ids)
+  })
 }

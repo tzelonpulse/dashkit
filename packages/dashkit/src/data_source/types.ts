@@ -1,9 +1,15 @@
 /**
  * A parsed filter value. A single select is a string, a multi-select is a
- * string[], and a ternary is a boolean. `''` is only an echo sentinel for
- * "the user cleared this key" and is never sent to a source.
+ * string[], and a ternary is a boolean. A form filter is a record of its
+ * fields. `''` is only an echo sentinel for "the user cleared this key"
+ * and is never sent to a source. A cleared form field is `''` inside the
+ * record so that one field can stay cleared.
  */
-export type FilterValue = string | string[] | boolean
+export type FilterValue =
+  | string
+  | string[]
+  | boolean
+  | Record<string, string | number | boolean | null>
 
 /**
  * The seam that keeps dashkit source-agnostic: a Resource never talks to
@@ -114,4 +120,13 @@ export interface DataSource<T = Record<string, unknown>, TQuery = unknown> {
    * ApiSource sets `skip`, `limit`, `q`, `sort`, and `dir`.
    */
   reservedFilterKeys?: readonly string[]
+  /**
+   * The source falls back to `where(key, value)` when a filter has no
+   * callback. That comparison cannot take an object, and a checkbox has
+   * no column value of its own. LucidSource sets this. A `form()` or
+   * `checkbox()` filter without `.query()` then throws when the resource
+   * is defined. ApiSource leaves it unset and forwards the value.
+   * `defineResource` reads the flag. It does not check the source's class.
+   */
+  requiresFilterQuery?: boolean
 }

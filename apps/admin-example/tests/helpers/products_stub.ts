@@ -1,4 +1,6 @@
 import { createServer, type Server } from 'node:http'
+import { DateTime } from 'luxon'
+import { dateRangeBounds } from 'dashkit'
 
 /**
  * Same catalog the api-example seeder ships. The products browser test
@@ -60,19 +62,42 @@ const BRANDS = [
 ]
 
 function seedRows(): ProductRow[] {
-  const createdAt = '2026-01-01T00:00:00.000Z'
-  return NAMES.map((name, index) => ({
-    id: index + 1,
-    name,
-    description: `A very fine ${name.toLowerCase()}.`,
-    category: CATEGORIES[index % CATEGORIES.length],
-    price: index === 0 ? '1234.50' : (19.5 + index).toFixed(2),
-    stock: index === 0 ? 1234 : index + 1,
-    featured: index % 5 === 0,
-    brandId: index < 5 ? 1 : index < 10 ? 2 : null,
-    createdAt,
-    updatedAt: createdAt,
-  }))
+  return NAMES.map((name, index) => {
+    // Keyboard is 23:30 Asia/Jerusalem on 15 Oct 2026. Kettle is 00:30 the next day.
+    const createdAt =
+      index === 0
+        ? '2026-10-15T20:30:00.000Z'
+        : index === 1
+          ? '2026-10-15T21:30:00.000Z'
+          : '2026-01-01T00:00:00.000Z'
+    return {
+      id: index + 1,
+      name,
+      description: `A very fine ${name.toLowerCase()}.`,
+      category: CATEGORIES[index % CATEGORIES.length],
+      price: index === 0 ? '1234.50' : (19.5 + index).toFixed(2),
+      stock: index === 0 ? 1234 : index === NAMES.length - 1 ? 0 : index + 1,
+      featured: index % 5 === 0,
+      brandId: index < 5 ? 1 : index < 10 ? 2 : null,
+      createdAt,
+      updatedAt: createdAt,
+    }
+  })
+}
+
+function createdAtInBounds(
+  createdAt: string,
+  bounds: { from?: { operator: string; value: string }; until?: { operator: string; value: string } },
+  zone: string
+): boolean {
+  const time = Date.parse(createdAt)
+  const millis = (value: string) => DateTime.fromFormat(value, 'yyyy-MM-dd HH:mm:ss', { zone }).toMillis()
+  if (bounds.from && time < millis(bounds.from.value)) return false
+  if (bounds.until) {
+    const end = millis(bounds.until.value)
+    if (bounds.until.operator === '<' ? time >= end : time > end) return false
+  }
+  return true
 }
 
 /**
@@ -105,6 +130,23 @@ export function startProductsStub(): Promise<{ url: string } & AsyncDisposable> 
       }
       if (featured === 'true') filtered = filtered.filter((row) => row.featured)
       else if (featured === 'false') filtered = filtered.filter((row) => !row.featured)
+      if (url.searchParams.get('inStock') === 'true') {
+        filtered = filtered.filter((row) => row.stock > 0)
+      }
+      const minPrice = url.searchParams.get('price[min]')
+      const maxPrice = url.searchParams.get('price[max]')
+      if (minPrice) filtered = filtered.filter((row) => Number(row.price) >= Number(minPrice))
+      if (maxPrice) filtered = filtered.filter((row) => Number(row.price) <= Number(maxPrice))
+      const createdFrom = url.searchParams.get('createdAt[from]')
+      const createdUntil = url.searchParams.get('createdAt[until]')
+      if (createdFrom || createdUntil) {
+        const zone = process.env.TZ && process.env.TZ.length > 0 ? process.env.TZ : 'UTC'
+        const bounds = dateRangeBounds(
+          { from: createdFrom, until: createdUntil },
+          { time: false, zone }
+        )
+        filtered = filtered.filter((row) => createdAtInBounds(row.createdAt, bounds, zone))
+      }
 
       const brands = url.searchParams.getAll('brandId[]')
       const brand = brands.length > 0 ? null : url.searchParams.get('brandId')

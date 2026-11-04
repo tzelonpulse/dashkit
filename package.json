@@ -26,7 +26,7 @@
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "dev": "pnpm --filter admin-example dev",
     "build": "pnpm --filter dashkit build && pnpm --filter admin-example build",
-    "test": "pnpm --filter dashkit test && pnpm --filter admin-example test",
+    "test": "pnpm --filter dashkit test && pnpm --filter api-example test && pnpm --filter admin-example test",
     "typecheck": "pnpm --recursive typecheck",
     "lint": "oxlint --type-aware --deny-warnings",
     "fallow": "fallow audit --base origin/master",

@@ -58,17 +58,33 @@ function appendFilters(url: URL, filters: Record<string, unknown> | undefined) {
   for (const [key, value] of Object.entries(filters ?? {})) {
     if (value === undefined || value === null || value === '') continue
     if (Array.isArray(value)) {
-      for (const item of value) {
-        if (item === undefined || item === null || item === '') continue
-        url.searchParams.append(`${key}[]`, String(item))
-      }
+      appendList(url, key, value)
       continue
     }
     if (typeof value === 'boolean') {
       url.searchParams.append(key, value ? 'true' : 'false')
       continue
     }
-    url.searchParams.append(key, String(value as Exclude<FilterValue, boolean | string[]>))
+    if (typeof value === 'object') {
+      appendRecord(url, key, value)
+      continue
+    }
+    url.searchParams.append(key, String(value))
+  }
+}
+
+function appendList(url: URL, key: string, values: unknown[]) {
+  for (const item of values) {
+    if (item === undefined || item === null || item === '') continue
+    url.searchParams.append(`${key}[]`, String(item))
+  }
+}
+
+function appendRecord(url: URL, key: string, value: object) {
+  for (const [field, item] of Object.entries(value)) {
+    if (item === undefined || item === null || item === '') continue
+    const text = typeof item === 'boolean' ? (item ? 'true' : 'false') : String(item)
+    url.searchParams.append(`${key}[${field}]`, text)
   }
 }
 

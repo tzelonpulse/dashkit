@@ -114,6 +114,7 @@ test.group('buildTable', () => {
       sort: { key: 'title', dir: 'desc' },
       search: 'fir',
       filters: {},
+      filterIndicators: [],
       meta: {
         idKey: 'id',
         urls: { index: '/admin/posts', create: '/admin/posts/create' },

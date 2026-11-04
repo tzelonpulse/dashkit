@@ -5,11 +5,16 @@ import {
   ApiSource,
   LucidSource,
   MULTI_SELECT_VALUE_CAP,
+  buildFilterIndicators,
   buildTable,
+  dateRangeBounds,
   column,
   defineResource,
+  field,
   filter,
+  indicator,
   parseFilterInput,
+  toFilterSpec,
   type DataSource,
   type ListParams,
 } from '../src/index.ts'
@@ -153,6 +158,26 @@ test.group('parseFilterInput', () => {
     )
     assert.deepEqual(clearedList.values, {})
     assert.deepEqual(clearedList.echo, { status: '' })
+  })
+
+  test('regression: empty input keeps a defaulted filter query callback', ({ assert }) => {
+    let called = false
+    const parsed = parseFilterInput(
+      [
+        filter
+          .select('visibility')
+          .options(visibilityOptions)
+          .default('public')
+          .query(() => {
+            called = true
+          }),
+      ],
+      {}
+    )
+
+    assert.isFunction(parsed.filterQueries?.visibility)
+    parsed.filterQueries?.visibility({}, parsed.values.visibility)
+    assert.isTrue(called)
   })
 
   test('buildTable sends parsed values and callbacks, and echoes a cleared default', async ({
@@ -421,6 +446,306 @@ test.group('LucidSource filter queries', () => {
       '0:where authorId=7',
       '0:where featured=false',
       '0:whereIn tag=news|tips',
+    ])
+  })
+})
+
+test.group('buildFilterIndicators', () => {
+  test('select, ternary, and relation chips use the same text as the client did', ({ assert }) => {
+    const defs = [
+      filter.select('status').options(statusOptions).multiple(),
+      filter.ternary('featured', { trueLabel: 'Featured', falseLabel: 'Not featured' }),
+      filter.relation('authorId').label('Author').multiple().emptyOption('No author'),
+    ]
+    const parsed = parseFilterInput(defs, {
+      status: ['draft', 'published'],
+      featured: 'false',
+      authorId: ['_none', '7'],
+    })
+
+    assert.deepEqual(buildFilterIndicators(defs, parsed, { authorId: { '7': 'Dana Levi' } }, '_none'), [
+      { filter: 'status', label: 'Status: Draft, Published', removable: true },
+      { filter: 'featured', label: 'Featured: Not featured', removable: true },
+      { filter: 'authorId', label: 'Author: No author, Dana Levi', removable: true },
+    ])
+  })
+
+  test('a string, an array with falsy entries, and removable false', ({ assert }) => {
+    const defs = [
+      filter.select('status').options(statusOptions).indicateUsing((value) => `Status is ${value}`),
+      filter
+        .select('visibility')
+        .options(visibilityOptions)
+        .indicateUsing(() => [false, null, undefined, indicator('Locked').removable(false)]),
+    ]
+    const parsed = parseFilterInput(defs, { status: 'draft', visibility: 'public' })
+
+    assert.deepEqual(buildFilterIndicators(defs, parsed, {}, '_none'), [
+      { filter: 'status', label: 'Status is draft', removable: true },
+      { filter: 'visibility', label: 'Locked', removable: false },
+    ])
+  })
+
+  test('indicator replaces the generated chip label', ({ assert }) => {
+    const defs = [filter.select('status').options(statusOptions).indicator('Overdue')]
+    const parsed = parseFilterInput(defs, { status: 'draft' })
+    assert.deepEqual(buildFilterIndicators(defs, parsed, {}, '_none'), [
+      { filter: 'status', label: 'Overdue', removable: true },
+    ])
+  })
+
+  test('an unknown removeField throws', ({ assert }) => {
+    const defs = [
+      filter
+        .select('status')
+        .options(statusOptions)
+        .indicateUsing((_value, indicate) => indicate('Nope').removeField('nope' as never)),
+    ]
+    const parsed = parseFilterInput(defs, { status: 'draft' })
+    assert.throws(
+      () => buildFilterIndicators(defs, parsed, {}, '_none'),
+      /Filter "status": removeField "nope" is not a field on this filter/
+    )
+  })
+
+  test('a throw inside indicateUsing is not swallowed', ({ assert }) => {
+    const defs = [
+      filter
+        .select('status')
+        .options(statusOptions)
+        .indicateUsing(() => {
+          throw new Error('indicator failed')
+        }),
+    ]
+    const parsed = parseFilterInput(defs, { status: 'draft' })
+    assert.throws(() => buildFilterIndicators(defs, parsed, {}, '_none'), /indicator failed/)
+  })
+})
+
+test.group('checkbox filters', () => {
+  test('parses on, off, cleared, invalid, and a default', ({ assert }) => {
+    const checked = [filter.checkbox('overdue').default(true)]
+    assert.deepEqual(parseFilterInput(checked, {}).values, { overdue: true })
+    assert.deepEqual(parseFilterInput(checked, { overdue: '' }).values, {})
+    assert.deepEqual(parseFilterInput(checked, { overdue: '' }).echo, { overdue: '' })
+    assert.deepEqual(parseFilterInput(checked, { overdue: 'false' }).values, {})
+    assert.deepEqual(parseFilterInput(checked, { overdue: 'false' }).echo, { overdue: false })
+    assert.deepEqual(parseFilterInput(checked, { overdue: 'maybe' }).values, { overdue: true })
+
+    const withQuery = parseFilterInput([filter.checkbox('overdue').query(() => {})], { overdue: '1' })
+    assert.deepEqual(withQuery.values, { overdue: true })
+    assert.isFunction(withQuery.filterQueries?.overdue)
+    const off = parseFilterInput([filter.checkbox('overdue').query(() => {})], { overdue: '0' })
+    assert.deepEqual(off.values, {})
+    assert.isUndefined(off.filterQueries)
+    assert.deepEqual(off.echo, { overdue: false })
+  })
+
+  test('a missing query throws on LucidSource and is allowed on ApiSource', ({ assert }) => {
+    const base = {
+      name: 'posts',
+      transformer: (record: Record<string, unknown>) => record,
+      validator: vine.object({}),
+      form: () => [],
+    }
+    const overdue = filter.checkbox('overdue').label('Overdue')
+    assert.throws(
+      () =>
+        defineResource({
+          ...base,
+          source: new LucidSource({} as never),
+          filters: () => [overdue],
+        }),
+      /Filter "overdue": checkbox filters need \.query\(\) on LucidSource/
+    )
+    assert.equal(overdue.labelText, 'Overdue')
+    assert.isUndefined(overdue.queryFn)
+
+    const api = defineResource({
+      ...base,
+      name: 'products',
+      source: new ApiSource('http://example.test/products'),
+      filters: () => [filter.checkbox('inStock').toggle().label('In stock')],
+    })
+    const defined = api.filters?.() ?? []
+    assert.deepEqual(toFilterSpec(defined[0]), {
+      type: 'checkbox',
+      key: 'inStock',
+      label: 'In stock',
+      toggle: true,
+    })
+  })
+
+  test('the checkbox spec records toggle and the chip is the indicator', ({ assert }) => {
+    const defs = [filter.checkbox('overdue').toggle().indicator('Overdue')]
+    const parsed = parseFilterInput(defs, { overdue: true })
+    assert.deepEqual(buildFilterIndicators(defs, parsed, {}, '_none'), [
+      { filter: 'overdue', label: 'Overdue', removable: true },
+    ])
+    assert.deepEqual(buildFilterIndicators(defs, parseFilterInput(defs, { overdue: false }), {}, '_none'), [])
+  })
+})
+
+test.group('form filters', () => {
+  const price = () =>
+    filter.form('price', [field.number('min').label('Min'), field.number('max').default(20)])
+
+  test('coerces fields, drops an invalid date, an unknown key, and an array value', ({ assert }) => {
+    let data: unknown
+    const defs = [
+      filter.form('price', [field.number('min'), field.number('max')]).query((_query, value) => {
+        data = value
+      }),
+      filter.form('on', [field.date('day')]),
+    ]
+    const parsed = parseFilterInput(defs, {
+      price: { min: '10', max: '', extra: '1', nope: ['9'] },
+      on: { day: '2026-02-30' },
+    })
+    parsed.filterQueries?.price({}, parsed.values.price)
+    assert.deepEqual(data, { min: 10, max: null })
+    assert.deepEqual(parsed.echo.price, { min: 10, max: '' })
+    assert.notProperty(parsed.values, 'on')
+    assert.notProperty(parsed.echo, 'on')
+
+    const real = parseFilterInput(defs, { on: { day: '2026-02-28' } })
+    assert.deepEqual(real.values.on, { day: '2026-02-28' })
+    const short = parseFilterInput(defs, { on: { day: '2026-2-28' } })
+    assert.notProperty(short.values, 'on')
+  })
+
+  test('a cleared field stays empty and a missing field uses its default', ({ assert }) => {
+    const defs = [price()]
+    const missing = parseFilterInput(defs, {})
+    assert.deepEqual(missing.values.price, { min: null, max: 20 })
+
+    const cleared = parseFilterInput(defs, { price: { max: '' } })
+    assert.notProperty(cleared.values, 'price')
+    assert.deepEqual(cleared.echo.price, { max: '' })
+    assert.isUndefined(cleared.filterQueries)
+
+    const one = parseFilterInput(defs, { price: { min: '4' } })
+    assert.deepEqual(one.values.price, { min: 4, max: 20 })
+  })
+
+  test('duplicate names, brackets, an unsupported type, and a missing query throw', ({ assert }) => {
+    assert.throws(
+      () => filter.form('price', [field.number('min'), field.number('min')]),
+      /field "min" is declared more than once/
+    )
+    assert.throws(
+      () => filter.form('price', [field.text('a[b]')]),
+      /cannot contain "\[" or "\]"/
+    )
+    assert.throws(
+      () => filter.form('price', [field.textarea('body')] as never),
+      /type "textarea"/
+    )
+
+    const bare = filter.form('price', [field.number('min')]).label('Price')
+    assert.throws(
+      () =>
+        defineResource({
+          name: 'posts',
+          source: new LucidSource({} as never),
+          transformer: (record: Record<string, unknown>) => record,
+          validator: vine.object({}),
+          form: () => [],
+          filters: () => [bare],
+        }),
+      /form filters need \.query\(\) on LucidSource/
+    )
+    assert.equal(bare.labelText, 'Price')
+
+    const api = defineResource({
+      name: 'products',
+      source: new ApiSource('http://example.test/products'),
+      transformer: (record: Record<string, unknown>) => record,
+      validator: vine.object({}),
+      form: () => [],
+      filters: () => [filter.form('price', [field.number('min'), field.number('max')])],
+    })
+    const spec = toFilterSpec(api.filters?.()[0] ?? filter.form('missing', []))
+    assert.equal(spec.type, 'form')
+    if (spec.type === 'form') {
+      assert.deepEqual(
+        spec.fields.map((item) => item.key),
+        ['min', 'max']
+      )
+    }
+  })
+
+  test('an unknown removeField throws when the chips are built', ({ assert }) => {
+    const defs = [
+      filter
+        .form('price', [field.number('min')])
+        .indicateUsing((_data, indicate) => indicate('Min').removeField('nope' as never)),
+    ]
+    const parsed = parseFilterInput(defs, { price: { min: '1' } })
+    assert.throws(
+      () => buildFilterIndicators(defs, parsed, {}, '_none'),
+      /removeField "nope" is not a field on this filter/
+    )
+  })
+})
+
+test.group('date range filters', () => {
+  test('day bounds in Asia/Jerusalem are half-open and converted to UTC', ({ assert }) => {
+    assert.deepEqual(
+      dateRangeBounds({ from: '2026-01-15', until: '2026-01-15' }, { time: false, zone: 'Asia/Jerusalem' }),
+      {
+        from: { operator: '>=', value: '2026-01-15 00:00:00' },
+        until: { operator: '<', value: '2026-01-16 00:00:00' },
+      }
+    )
+  })
+
+  test('time mode in Asia/Jerusalem uses that zone wall time', ({ assert }) => {
+    assert.deepEqual(
+      dateRangeBounds(
+        { from: '2026-01-15T10:00:00.000Z', until: '2026-01-15T12:00:00.000Z' },
+        { time: true, zone: 'Asia/Jerusalem' }
+      ),
+      {
+        from: { operator: '>=', value: '2026-01-15 12:00:00' },
+        until: { operator: '<=', value: '2026-01-15 14:00:00' },
+      }
+    )
+  })
+
+  test('an inverted range is kept and not swapped', ({ assert }) => {
+    const parsed = parseFilterInput([filter.dateRange('createdAt')], {
+      createdAt: { from: '2026-10-15', until: '2026-10-01' },
+    })
+    assert.deepEqual(parsed.values.createdAt, { from: '2026-10-15', until: '2026-10-01' })
+  })
+
+  test('the default query uses the column option and the app timezone', ({ assert }) => {
+    const previous = process.env.TZ
+    process.env.TZ = 'Asia/Jerusalem'
+    try {
+      const calls: Array<[string, string, string]> = []
+      const def = filter.dateRange('publishedAt', { column: 'published_at' })
+      def.queryFn?.(
+        { where: (column: string, operator: string, value: string) => calls.push([column, operator, value]) },
+        { from: '2026-01-15', until: '2026-01-15' }
+      )
+      assert.deepEqual(calls, [
+        ['published_at', '>=', '2026-01-15 00:00:00'],
+        ['published_at', '<', '2026-01-16 00:00:00'],
+      ])
+    } finally {
+      if (previous === undefined) delete process.env.TZ
+      else process.env.TZ = previous
+    }
+  })
+
+  test('chips name each bound and can be removed separately', ({ assert }) => {
+    const defs = [filter.dateRange('publishedAt').label('Published')]
+    const parsed = parseFilterInput(defs, { publishedAt: { from: '2026-10-01', until: '2026-10-15' } })
+    assert.deepEqual(buildFilterIndicators(defs, parsed, {}, '_none'), [
+      { filter: 'publishedAt', label: 'Published from Oct 1, 2026', removeField: 'from', removable: true },
+      { filter: 'publishedAt', label: 'Published until Oct 15, 2026', removeField: 'until', removable: true },
     ])
   })
 })

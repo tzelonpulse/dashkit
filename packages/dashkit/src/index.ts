@@ -77,15 +77,28 @@ export {
   rawFilterBag,
   resolveRelationFilters,
   toFilterSpec,
+  BaseFilter,
+  CheckboxFilter,
   FilterDef,
+  FormFilter,
+  appTimeZone,
+  dateRangeBounds,
+  parseFilterDate,
 } from './filters.ts'
 export type {
+  DateBound,
+  DateRangeData,
+  DateRangeOptions,
+  DataOf,
+  FilterField,
   FilterBuilder,
   FilterSpecContext,
   ParsedFilters,
   ResolvedRelationFilters,
   TernaryFilterOptions,
 } from './filters.ts'
+export { buildFilterIndicators, indicator, Indicator } from './filter_indicators.ts'
+export type { IndicatorResult } from './filter_indicators.ts'
 export { relation, RelationDef } from './relations.ts'
 export { ScopedSource } from './data_source/scoped_source.ts'
 export { buildRelations } from './schema/relation_builder.ts'
@@ -93,7 +106,7 @@ export type { BuildRelationsOptions } from './schema/relation_builder.ts'
 export type { RelationQuery, RelationSchema, RelationTab } from './schema/relation_types.ts'
 export { buildTable } from './schema/table_builder.ts'
 export type { BuildTableOptions } from './schema/table_builder.ts'
-export type { FilterSpec, TableColumn, TableRow, TableSchema } from './schema/table_types.ts'
+export type { FilterIndicator, FilterSpec, TableColumn, TableRow, TableSchema } from './schema/table_types.ts'
 
 export type {
   ActionSpec,

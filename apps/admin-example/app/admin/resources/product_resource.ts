@@ -53,6 +53,11 @@ export default defineResource({
   filters: () => [
     filter.select('category').options(categoryOptions).multiple(),
     filter.ternary('featured', { trueLabel: 'Featured', falseLabel: 'Not featured' }),
+    filter.checkbox('inStock').label('In stock'),
+    filter.dateRange('createdAt').label('Created'),
+    filter
+      .form('price', [field.number('min').label('Min'), field.number('max').label('Max')])
+      .label('Price'),
     filter.relation('brandId').label('Brand').multiple().emptyOption('No brand'),
   ],
 })

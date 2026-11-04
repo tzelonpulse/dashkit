@@ -11,6 +11,7 @@ import {
   column,
   defineResource,
   field,
+  indicator,
   relation,
   repeater,
   section,
@@ -106,7 +107,9 @@ export default defineResource({
   ],
   filters: (filter) => [
     filter.select('status').options(statusOptions).multiple(),
-    filter.ternary('featured', { trueLabel: 'Featured', falseLabel: 'Not featured' }),
+    filter
+      .ternary('featured', { trueLabel: 'Featured', falseLabel: 'Not featured' })
+      .indicator('Pinned'),
     filter
       .select('tag')
       .label('Tag')
@@ -115,6 +118,33 @@ export default defineResource({
         query.whereLike('tags', `%${value}%`)
       }),
     filter.select('visibility').options(visibilityOptions).default('public'),
+    filter
+      .select('scope')
+      .label('Scope')
+      .options([{ value: 'all', label: 'All' }])
+      .default('all')
+      .query((query) => {
+        query.whereNotNull('id')
+      })
+      .indicateUsing(() => indicator('All posts').removable(false)),
+    filter
+      .form('price', [field.number('min').label('Min'), field.number('max').label('Max')])
+      .label('Price')
+      .query((query, { min, max }) => {
+        if (min != null) query.where('price', '>=', min)
+        if (max != null) query.where('price', '<=', max)
+      })
+      .indicateUsing(({ min, max }, indicate) => [
+        min != null && indicate(`Price ≥ ${min}`).removeField('min'),
+        max != null && indicate(`Price ≤ ${max}`).removeField('max'),
+      ]),
+    filter.dateRange('publishedAt', { column: 'published_at' }).label('Published'),
+    filter
+      .checkbox('allowComments')
+      .query((query) => {
+        query.where('allow_comments', true)
+      })
+      .indicator('Comments open'),
     filter
       .relation('authorId')
       .label('Author')

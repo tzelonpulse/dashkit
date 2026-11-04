@@ -6,8 +6,8 @@ import {
   assertResourceFilters,
   filter as filterFactories,
   stampRelationFilters,
+  type BaseFilter,
   type FilterBuilder,
-  type FilterDef,
 } from './filters.ts'
 import type { FormDef } from './fields.ts'
 import type { RelationDef } from './relations.ts'
@@ -51,7 +51,7 @@ export interface ResourceConfig<T, S extends DataSource<T> = DataSource<T>> {
    */
   filters?: (
     filter: FilterBuilder<NoInfer<QueryOf<S>>>
-  ) => Array<FilterDef<FilterValue, QueryOf<S>>>
+  ) => Array<BaseFilter<FilterValue, QueryOf<S>, any>>
   actions?: () => ActionDef<NoInfer<T>>[]
   /** Child resources managed from this resource's edit and view pages */
   relations?: () => RelationDef[]
@@ -69,7 +69,7 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   validator: IntrospectableValidator
   form: () => FormDef[]
   table?: () => ColumnDef[]
-  filters?: () => FilterDef[]
+  filters?: () => Array<BaseFilter<any, any, any>>
   actions?: () => ActionDef<T>[]
   /** Child resources managed from this resource's edit and view pages */
   relations?: () => RelationDef[]
@@ -97,7 +97,7 @@ export function defineResource<T, S extends DataSource<T>>(
         stampRelationFilters(
           buildFilters(filterFactories),
           config.source
-        ) as FilterDef[]
+        ) as Array<BaseFilter<any, any, any>>
     : undefined
   assertResourceFilters(filters?.() ?? [], config.source)
 

@@ -152,4 +152,38 @@ test.group('Dashkit table filters (browser)', (group) => {
       fullPage: true,
     })
   })
+
+  test('a non-removable chip has no remove control and survives Reset', async ({
+    visit,
+    browserContext,
+    assert,
+  }) => {
+    const admin = await User.create({
+      fullName: 'Admin',
+      email: 'admin@example.com',
+      password: 'secret-password',
+    })
+    await Post.create({
+      title: 'Visible post',
+      body: null,
+      status: 'draft',
+      publishedAt: null,
+      visibility: 'public',
+    })
+
+    await browserContext.loginAs(admin)
+    const page = await visit('/admin/posts')
+    await page.getByText('All posts', { exact: true }).waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Remove All posts filter' }).count(), 0)
+
+    await page.getByRole('button', { name: /^Status:/ }).click()
+    await page.getByRole('checkbox', { name: 'Draft' }).click()
+    await page.waitForURL(/draft/)
+
+    await page.getByRole('button', { name: 'Reset filters' }).click()
+    await page.waitForURL((url) => !url.search.includes('filter'))
+    await page.getByText('All posts', { exact: true }).waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Remove All posts filter' }).count(), 0)
+    await page.getByRole('button', { name: 'Remove Visibility: Public filter' }).waitFor()
+  })
 })

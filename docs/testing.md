@@ -13,13 +13,14 @@ cd apps/admin-example && cp .env.example .env && node ace generate:key
 | Layer | Whole suite | One file |
 |---|---|---|
 | Unit | `pnpm --filter dashkit test` | `pnpm --filter dashkit test -- --files <f>` |
+| API example | `pnpm --filter api-example test` | the same command |
 | Functional | `cd apps/admin-example && node ace test` | `node ace test --files <f>` from `apps/admin-example` |
 | Browser | the same `node ace test` | `node ace test --files <f>` from `apps/admin-example` |
 | Type | `pnpm --filter admin-example typecheck` | the same command compiles `tests/types/` |
 
-`<f>` is the test file path inside that package, for example `tests/filters.spec.ts` or `tests/functional/dashkit/posts.spec.ts`. `pnpm test` at the repo root runs the unit suite and then `node ace test`.
+`<f>` is the test file path inside that package, for example `tests/filters.spec.ts` or `tests/functional/dashkit/posts.spec.ts`. `pnpm test` at the repo root runs the dashkit unit suite, `pnpm --filter api-example test`, and then `node ace test`.
 
-GitHub Actions runs both suites on pull requests and on pushes to `master`. `apps/admin-example/tmp/.gitkeep` stays committed so SQLite has a directory.
+GitHub Actions runs those suites on pull requests and on pushes to `master`. `apps/admin-example/tmp/.gitkeep` stays committed so SQLite has a directory.
 
 `node ace` from the repo root is the wrong folder. Ace lives in `apps/admin-example`.
 

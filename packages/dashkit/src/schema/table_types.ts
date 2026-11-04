@@ -1,9 +1,21 @@
 import type { IconName } from 'lucide-react/dynamic.js'
 import type { FilterValue, RelationOption } from '../data_source/types.ts'
 import type { MoneyColumnFormat, NumberColumnFormat } from '../shared/column_format.ts'
-import type { ActionSpec, OptionSpec } from './types.ts'
+import type { ActionSpec, FieldNode, OptionSpec } from './types.ts'
 
 export type { MoneyColumnFormat, NumberColumnFormat }
+
+/**
+ * One active-filter chip. Computed on the server. `removeField` clears
+ * only that field of a form filter. `removable: false` has no remove
+ * button; Reset still clears it.
+ */
+export interface FilterIndicator {
+  filter: string
+  label: string
+  removeField?: string
+  removable: boolean
+}
 
 export type ColumnKind =
   | 'text'
@@ -60,6 +72,29 @@ export type FilterSpec =
       trueLabel: string
       falseLabel: string
       placeholder: string
+      default?: boolean
+    }
+  | {
+      type: 'form'
+      key: string
+      label: string
+      /** Existing field nodes. The filter popover renders them with the field resolver. */
+      fields: FieldNode[]
+    }
+  | {
+      type: 'dateRange'
+      key: string
+      label: string
+      /** Exact timestamps instead of a half-open day range. */
+      time: boolean
+      fields: FieldNode[]
+    }
+  | {
+      type: 'checkbox'
+      key: string
+      label: string
+      /** `.toggle()` renders a switch. The value is still a boolean. */
+      toggle: boolean
       default?: boolean
     }
   | {
@@ -137,6 +172,11 @@ export interface TableSchema {
    * applied to the source.
    */
   filters: Record<string, FilterValue>
+  /**
+   * Chips for the applied filters. Plain data: the callbacks that built
+   * the labels stay on the server.
+   */
+  filterIndicators: FilterIndicator[]
   meta: {
     idKey: string
     urls: { index: string; create: string }

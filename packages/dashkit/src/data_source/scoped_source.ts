@@ -88,6 +88,10 @@ export class ScopedSource<T, TQuery = unknown> implements DataSource<T, TQuery> 
     return this.inner.reservedFilterKeys
   }
 
+  get requiresFilterQuery(): boolean | undefined {
+    return this.inner.requiresFilterQuery
+  }
+
   private withOwner(input: Record<string, unknown>): Record<string, unknown> {
     return { ...input, [this.foreignKey]: this.ownerId }
   }

@@ -12,11 +12,13 @@
     "build": "node ace build",
     "dev": "node ace serve --hmr",
     "typecheck": "tsc --noEmit",
+    "test": "node --import @poppinss/ts-exec --test tests/date_range.spec.ts",
     "lint": "oxlint --type-aware --deny-warnings ."
   },
   "imports": {
     "#controllers/*": "./app/controllers/*.js",
     "#exceptions/*": "./app/exceptions/*.js",
+    "#date_range": "./app/date_range.js",
     "#models/*": "./app/models/*.js",
     "#middleware/*": "./app/middleware/*.js",
     "#database/*": "./database/*.js",

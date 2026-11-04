@@ -35,8 +35,16 @@ function applyFilters(
       continue
     }
 
-    if (Array.isArray(value)) query.whereIn(key, value as string[])
-    else query.where(key, value as string | number | boolean)
+    if (Array.isArray(value)) {
+      query.whereIn(key, value as string[])
+      continue
+    }
+    if (typeof value === 'object') {
+      throw new Error(
+        `LucidSource: filter "${key}" has an object value and no .query(). Form filters need a callback.`
+      )
+    }
+    query.where(key, value as string | number | boolean)
   }
 }
 
@@ -82,6 +90,7 @@ export class LucidSource<M extends LucidModel>
   /** Type carrier for `QueryOf`. Not set at runtime. */
   declare readonly query?: LucidQuery<M>
   readonly supportsLookupCallbacks = true
+  readonly requiresFilterQuery = true
 
   constructor(
     private model: M,

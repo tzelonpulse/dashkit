@@ -19,6 +19,8 @@ import { RadioField } from './fields/radio_field'
 import { RelationSelectField } from './fields/relation_select_field'
 import { RepeaterField } from './fields/repeater_field'
 import { SelectField } from './fields/select_field'
+import { DateField } from './fields/date_field'
+import { NumberField } from './fields/number_field'
 import { TextField } from './fields/text_field'
 import { TextareaField } from './fields/textarea_field'
 import { SectionLayout } from './layouts/section_layout'
@@ -37,8 +39,10 @@ import type {
  */
 export const FIELD_REGISTRY: FieldRegistry = {
   text: TextField,
+  number: NumberField,
   textarea: TextareaField,
   select: SelectField,
+  date: DateField,
   datetime: DatetimeField,
   'relation-select': RelationSelectField,
   repeater: RepeaterField,
@@ -57,8 +61,10 @@ export const LAYOUT_REGISTRY: LayoutRegistry = {
 /** Read-only entries for the view page (infolist) — one per field type */
 export const DISPLAY_REGISTRY: DisplayRegistry = {
   text: TextEntry,
+  number: TextEntry,
   textarea: TextareaEntry,
   select: SelectEntry,
+  date: TextEntry,
   datetime: DatetimeEntry,
   'relation-select': RelationEntry,
   file: FileEntry,
