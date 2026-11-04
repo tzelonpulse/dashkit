@@ -50,11 +50,10 @@ interface ActionResultPayload {
 
 function applyActionResult(result: ActionResultPayload | null) {
   if (!result) return
-  const current = result
 
   function showToast() {
-    if (current.toast) toast[current.toast.type](current.toast.message)
-    if (current.skipped) toast.info(`${current.skipped} record(s) skipped (not authorized)`)
+    if (result?.toast) toast[result.toast.type](result.toast.message)
+    if (result?.skipped) toast.info(`${result.skipped} record(s) skipped (not authorized)`)
   }
 
   if (result.download) window.location.href = result.download

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import { Check, X } from 'lucide-react'
 import { DynamicIcon } from 'lucide-react/dynamic.js'
-import type { ColumnKind } from '../../columns.ts'
+import type { ColumnKind } from '#columns'
 import {
   booleanCellLabel,
   formatMoneyValue,
   formatNumberValue,
-} from '../../shared/column_format.ts'
+} from '#shared/column_format'
 import { Badge } from '../ui/badge'
 import type { TableColumn } from '../types'
 import { iconCellContent } from './icon_cell'
