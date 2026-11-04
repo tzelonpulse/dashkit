@@ -34,7 +34,7 @@ test.group('Dashkit file upload (browser)', (group) => {
     await page.locator('#coverImage').setInputFiles(FIXTURE)
     await page.locator(`img[alt="Cover image"]`).waitFor()
     assert.match(
-      await page.locator('img[alt="Cover image"]').getAttribute('src') ?? '',
+      (await page.locator('img[alt="Cover image"]').getAttribute('src')) ?? '',
       /\/admin\/uploads\/upl_/
     )
 
@@ -48,7 +48,7 @@ test.group('Dashkit file upload (browser)', (group) => {
     await page.reload()
     await page.waitForLoadState('networkidle')
     assert.match(
-      await page.locator('img[alt="Cover image"]').getAttribute('src') ?? '',
+      (await page.locator('img[alt="Cover image"]').getAttribute('src')) ?? '',
       /\/admin\/files\/posts\//
     )
   })

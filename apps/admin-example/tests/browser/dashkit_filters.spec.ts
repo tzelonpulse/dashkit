@@ -8,10 +8,7 @@ test.group('Dashkit table filters (browser)', (group) => {
   group.setup(() => testUtils.db().migrate())
   group.each.setup(() => testUtils.db().truncate())
 
-  test('a single select narrows the table and All clears it', async ({
-    visit,
-    browserContext,
-  }) => {
+  test('a single select narrows the table and All clears it', async ({ visit, browserContext }) => {
     const admin = await User.create({
       fullName: 'Admin',
       email: 'admin@example.com',
@@ -124,7 +121,9 @@ test.group('Dashkit table filters (browser)', (group) => {
     })
 
     await statusChip.click()
-    await page.waitForURL((url) => !url.search.includes('draft') && !url.search.includes('published'))
+    await page.waitForURL(
+      (url) => !url.search.includes('draft') && !url.search.includes('published')
+    )
     await page.getByRole('cell', { name: 'Published one' }).waitFor()
     assert.equal(
       await page.getByRole('button', { name: 'Remove Status: Draft, Published filter' }).count(),

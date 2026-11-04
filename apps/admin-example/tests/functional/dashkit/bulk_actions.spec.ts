@@ -66,10 +66,7 @@ test.group('Dashkit bulk actions', (group) => {
     assert.isNotNull(await Post.find(published.id))
   })
 
-  test('bulk actions land in table meta, separate from row actions', async ({
-    client,
-    assert,
-  }) => {
+  test('bulk actions land in table meta, separate from row actions', async ({ client, assert }) => {
     const admin = await createAdmin()
 
     const response = await client.get('/admin/posts').withInertia().loginAs(admin)

@@ -23,10 +23,7 @@ test.group('Dashkit relation-select', (group) => {
     await User.create({ fullName: 'Jordan Vaz', email: 'jordan@example.com', password: 'x' })
     await User.create({ fullName: 'Sam Rivera', email: 'sam@example.com', password: 'x' })
 
-    const response = await client
-      .get('/admin/posts/rel/authorId')
-      .qs({ q: 'jo' })
-      .loginAs(admin)
+    const response = await client.get('/admin/posts/rel/authorId').qs({ q: 'jo' }).loginAs(admin)
 
     response.assertStatus(200)
     const options = response.body() as Array<{ value: number; label: string }>
@@ -36,10 +33,7 @@ test.group('Dashkit relation-select', (group) => {
     )
   })
 
-  test('edit schema pre-resolves valueLabel for the current author', async ({
-    client,
-    assert,
-  }) => {
+  test('edit schema pre-resolves valueLabel for the current author', async ({ client, assert }) => {
     const admin = await createAdmin()
     const author = await User.create({
       fullName: 'Jordan Vaz',

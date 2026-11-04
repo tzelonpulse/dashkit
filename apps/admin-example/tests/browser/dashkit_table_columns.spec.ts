@@ -10,7 +10,10 @@ import User from '#models/user'
 
 const FIXTURE = new URL('../fixtures/pixel.png', import.meta.url).pathname
 
-async function saveShot(page: { screenshot: (options: { path: string; fullPage?: boolean }) => Promise<unknown> }, name: string) {
+async function saveShot(
+  page: { screenshot: (options: { path: string; fullPage?: boolean }) => Promise<unknown> },
+  name: string
+) {
   const dir = app.makePath('tmp/screenshots')
   await mkdir(dir, { recursive: true })
   await page.screenshot({ path: join(dir, name), fullPage: true })

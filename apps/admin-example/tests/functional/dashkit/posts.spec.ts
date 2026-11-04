@@ -28,10 +28,7 @@ test.group('Dashkit posts resource', (group) => {
     const admin = await createAdmin()
     const post = await createDraftPost()
 
-    const response = await client
-      .get(`/admin/posts/${post.id}/edit`)
-      .withInertia()
-      .loginAs(admin)
+    const response = await client.get(`/admin/posts/${post.id}/edit`).withInertia().loginAs(admin)
 
     response.assertStatus(200)
     response.assertInertiaComponent('dashkit/form')

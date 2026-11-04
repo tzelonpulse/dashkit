@@ -142,7 +142,11 @@ test.group('Dashkit relation filters', (group) => {
       email: 'dana@example.com',
       password: 'x',
     })
-    await Post.createMany([post('Orphan', null), post("Dana's post", dana.id), post('Admin post', admin.id)])
+    await Post.createMany([
+      post('Orphan', null),
+      post("Dana's post", dana.id),
+      post('Admin post', admin.id),
+    ])
 
     const none = await client
       .get('/admin/posts')
@@ -179,10 +183,7 @@ test.group('Dashkit relation filters', (group) => {
       parsed.filterQueries!.authorId(sub, parsed.values.authorId)
     })
     const { sql } = query.toSQL()
-    assert.match(
-      sql,
-      /\([^()]*[`"]author_id[`"] is null or [`"]author_id[`"] in \([^()]*\)\)/
-    )
+    assert.match(sql, /\([^()]*[`"]author_id[`"] is null or [`"]author_id[`"] in \([^()]*\)\)/)
     assert.include(sql, 'title')
     assert.isAbove(sql.indexOf('is null'), sql.toLowerCase().indexOf('title'))
   })
@@ -262,7 +263,7 @@ test.group('Dashkit relation filters', (group) => {
       email: 'dana@example.com',
       password: 'x',
     })
-    const post = await Post.create({
+    const owner = await Post.create({
       title: 'Owner',
       body: null,
       status: 'published',
@@ -275,13 +276,31 @@ test.group('Dashkit relation filters', (group) => {
       publishedAt: null,
     })
     await Comment.createMany([
-      { authorName: 'Dana', body: 'On this post', status: 'pending', postId: post.id, authorId: dana.id },
-      { authorName: 'Anon', body: 'Also here', status: 'approved', postId: post.id, authorId: null },
-      { authorName: 'Dana', body: 'Elsewhere', status: 'pending', postId: other.id, authorId: dana.id },
+      {
+        authorName: 'Dana',
+        body: 'On this post',
+        status: 'pending',
+        postId: owner.id,
+        authorId: dana.id,
+      },
+      {
+        authorName: 'Anon',
+        body: 'Also here',
+        status: 'approved',
+        postId: owner.id,
+        authorId: null,
+      },
+      {
+        authorName: 'Dana',
+        body: 'Elsewhere',
+        status: 'pending',
+        postId: other.id,
+        authorId: dana.id,
+      },
     ])
 
     const response = await client
-      .get(`/admin/posts/${post.id}/edit`)
+      .get(`/admin/posts/${owner.id}/edit`)
       .qs({ relation: 'comments', rel: { filter: { authorId: String(dana.id) } } })
       .withInertia()
       .loginAs(admin)
@@ -292,7 +311,9 @@ test.group('Dashkit relation filters', (group) => {
       relations.table.rows.map((row: { values: { body: string } }) => row.values.body),
       ['On this post']
     )
-    const spec = relations.table.meta.filters.find((item: { key: string }) => item.key === 'authorId')
+    const spec = relations.table.meta.filters.find(
+      (item: { key: string }) => item.key === 'authorId'
+    )
     assert.equal(spec.type, 'relation')
     assert.equal(spec.optionsUrl, '/admin/comments/filter-rel/authorId')
     assert.equal(spec.selectedLabels[String(dana.id)], 'Dana Levi')
