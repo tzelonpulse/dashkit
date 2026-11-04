@@ -44,7 +44,12 @@ test.group('Dashkit bulk actions (browser)', (group) => {
     await page.getByRole('cell', { name: 'Published one' }).waitFor()
     assert.equal(await page.getByText('selected').count(), 0)
 
-    assert.equal(await Post.query().count('* as total').then((r) => Number(r[0].$extras.total)), 1)
+    assert.equal(
+      await Post.query()
+        .count('* as total')
+        .then((r) => Number(r[0].$extras.total)),
+      1
+    )
   })
 
   test('selection clears on the next page and when a filter changes', async ({

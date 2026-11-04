@@ -17,7 +17,13 @@ async function createAdmin() {
 }
 
 async function createPost(coverImage: string | null = null) {
-  return Post.create({ title: 'Covered', body: null, status: 'draft', publishedAt: null, coverImage })
+  return Post.create({
+    title: 'Covered',
+    body: null,
+    status: 'draft',
+    publishedAt: null,
+    coverImage,
+  })
 }
 
 async function uploadFixture(client: any, admin: InstanceType<typeof User>) {

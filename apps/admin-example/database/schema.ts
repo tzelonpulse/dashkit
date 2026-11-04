@@ -8,7 +8,16 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
 export class CommentSchema extends BaseModel {
-  static $columns = ['authorId', 'authorName', 'body', 'createdAt', 'id', 'postId', 'status', 'updatedAt'] as const
+  static $columns = [
+    'authorId',
+    'authorName',
+    'body',
+    'createdAt',
+    'id',
+    'postId',
+    'status',
+    'updatedAt',
+  ] as const
   $columns = CommentSchema.$columns
   @column()
   declare authorId: number | null
@@ -29,7 +38,24 @@ export class CommentSchema extends BaseModel {
 }
 
 export class PostSchema extends BaseModel {
-  static $columns = ['allowComments', 'authorId', 'blocks', 'body', 'coverImage', 'createdAt', 'featured', 'id', 'internalRef', 'price', 'publishedAt', 'status', 'tags', 'title', 'updatedAt', 'visibility'] as const
+  static $columns = [
+    'allowComments',
+    'authorId',
+    'blocks',
+    'body',
+    'coverImage',
+    'createdAt',
+    'featured',
+    'id',
+    'internalRef',
+    'price',
+    'publishedAt',
+    'status',
+    'tags',
+    'title',
+    'updatedAt',
+    'visibility',
+  ] as const
   $columns = PostSchema.$columns
   @column()
   declare allowComments: boolean

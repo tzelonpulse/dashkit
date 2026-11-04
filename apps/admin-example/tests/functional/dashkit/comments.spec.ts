@@ -48,10 +48,7 @@ test.group('Dashkit comments resource (second resource smoke)', (group) => {
     assert.equal(postField.valueLabel, 'Commented post')
 
     // rel endpoint searches posts by title
-    const rel = await client
-      .get('/admin/comments/rel/postId')
-      .qs({ q: 'commented' })
-      .loginAs(admin)
+    const rel = await client.get('/admin/comments/rel/postId').qs({ q: 'commented' }).loginAs(admin)
     assert.deepEqual(
       (rel.body() as Array<{ label: string }>).map((option) => option.label),
       ['Commented post']

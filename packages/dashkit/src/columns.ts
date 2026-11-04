@@ -4,7 +4,15 @@
 // import() and are not loaded when this module evaluates.
 import { iconNames } from 'lucide-react/dynamic.js'
 import type { IconName } from 'lucide-react/dynamic.js'
-import { defineColumnFormatter, moneyFormatOptions, numberFormatOptions } from './column_format.ts'
+import {
+  defineColumnFormatter,
+  moneyFormatOptions,
+  numberFormatOptions,
+  type MoneyColumnFormat,
+  type NumberColumnFormat,
+} from './shared/column_format.ts'
+
+export type { MoneyColumnFormat, NumberColumnFormat }
 
 export type { IconName }
 
@@ -26,7 +34,7 @@ export type ColumnKind =
  * value does too, so existing badges stay put. A `#rgb` or `#rrggbb` hex
  * is also allowed and painted as-is.
  */
-export const COLUMN_COLOR_NAMES = ['gray', 'primary', 'success', 'warning', 'danger', 'info'] as const
+const COLUMN_COLOR_NAMES = ['gray', 'primary', 'success', 'warning', 'danger', 'info'] as const
 
 export type ColumnColorName = (typeof COLUMN_COLOR_NAMES)[number]
 
@@ -51,16 +59,6 @@ function assertColumnColors(
 
 export interface BadgeColumnFormat {
   colors?: Record<string, ColumnColor>
-}
-
-export interface NumberColumnFormat {
-  decimals?: number
-  locale?: string
-}
-
-export interface MoneyColumnFormat {
-  currency: string
-  locale?: string
 }
 
 export interface IconColumnFormat {

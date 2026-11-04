@@ -11,5 +11,8 @@ apps/*/build
 apps/*/tmp/*
 !apps/*/tmp/.gitkeep
 
+# browser-test uploads; already-tracked files stay tracked
+apps/*/storage/uploads/
+
 # env
 .env

@@ -173,7 +173,9 @@ test.group('Dashkit table filters', (group) => {
     const firstLoad = await client.get('/admin/posts').withInertia().loginAs(admin)
     const firstTable = firstLoad.inertiaProps.table as any
     assert.equal(firstTable.filters.visibility, 'public')
-    const visibility = firstTable.meta.filters.find((spec: { key: string }) => spec.key === 'visibility')
+    const visibility = firstTable.meta.filters.find(
+      (spec: { key: string }) => spec.key === 'visibility'
+    )
     assert.equal(visibility.default, 'public')
     assert.equal(visibility.multiple, false)
     assert.equal(firstTable.pagination.total, 2)
@@ -224,7 +226,10 @@ test.group('Dashkit table filters', (group) => {
     )
   })
 
-  test('products ApiSource receives ternary and multi-select values', async ({ client, assert }) => {
+  test('products ApiSource receives ternary and multi-select values', async ({
+    client,
+    assert,
+  }) => {
     const admin = await createAdmin()
 
     const featured = await client
@@ -235,7 +240,9 @@ test.group('Dashkit table filters', (group) => {
     const featuredTable = featured.inertiaProps.table as any
     assert.equal(featuredTable.filters.featured, true)
     assert.equal(featuredTable.pagination.total, 5)
-    assert.isTrue(featuredTable.rows.every((row: { values: { featured: boolean } }) => row.values.featured))
+    assert.isTrue(
+      featuredTable.rows.every((row: { values: { featured: boolean } }) => row.values.featured)
+    )
     assert.isTrue(
       featuredTable.rows.some((row: { values: { name: string } }) => row.values.name === 'Keyboard')
     )
@@ -270,7 +277,9 @@ test.group('Dashkit table filters', (group) => {
     assert.deepEqual(categoryTable.filters.category, ['electronics', 'toys'])
     assert.equal(categoryTable.pagination.total, 17)
     assert.isFalse(
-      categoryTable.rows.some((row: { values: { category: string } }) => row.values.category === 'kitchen')
+      categoryTable.rows.some(
+        (row: { values: { category: string } }) => row.values.category === 'kitchen'
+      )
     )
   })
 })

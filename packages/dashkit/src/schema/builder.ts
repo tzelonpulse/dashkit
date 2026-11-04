@@ -6,8 +6,12 @@ import type { ResourceDefinition } from '../define_resource.ts'
 import { FieldDef, RepeaterDef, humanize, type FormDef, type GetFn } from '../fields.ts'
 import { resolveFileUrl } from '../files.ts'
 import { isActionAllowed } from './action_access.ts'
-import type { IntrospectableValidator } from './hints.ts'
-import { deriveHints, deriveItemHints, type FieldHints } from './hints.ts'
+import {
+  deriveHints,
+  deriveItemHints,
+  type FieldHints,
+  type IntrospectableValidator,
+} from './hints.ts'
 import type { ActionSpec, FieldNode, FormSchema, Operation, RepeaterNode, SchemaNode } from './types.ts'
 
 export interface BuildFormOptions<T> {
@@ -53,7 +57,7 @@ export async function buildForm<T>(
   const can: CanFn = options.can ?? (() => true)
 
   const values = record ? resource.serialize(record) : {}
-  const scope: Record<string, unknown> = { ...values, ...(input ?? {}) }
+  const scope: Record<string, unknown> = { ...values, ...input }
   const base = `${trimTrailingSlash(prefix)}/${resource.name}`
 
   const context: BuildContext = {

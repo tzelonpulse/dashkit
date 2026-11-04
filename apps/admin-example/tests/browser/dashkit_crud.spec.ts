@@ -48,9 +48,7 @@ test.group('Dashkit CRUD (browser)', (group) => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
 
     // row disappears and the record is gone
-    await page
-      .getByRole('cell', { name: 'Born in the browser' })
-      .waitFor({ state: 'detached' })
+    await page.getByRole('cell', { name: 'Born in the browser' }).waitFor({ state: 'detached' })
     assert.isNull(await Post.find(created.id))
   })
 })

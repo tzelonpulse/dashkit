@@ -52,8 +52,8 @@ function applyActionResult(result: ActionResultPayload | null) {
   if (!result) return
 
   function showToast() {
-    if (result!.toast) toast[result!.toast.type](result!.toast.message)
-    if (result!.skipped) toast.info(`${result!.skipped} record(s) skipped (not authorized)`)
+    if (result?.toast) toast[result.toast.type](result.toast.message)
+    if (result?.skipped) toast.info(`${result.skipped} record(s) skipped (not authorized)`)
   }
 
   if (result.download) window.location.href = result.download
@@ -119,7 +119,7 @@ function readActionError(error: unknown): { status?: number; message: string } {
 function toastRequestError(error: unknown, onForbidden?: () => void | Promise<void>) {
   const { status, message } = readActionError(error)
   if (status === 403 && onForbidden) {
-    Promise.resolve(onForbidden()).then(() => toast.error(message))
+    void Promise.resolve(onForbidden()).then(() => toast.error(message))
     return
   }
   toast.error(message)
@@ -148,15 +148,20 @@ function ConfirmActionButton(props: ActionButtonProps) {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{action.confirm!.heading}</AlertDialogTitle>
-          {action.confirm!.body && (
-            <AlertDialogDescription>{action.confirm!.body}</AlertDialogDescription>
+          <AlertDialogTitle>{action.confirm?.heading}</AlertDialogTitle>
+          {action.confirm?.body && (
+            <AlertDialogDescription>{action.confirm.body}</AlertDialogDescription>
           )}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction disabled={http.processing} onClick={run}>
-            {action.confirm!.submit ?? action.label}
+          <AlertDialogAction
+            disabled={http.processing}
+            onClick={() => {
+              void run()
+            }}
+          >
+            {action.confirm?.submit ?? action.label}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -168,9 +173,10 @@ function FormActionButton(props: ActionButtonProps) {
   const { action } = props
   const [open, setOpen] = useState(false)
   const [errors, setErrors] = useState<Record<string, string | undefined>>({})
+  const form = action.form ?? []
   const http = useHttp<Record<string, any>, ActionResultPayload>({
     ...actionBody(props),
-    ...collectFormValues(action.form!),
+    ...collectFormValues(form),
   })
 
   async function run() {
@@ -199,7 +205,7 @@ function FormActionButton(props: ActionButtonProps) {
           <DialogTitle>{action.label}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-4">
-          {action.form!.map((node) => (
+          {form.map((node) => (
             <NodeResolver
               key={node.key}
               node={node}
@@ -213,7 +219,12 @@ function FormActionButton(props: ActionButtonProps) {
           <Button variant="outline" onClick={() => setOpen(false)}>
             Cancel
           </Button>
-          <Button disabled={http.processing} onClick={run}>
+          <Button
+            disabled={http.processing}
+            onClick={() => {
+              void run()
+            }}
+          >
             {action.label}
           </Button>
         </DialogFooter>
@@ -241,7 +252,9 @@ function PlainActionButton(props: ActionButtonProps) {
       variant={variantFor(action)}
       size="sm"
       disabled={http.processing}
-      onClick={run}
+      onClick={() => {
+        void run()
+      }}
     >
       {action.label}
     </Button>

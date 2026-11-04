@@ -1,0 +1,267 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "import", "unicorn", "oxc"],
+  "categories": {
+    "correctness": "error"
+  },
+  "settings": {
+    "react": {
+      "version": "19.2.6"
+    }
+  },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/.adonisjs/**",
+    "**/.vite/**",
+    "**/tmp/**",
+    "**/public/assets/**",
+    "apps/*/database/schema.ts"
+  ],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/set-state-in-effect": "error",
+    "react/no-deriving-state-in-effects": "error",
+    "react/set-state-in-render": "error",
+    "react/purity": "error",
+    "react/refs": "error",
+    "react/immutability": "error",
+    "react/static-components": "error",
+    "react/no-unstable-nested-components": "error",
+
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "allowForKnownSafePromises": [
+          { "from": "package", "name": "ModelQueryBuilderContract", "package": "@adonisjs/lucid" },
+          { "from": "package", "name": "ChainableContract", "package": "@adonisjs/lucid" },
+          { "from": "package", "name": "QueryBuilder", "package": "knex" }
+        ]
+      }
+    ],
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/consistent-type-imports": "error",
+    // Resource generics and Inertia payloads use `any` as the untyped JSON boundary. Replacing them is a typing change, not this gate.
+    "typescript/no-explicit-any": "off",
+    // Cell and field values are `unknown` JSON. Stringifying them for a label is intentional.
+    "typescript/no-base-to-string": "off",
+    // Tests assert on partial Inertia payloads and optional lookups. The rule stays a warning elsewhere, and `pnpm lint` denies warnings.
+    "typescript/no-non-null-assertion": "warn",
+
+    "import/no-duplicates": "error",
+    "import/no-self-import": "error",
+    // fallow owns cycle detection. One tool per finding.
+    "import/no-cycle": "off",
+
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": ["useEffect", "useLayoutEffect"],
+            "message": "Fetch from event handlers and derive state; see docs/architecture.md"
+          }
+        ]
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "React",
+        "property": "useEffect",
+        "message": "Fetch from event handlers and derive state; see docs/architecture.md"
+      },
+      {
+        "object": "React",
+        "property": "useLayoutEffect",
+        "message": "Fetch from event handlers and derive state; see docs/architecture.md"
+      },
+      {
+        "property": "pin",
+        "message": "Don't commit a pinned Japa test. Remove .pin before pushing."
+      },
+      {
+        "property": "waitForTimeout",
+        "message": "Don't sleep in browser tests. Wait on a condition instead of waitForTimeout."
+      }
+    ]
+  },
+  "overrides": [
+    {
+      // Adonis Ignitor entrypoints. The process lives on the returned promise, and booting hooks are typed void but awaited.
+      "files": ["apps/*/bin/**/*.ts"],
+      "rules": {
+        "typescript/no-floating-promises": "off",
+        "typescript/no-misused-promises": "off"
+      }
+    },
+    {
+      "files": ["apps/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": ["useEffect", "useLayoutEffect"],
+                "message": "Fetch from event handlers and derive state; see docs/architecture.md"
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["dashkit/src", "dashkit/src/*"],
+                "message": "Import dashkit's public entry points, not dashkit/src internals."
+              },
+              {
+                "regex": "(^|/)packages/",
+                "message": "Import dashkit's public entry points, not a relative path into packages/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/dashkit/src/client/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": ["useEffect", "useLayoutEffect"],
+                "message": "Fetch from event handlers and derive state; see docs/architecture.md"
+              },
+              {
+                "name": "knex",
+                "message": "Client code cannot import knex. See docs/architecture.md."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@adonisjs/*", "@vinejs/*"],
+                "message": "Client code cannot import Adonis or Vine. See docs/architecture.md."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.spec.ts", "**/*.spec.tsx", "**/tests/**/*.ts", "**/tests/**/*.tsx"],
+      "rules": {
+        "typescript/no-non-null-assertion": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": ["useEffect", "useLayoutEffect"],
+                "message": "Fetch from event handlers and derive state; see docs/architecture.md"
+              },
+              {
+                "name": "sinon",
+                "message": "Don't mock our own modules. External HTTP goes through the stub server."
+              },
+              {
+                "name": "testdouble",
+                "message": "Don't mock our own modules. External HTTP goes through the stub server."
+              },
+              {
+                "name": "esmock",
+                "message": "Don't mock our own modules. External HTTP goes through the stub server."
+              },
+              {
+                "name": "proxyquire",
+                "message": "Don't mock our own modules. External HTTP goes through the stub server."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["dashkit/src", "dashkit/src/*"],
+                "message": "Import dashkit's public entry points, not dashkit/src internals."
+              },
+              {
+                "regex": "(^|/)packages/",
+                "message": "Import dashkit's public entry points, not a relative path into packages/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Unmount cleanup for the relation-options request. The one permanent effect.
+      "files": ["packages/dashkit/src/client/relation_search.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "knex",
+                "message": "Client code cannot import knex. See docs/architecture.md."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@adonisjs/*", "@vinejs/*"],
+                "message": "Client code cannot import Adonis or Vine. See docs/architecture.md."
+              }
+            ]
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "pin",
+            "message": "Don't commit a pinned Japa test. Remove .pin before pushing."
+          },
+          {
+            "property": "waitForTimeout",
+            "message": "Don't sleep in browser tests. Wait on a condition instead of waitForTimeout."
+          }
+        ]
+      }
+    },
+    {
+      // Adonis starter layout syncs navigation and flash props to the sonner toaster, an external system. Not a data fetch.
+      "files": ["apps/admin-example/inertia/layouts/default.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["dashkit/src", "dashkit/src/*"],
+                "message": "Import dashkit's public entry points, not dashkit/src internals."
+              },
+              {
+                "regex": "(^|/)packages/",
+                "message": "Import dashkit's public entry points, not a relative path into packages/."
+              }
+            ]
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "pin",
+            "message": "Don't commit a pinned Japa test. Remove .pin before pushing."
+          },
+          {
+            "property": "waitForTimeout",
+            "message": "Don't sleep in browser tests. Wait on a condition instead of waitForTimeout."
+          }
+        ]
+      }
+    }
+  ]
+}

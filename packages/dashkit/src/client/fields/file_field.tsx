@@ -70,7 +70,9 @@ export function FileField({ node, value, error, disabled, onChange }: FieldProps
             type="file"
             accept={fileNode.accept?.join(',')}
             disabled={disabled || uploading}
-            onChange={(event) => handlePick(event.target.files?.[0])}
+            onChange={(event) => {
+              void handlePick(event.target.files?.[0])
+            }}
           />
           {hasValue && !disabled && (
             <Button type="button" variant="ghost" size="sm" onClick={handleRemove}>

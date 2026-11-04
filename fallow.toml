@@ -1,0 +1,86 @@
+# Codebase-health gate. `pnpm fallow` audits the diff against origin/master.
+# `fallow architecture --boundaries` is a whole-repo hard gate.
+
+# Generated output: Tuyau registry, Vite and tsc emit, Ace build, Lucid schema.
+ignorePatterns = [
+  "**/.adonisjs/**",
+  "**/.vite/**",
+  "**/dist/**",
+  "**/build/**",
+  "**/tmp/**",
+  "**/public/assets/**",
+  "apps/*/database/schema.ts",
+]
+
+entry = [
+  "apps/*/bin/*.ts",
+  "apps/*/start/**/*.ts",
+  "apps/*/providers/**/*.ts",
+  "apps/*/config/**/*.ts",
+  "apps/*/database/**/*.ts",
+  "apps/*/tests/**/*.ts",
+  "apps/*/inertia/app.tsx",
+  "apps/*/inertia/pages/**",
+  "apps/*/inertia/ssr.tsx",
+  "apps/*/adonisrc.ts",
+  "packages/dashkit/tests/**",
+  "packages/dashkit/bin/**",
+]
+
+[rules]
+unused-files = "error"
+unused-exports = "error"
+unresolved-imports = "error"
+circular-dependencies = "error"
+unused-types = "warn"
+private-type-leaks = "warn"
+# A suppression comment has to say why. Audit also flags a new suppression in the diff.
+require-suppression-reason = "error"
+
+[duplicates]
+mode = "mild"
+
+[health]
+maxCyclomatic = 20
+maxCognitive = 15
+
+[audit]
+gate = "new-only"
+
+# First match wins. `shared` is pure code both halves import (column formatting).
+# Client may use server types, never server runtime. Server never imports the client.
+[[boundaries.zones]]
+name = "shared"
+patterns = ["packages/dashkit/src/shared/**"]
+
+[[boundaries.zones]]
+name = "client"
+patterns = ["packages/dashkit/src/client/**"]
+
+[[boundaries.zones]]
+name = "server"
+patterns = ["packages/dashkit/src/**"]
+
+[[boundaries.zones]]
+name = "examples"
+patterns = ["apps/**"]
+
+[[boundaries.rules]]
+from = "client"
+allow = ["shared"]
+allowTypeOnly = ["server"]
+
+[[boundaries.rules]]
+from = "server"
+allow = ["shared"]
+
+[[boundaries.rules]]
+from = "shared"
+allow = []
+
+[boundaries.coverage]
+requireAllFiles = true
+allowUnmatched = [
+  "packages/dashkit/tests/**",
+  "packages/dashkit/bin/**",
+]

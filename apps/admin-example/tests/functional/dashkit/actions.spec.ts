@@ -12,7 +12,13 @@ async function createAdmin() {
 }
 
 async function createPost(authorId: number | null = null) {
-  return Post.create({ title: 'Actionable', body: null, status: 'draft', publishedAt: null, authorId })
+  return Post.create({
+    title: 'Actionable',
+    body: null,
+    status: 'draft',
+    publishedAt: null,
+    authorId,
+  })
 }
 
 test.group('Dashkit actions', (group) => {
@@ -24,7 +30,11 @@ test.group('Dashkit actions', (group) => {
     assert,
   }) => {
     const admin = await createAdmin()
-    const author = await User.create({ fullName: 'Jordan Vaz', email: 'j@example.com', password: 'x' })
+    const author = await User.create({
+      fullName: 'Jordan Vaz',
+      email: 'j@example.com',
+      password: 'x',
+    })
     const post = await createPost(author.id)
 
     const response = await client.get(`/admin/posts/${post.id}/edit`).withInertia().loginAs(admin)
@@ -68,7 +78,11 @@ test.group('Dashkit actions', (group) => {
     assert,
   }) => {
     const admin = await createAdmin()
-    const author = await User.create({ fullName: 'Sam Rivera', email: 's@example.com', password: 'x' })
+    const author = await User.create({
+      fullName: 'Sam Rivera',
+      email: 's@example.com',
+      password: 'x',
+    })
     const post = await createPost()
 
     const response = await client

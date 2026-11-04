@@ -97,7 +97,9 @@ export async function generateTuyauRegistry(
  */
 async function writeRouteTypes(
   filePath: string,
-  router: { generateTypes: (indentation?: number) => { routes: string; imports: string[]; types: string[] } }
+  router: {
+    generateTypes: (indentation?: number) => { routes: string; imports: string[]; types: string[] }
+  }
 ) {
   const { routes, imports, types } = router.generateTypes(2)
   await mkdir(dirname(filePath), { recursive: true })

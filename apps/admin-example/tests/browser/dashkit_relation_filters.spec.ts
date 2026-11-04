@@ -95,12 +95,11 @@ test.group('Dashkit relation filters (browser)', (group) => {
     })
 
     await both.click()
-    await page.waitForURL((url) => !url.search.includes('authorId') && !url.search.includes(String(sam.id)))
-    await page.getByRole('cell', { name: 'Unassigned' }).waitFor()
-    assert.equal(
-      await page.getByRole('button', { name: /Remove Author:/ }).count(),
-      0
+    await page.waitForURL(
+      (url) => !url.search.includes('authorId') && !url.search.includes(String(sam.id))
     )
+    await page.getByRole('cell', { name: 'Unassigned' }).waitFor()
+    assert.equal(await page.getByRole('button', { name: /Remove Author:/ }).count(), 0)
 
     await page.getByRole('button', { name: /^Author:/ }).click()
     await page.getByRole('checkbox', { name: 'No author' }).click()

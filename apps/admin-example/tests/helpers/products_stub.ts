@@ -152,7 +152,10 @@ export function startProductsStub(): Promise<{ url: string; close: () => Promise
       return row ? json(200, row) : json(404, { message: 'Product not found' })
     }
 
-    if ((req.method === 'PUT' || req.method === 'POST') && (idMatch || url.pathname === '/products')) {
+    if (
+      (req.method === 'PUT' || req.method === 'POST') &&
+      (idMatch || url.pathname === '/products')
+    ) {
       const chunks: Buffer[] = []
       req.on('data', (chunk) => chunks.push(chunk))
       req.on('end', () => {
@@ -198,11 +201,7 @@ export function startProductsStub(): Promise<{ url: string; close: () => Promise
 
   return new Promise((resolve, reject) => {
     server.once('error', (error) => {
-      reject(
-        new Error(
-          `Failed to start the products stub (API_EXAMPLE_URL). ${error.message}`
-        )
-      )
+      reject(new Error(`Failed to start the products stub (API_EXAMPLE_URL). ${error.message}`))
     })
     server.listen(0, '127.0.0.1', () => {
       const address = server.address()

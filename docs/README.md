@@ -17,10 +17,13 @@ The one idea everything follows from: **a Resource is data, not code.** You decl
 - [File uploads](uploads.md) — the upload-first/token/promote lifecycle that keeps file fields JSON-safe.
 - [Architecture](architecture.md) — **read this to understand how the library works**: schema contracts, the request/render flow, every HTTP endpoint, the client registries, and extension points.
 - [Running the tests](testing.md) — fresh-clone commands for the unit suite and the admin-example functional + browser suite, the Tuyau registry, and `API_EXAMPLE_URL`.
+- [Lint and codebase health](lint.md) — `pnpm lint`, `pnpm fallow`, `pnpm check`, the effect ban, and boundary zones.
 
 ## Reference
 
 - [Filament gap analysis](filament-gap-analysis.md) — researched feature map vs Filament v5; doubles as the roadmap.
+
+[AGENT.md](../AGENT.md) is the short map of the repo and these docs.
 
 ## Orientation for agents
 
