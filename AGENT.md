@@ -25,6 +25,7 @@ Filament-inspired admin toolkit for AdonisJS v7, Inertia (React), and shadcn/Tai
 - [Navigation](docs/navigation.md)
 - [File uploads](docs/uploads.md)
 - [Running the tests](docs/testing.md)
+- [Development](docs/development.md)
 - [Lint and codebase health](docs/lint.md)
 - [Filament gap analysis](docs/filament-gap-analysis.md)
 - [llms.txt](llms.txt)

@@ -79,7 +79,7 @@ function seedRows(): ProductRow[] {
  * In-process stand-in for apps/api-example. Speaks the ApiSource REST
  * contract at `/products` so admin-example tests do not need a second app.
  */
-export function startProductsStub(): Promise<{ url: string; close: () => Promise<void> }> {
+export function startProductsStub(): Promise<{ url: string } & AsyncDisposable> {
   const rows = seedRows()
 
   const server: Server = createServer((req, res) => {
@@ -213,10 +213,15 @@ export function startProductsStub(): Promise<{ url: string; close: () => Promise
       server.unref()
       resolve({
         url: `http://127.0.0.1:${address.port}/products`,
-        close: () =>
-          new Promise((done) => {
-            server.close(() => done())
-          }),
+        async [Symbol.asyncDispose]() {
+          try {
+            await new Promise<void>((done) => {
+              server.close(() => done())
+            })
+          } catch {
+            // Closing the stub must not fail the run.
+          }
+        },
       })
     })
   })

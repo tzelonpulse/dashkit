@@ -246,6 +246,8 @@ flowchart BT
   shared
   contracts
   client_ui
+  commands
+  api_example
   source_core --> contracts
   dsl --> contracts
   dsl --> shared
@@ -269,6 +271,8 @@ flowchart BT
   public_api --> client
   admin_example --> public_api
 ```
+
+`commands` and `api_example` import nothing outside themselves, so the diagram shows them with no arrows.
 
 | Zone | Files | May import |
 |---|---|---|

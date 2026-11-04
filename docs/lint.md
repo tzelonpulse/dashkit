@@ -42,9 +42,11 @@ Imports:
 - `import/no-duplicates` and `import/no-self-import` are errors. `import/no-cycle` is off. fallow owns cycles.
 - Example apps cannot import `dashkit/src/*` or any specifier that reaches `packages/`.
 - `packages/dashkit/src/client/**` cannot import `@adonisjs/*`, `@vinejs/*`, or `knex`.
-- Test files cannot import `sinon`, `testdouble`, `esmock`, or `proxyquire`.
+- Test files cannot import `sinon`, `testdouble`, `esmock`, or `proxyquire`. The message points at the products stub.
 
-`no-restricted-properties` also bans `.pin` (a Japa test left focused) and `waitForTimeout` (a Playwright sleep).
+`no-restricted-properties` also bans `.pin` (a Japa test left focused) and `waitForTimeout` (a Playwright sleep). Those two properties are set on the root rule, so they apply inside test files. The four import bans live on the test-file override, which repeats the `useEffect` / `useLayoutEffect` ban, because an override replaces a rule's options instead of merging them.
+
+Those six bans are the lint-enforceable test ground rules from [Running the tests](testing.md). Lint and boundary rules are proven by a documented probe run on the pull request, never by committed lint fixtures.
 
 Adonis `bin/server.ts`, `bin/console.ts`, and `bin/test.ts` turn the floating-promise and misused-promise rules off. The process lives on the promise Ignitor returns, and the booting hooks are typed `void` even though the framework awaits them.
 

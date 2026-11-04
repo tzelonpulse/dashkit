@@ -13,6 +13,7 @@ import { sessionApiClient } from '@adonisjs/session/plugins/api_client'
 import { sessionBrowserClient } from '@adonisjs/session/plugins/browser_client'
 import { shieldApiClient } from '@adonisjs/shield/plugins/api_client'
 import { generateTuyauRegistry } from '../app/tuyau/generate_registry.js'
+import { installConsoleGuard } from './helpers/console_guard.js'
 import { assertProductsUpstream } from './helpers/products_stub.js'
 
 /**
@@ -60,6 +61,15 @@ export const runnerHooks: Required<Pick<Config, 'setup' | 'teardown'>> = {
  * Learn more - https://japa.dev/docs/test-suites#lifecycle-hooks
  */
 export const configureSuite: Config['configureSuite'] = (suite) => {
+  const watchPage = suite.name === 'browser'
+  suite.onGroup((group) => {
+    group.tap((test) => {
+      test.setup(() => installConsoleGuard(test, watchPage))
+    })
+  })
+  suite.onTest((test) => {
+    test.setup(() => installConsoleGuard(test, watchPage))
+  })
   if (['browser', 'functional', 'e2e'].includes(suite.name)) {
     return suite.setup(() => testUtils.httpServer().start())
   }
