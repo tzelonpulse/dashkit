@@ -43,7 +43,7 @@ test.group('Dashkit authorization (browser)', (group) => {
   group.setup(async () => {
     await testUtils.db().migrate()
     dashkit.register([
-      defineResource<Note>({
+      defineResource({
         name: 'locked-notes',
         nav: { hidden: true },
         authorize: ({ ability, record }) => {

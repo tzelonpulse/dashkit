@@ -9,7 +9,7 @@ function stubFor(entity: string, modelFile: string, slug: string): string {
 import ${entity} from '#models/${modelFile}'
 import { LucidSource, column, defineResource, field, section } from 'dashkit'
 
-export default defineResource<${entity}>({
+export default defineResource({
   name: '${slug}',
   source: new LucidSource(${entity}, {
     searchable: [],

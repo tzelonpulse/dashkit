@@ -6,7 +6,7 @@ The core idea: **a Resource is data, not code.** You write one declarative file 
 
 ```ts
 // app/admin/resources/post_resource.ts
-export default defineResource<Post>({
+export default defineResource({
   name: 'posts',
   nav: { group: 'Content' },
   authorize: bouncerPolicy(PostPolicy),

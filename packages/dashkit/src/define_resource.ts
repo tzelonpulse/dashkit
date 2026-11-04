@@ -1,8 +1,14 @@
 import type { ActionDef } from './actions.ts'
 import type { AuthorizeHook } from './authorization.ts'
 import type { ColumnDef } from './columns.ts'
-import type { DataSource } from './data_source/types.ts'
-import { assertResourceFilters, stampRelationFilters, type FilterDef } from './filters.ts'
+import type { DataSource, FilterValue, QueryOf } from './data_source/types.ts'
+import {
+  assertResourceFilters,
+  filter as filterFactories,
+  stampRelationFilters,
+  type FilterBuilder,
+  type FilterDef,
+} from './filters.ts'
 import type { FormDef } from './fields.ts'
 import type { RelationDef } from './relations.ts'
 import type { IntrospectableValidator } from './schema/hints.ts'
@@ -21,18 +27,32 @@ export interface NavConfig {
   hidden?: boolean
 }
 
-export interface ResourceConfig<T> {
+export interface ResourceConfig<T, S extends DataSource<T> = DataSource<T>> {
   /** URL slug and registry key, e.g. "posts" */
   name: string
   /** Lucid or API backed — the resource never knows the difference */
-  source: DataSource<T>
-  transformer: TransformerInput<T>
+  source: S
+  /**
+   * `NoInfer` so the row type is taken from `source`, not from this callback.
+   * An inline `(row) =>` is then exactly the source row. Do not pass a row
+   * type argument to `defineResource`.
+   */
+  transformer: TransformerInput<NoInfer<T>>
   /** VineJS compiled validator — the single source of truth for validation */
   validator: IntrospectableValidator
   form: () => FormDef[]
   table?: () => ColumnDef[]
-  filters?: () => FilterDef[]
-  actions?: () => ActionDef<T>[]
+  /**
+   * `filter` is a builder whose `.query()` callback is `QueryOf<S>`.
+   * Name the parameter `filter` so it shadows the `unknown` export.
+   * `.optionsQuery()` is the related model's query and is not this `Q`.
+   * A `.query()` type argument that is not `QueryOf<S>` is a type error.
+   * Do not pass a row type argument. The row comes from `source`.
+   */
+  filters?: (
+    filter: FilterBuilder<NoInfer<QueryOf<S>>>
+  ) => Array<FilterDef<FilterValue, QueryOf<S>>>
+  actions?: () => ActionDef<NoInfer<T>>[]
   /** Child resources managed from this resource's edit and view pages */
   relations?: () => RelationDef[]
   nav?: NavConfig
@@ -58,15 +78,26 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   idKey: string
 }
 
-export function defineResource<T = Record<string, unknown>>(
-  config: ResourceConfig<T>
+/** Row type of a source, read from `list()`. Not `any`. */
+type RowOf<S> = S extends { list(...args: never): Promise<{ rows: (infer R)[] }> } ? R : never
+
+export function defineResource<S extends DataSource<any, any>>(
+  config: ResourceConfig<RowOf<S>, S>
+): ResourceDefinition<RowOf<S>>
+export function defineResource<T>(config: ResourceConfig<T, DataSource<T>>): ResourceDefinition<T>
+export function defineResource<T, S extends DataSource<T>>(
+  config: ResourceConfig<T, S>
 ): ResourceDefinition<T> {
   // `filters()` builds new definitions on every read. Stamp the relation
   // key type each time, and validate once up front. A throw leaves every
   // filter as the failing call left it — defineResource does not rewrite them.
   const buildFilters = config.filters
   const filters = buildFilters
-    ? () => stampRelationFilters(buildFilters(), config.source)
+    ? () =>
+        stampRelationFilters(
+          buildFilters(filterFactories),
+          config.source
+        ) as FilterDef[]
     : undefined
   assertResourceFilters(filters?.() ?? [], config.source)
 

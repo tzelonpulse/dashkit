@@ -4,41 +4,45 @@
 // import() and are not loaded when this module evaluates.
 import { iconNames } from 'lucide-react/dynamic.js'
 import type { IconName } from 'lucide-react/dynamic.js'
+import type {
+  BadgeColumnFormat,
+  ColumnColor,
+  ColumnColorName,
+  ColumnKind,
+  IconColumnFormat,
+  ImageColumnFormat,
+  MoneyColumnFormat,
+  NumberColumnFormat,
+} from './schema/table_types.ts'
 import {
   defineColumnFormatter,
   moneyFormatOptions,
   numberFormatOptions,
-  type MoneyColumnFormat,
-  type NumberColumnFormat,
 } from './shared/column_format.ts'
 
-export type { MoneyColumnFormat, NumberColumnFormat }
+export type {
+  BadgeColumnFormat,
+  ColumnColor,
+  ColumnColorName,
+  ColumnKind,
+  IconColumnFormat,
+  ImageColumnFormat,
+  MoneyColumnFormat,
+  NumberColumnFormat,
+}
 
 export type { IconName }
 
 const LUCIDE_ICON_NAMES: ReadonlySet<string> = new Set(iconNames)
 
-export type ColumnKind =
-  | 'text'
-  | 'badge'
-  | 'datetime'
-  | 'boolean'
-  | 'number'
-  | 'money'
-  | 'icon'
-  | 'image'
-
-/**
- * Named colors for badge and icon columns. These are not Badge variant
- * names: `gray` renders with the current secondary badge, and an unmapped
- * value does too, so existing badges stay put. A `#rgb` or `#rrggbb` hex
- * is also allowed and painted as-is.
- */
-const COLUMN_COLOR_NAMES = ['gray', 'primary', 'success', 'warning', 'danger', 'info'] as const
-
-export type ColumnColorName = (typeof COLUMN_COLOR_NAMES)[number]
-
-export type ColumnColor = ColumnColorName | `#${string}`
+const COLUMN_COLOR_NAMES = [
+  'gray',
+  'primary',
+  'success',
+  'warning',
+  'danger',
+  'info',
+] as const satisfies readonly ColumnColorName[]
 
 const COLUMN_COLOR_NAME_SET: ReadonlySet<string> = new Set(COLUMN_COLOR_NAMES)
 const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
@@ -55,20 +59,6 @@ function assertColumnColors(
       `column("${columnKey}").${method}() has an invalid color "${color}" for value "${value}". Use gray, primary, success, warning, danger, info, or a hex color such as "#7c3aed".`
     )
   }
-}
-
-export interface BadgeColumnFormat {
-  colors?: Record<string, ColumnColor>
-}
-
-export interface IconColumnFormat {
-  map: Record<string, IconName>
-  colors?: Record<string, ColumnColor>
-}
-
-export interface ImageColumnFormat {
-  size: number
-  rounded: boolean
 }
 
 export type ColumnFormat =

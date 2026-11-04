@@ -1,4 +1,3 @@
-import { API_SOURCE_RESERVED_FILTER_KEYS } from '../filters.ts'
 import {
   RELATION_OPTIONS_LIMIT,
   type DataSource,
@@ -8,6 +7,15 @@ import {
   type RelationLookupOptions,
   type RelationOption,
 } from './types.ts'
+
+/** Query keys ApiSource already uses. A filter with one of these names cannot be forwarded. */
+export const API_SOURCE_RESERVED_FILTER_KEYS = ['skip', 'limit', 'q', 'sort', 'dir'] as const
+
+/**
+ * Filter params ApiSource forwards on the query string. There is no query
+ * builder: a callback receives this object.
+ */
+export type ApiFilterQuery = Record<string, FilterValue>
 
 /**
  * API-backed DataSource — same contract as LucidSource, different guts (§2.5.3).
@@ -64,7 +72,9 @@ function appendFilters(url: URL, filters: Record<string, unknown> | undefined) {
   }
 }
 
-export class ApiSource implements DataSource {
+export class ApiSource implements DataSource<Record<string, unknown>, ApiFilterQuery> {
+  /** Type carrier for `QueryOf`. Not set at runtime. */
+  declare readonly query?: ApiFilterQuery
   readonly reservedFilterKeys = API_SOURCE_RESERVED_FILTER_KEYS
 
   constructor(

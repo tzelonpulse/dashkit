@@ -10,7 +10,7 @@ const statusOptions = [
   { value: 'spam', label: 'Spam' },
 ]
 
-export default defineResource<Comment>({
+export default defineResource({
   name: 'comments',
   nav: {
     group: 'Content',

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Check, X } from 'lucide-react'
 import { DynamicIcon } from 'lucide-react/dynamic.js'
-import type { ColumnKind } from '#columns'
+import type { ColumnKind } from '../../schema/table_types.ts'
 import {
   booleanCellLabel,
   formatMoneyValue,

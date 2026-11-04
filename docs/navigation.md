@@ -5,7 +5,7 @@ The sidebar is **derived from the resource registry** — register a resource, i
 ## Config
 
 ```ts
-export default defineResource<Comment>({
+export default defineResource({
   name: 'comments',
   nav: {
     label: 'Comments',        // default: humanized resource name

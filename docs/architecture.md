@@ -237,13 +237,62 @@ Fetch from event handlers, not from effects. A popover opens or an input changes
 
 Oxlint enforces that rule. `useEffect` and `useLayoutEffect` are banned, including `React.useEffect` and `React.useLayoutEffect` reached through a namespace or default import. The one allowlisted file is `packages/dashkit/src/client/relation_search.ts`. A new effect is a config change a reviewer can see. See [Lint and codebase health](lint.md).
 
-## Client and server boundary
+## Layers
 
-`packages/dashkit/src/client/**` may import server modules only as types (schema shapes). It may import `packages/dashkit/src/shared/**` at runtime. That directory is pure code both halves share, today the number and money formatters in `shared/column_format.ts`. Client code does not import Lucid, Adonis, Vine, or knex.
+The package is one dependency graph, checked by `fallow architecture --boundaries`. First match wins, and `requireAllFiles` is on, so every source file is in exactly one zone. A zone may import itself. The only type-only exception is `client` → `contracts`.
 
-Server code under `packages/dashkit/src/**` may import `shared` and must not import the client at all. Example apps import dashkit's public entry points (`dashkit`, `dashkit/client`, `dashkit/services/main`), not `dashkit/src/...`.
+```mermaid
+flowchart BT
+  shared
+  contracts
+  client_ui
+  source_core --> contracts
+  dsl --> contracts
+  dsl --> shared
+  adapters --> contracts
+  adapters --> source_core
+  compile --> dsl
+  compile --> contracts
+  compile --> source_core
+  compile --> shared
+  http --> compile
+  http --> dsl
+  http --> contracts
+  http --> source_core
+  http --> shared
+  client --> client_ui
+  client --> shared
+  client -.->|type only| contracts
+  public_api --> http
+  public_api --> adapters
+  public_api --> dsl
+  public_api --> client
+  admin_example --> public_api
+```
 
-`fallow architecture --boundaries` is the hard gate for this split. `fallow audit` fails a pull request only on findings that pull request introduces.
+| Zone | Files | May import |
+|---|---|---|
+| `public_api` | `index.ts`, `client/index.ts`, `providers/dashkit_provider.ts`, `services/main.ts`, `commands/main.ts` | Any zone. This is the only place that re-exports `LucidSource` and `ApiSource` |
+| `shared` | `shared/**` | Nothing else |
+| `client_ui` | `client/ui/**`, `client/lib/**` | Nothing else |
+| `client` | The rest of `client/**` | `client_ui`, `shared`, and type-only `contracts` |
+| `contracts` | `schema/types.ts`, `schema/*_types.ts`, `schema/hints.ts`, `data_source/types.ts` | `shared` (column format types; `table_types` re-exports them) |
+| `source_core` | `data_source/scoped_source.ts` | `contracts` |
+| `adapters` | The rest of `data_source/**` | `contracts`, `source_core` |
+| `compile` | The rest of `schema/**` | `dsl`, `contracts`, `source_core`, `shared` |
+| `http` | Controllers, providers, services, uploads, `registry.ts` | `compile`, `dsl`, `contracts`, `source_core`, `shared`. Not `adapters` |
+| `commands` | `commands/**` | Nothing else |
+| `dsl` | Top-level `src/*.ts` | `contracts`, `shared` |
+| `admin_example` | `apps/admin-example/**` | The public entry. See the fallow note below |
+| `api_example` | `apps/api-example/**` | Nothing else. No cross-app imports |
+
+`dsl`, `compile`, and `http` do not import `LucidSource` or `ApiSource`. `@adonisjs/lucid` is imported only from `data_source/lucid_source.ts`. Filter callbacks do not mention it.
+
+`DataSource` takes the row type and a query type. `QueryOf<S>` reads the query type back out. `LucidQuery<M>` is `ModelQueryBuilderContract<M>`, exported next to `LucidSource`. `ApiFilterQuery` is the plain filter-params object ApiSource forwards. `defineResource` passes `FilterBuilder<QueryOf<S>>` into `filters`. Write `filters: (filter) => [...]` so the parameter shadows the import and `.query()` is typed with no annotation. The global `filter` export keeps `Q` at `unknown` for a filter declared outside the resource; pass `LucidQuery<typeof Model>` there. `.optionsQuery()` is the related model's query, not `QueryOf`, so it takes its own argument (`LucidQuery<typeof User>` for an author filter). A `.query()` type argument that is not the source's query is a type error. Never pass a type argument to `defineResource`. The row type comes from the source.
+
+fallow follows a named import through `index.ts` to the file that defines the name. `allow = ["public_api"]` would reject `import { filter } from 'dashkit'`, because `filter` is defined in `dsl`. `admin_example` therefore allows the zones those public names come from: `public_api`, `adapters`, `dsl`, `contracts`, `client`, `compile`, `shared`, `source_core`, `http`, and `commands`. `client_ui` is not one of them. A direct import of `client/ui` still fails the boundary gate. A `dashkit/src/*` import or a relative path into `packages/` is banned by oxlint, which is what catches a deep import fallow cannot tell apart from the public barrel. `api_example` allows nothing outside itself.
+
+`fallow audit` fails a pull request only on findings that pull request introduces.
 
 ## Extension points
 

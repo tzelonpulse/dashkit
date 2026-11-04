@@ -1,4 +1,3 @@
-import type { LucidModel, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import {
   RELATION_OPTIONS_LIMIT,
   type DataSource,
@@ -23,10 +22,24 @@ export const MULTI_SELECT_VALUE_CAP = 50
  */
 export const EMPTY_RELATION_TOKEN = '_none'
 
-/** Query keys ApiSource already uses. A filter with one of these names cannot be forwarded. */
-export const API_SOURCE_RESERVED_FILTER_KEYS = ['skip', 'limit', 'q', 'sort', 'dir'] as const
+type QueryFn<TValue> = (query: unknown, value: TValue) => void
 
-type QueryFn<TValue> = (query: ModelQueryBuilderContract<LucidModel>, value: TValue) => void
+/**
+ * `Q` is a contravariant brand, so a named query type is not a
+ * `FilterDef<FilterValue>`. Helpers that only read keys and values take this.
+ */
+type WideFilter = FilterDef<any, never>
+
+/**
+ * Methods the default relation callback calls. Lucid's query builder has
+ * them. The DSL does not import Lucid; ApiSource never runs this callback.
+ */
+interface DefaultRelationQuery {
+  where(column: string, value: string | number): unknown
+  whereIn(column: string, values: ReadonlyArray<string | number>): unknown
+  whereNull(column: string): unknown
+  orWhereIn(column: string, values: ReadonlyArray<string | number>): unknown
+}
 
 type RelationKeyType = 'integer' | 'string'
 
@@ -47,7 +60,14 @@ export interface TernaryFilterOptions {
  * `.query()` replaces that callback and receives the values as parsed,
  * `_none` included.
  */
-export class FilterDef<TValue extends FilterValue = FilterValue> {
+export class FilterDef<TValue extends FilterValue = FilterValue, Q = unknown> {
+  /**
+   * Contravariant brand. A filter that never names `Q` stays `unknown` and
+   * is accepted by every source. A named `Q` has to be that source's query.
+   * Not set and not read at runtime.
+   */
+  declare readonly __acceptQuery: (query: Q) => void
+
   labelText?: string
   optionsList: OptionSpec[] = []
   isMultiple = false
@@ -59,7 +79,7 @@ export class FilterDef<TValue extends FilterValue = FilterValue> {
   /** Set by `.emptyOption()`. Undefined means the filter has no empty option. */
   emptyOptionLabel?: string
   optionLabelFn?: (record: any) => string
-  optionsQueryFn?: (query: ModelQueryBuilderContract<LucidModel>) => void
+  optionsQueryFn?: (query: unknown) => void
   /**
    * Stamped from the source's relation config every time the resource's
    * filters are read. Defaults to integer, which is Lucid's increment key.
@@ -75,7 +95,7 @@ export class FilterDef<TValue extends FilterValue = FilterValue> {
   ) {
     if (type === 'relation') {
       this.queryFn = (query, value) => {
-        applyDefaultRelationQuery(query, this.key, value, this.relationKeyType)
+        applyDefaultRelationQuery(query as DefaultRelationQuery, this.key, value, this.relationKeyType)
       }
     }
   }
@@ -108,7 +128,7 @@ export class FilterDef<TValue extends FilterValue = FilterValue> {
   }
 
   /** Select and relation. Narrows the value (and `.query()` / `.default()`) to `string[]`. */
-  multiple(): FilterDef<string[]> {
+  multiple(): FilterDef<string[], Q> {
     if (this.type !== 'select' && this.type !== 'relation') {
       throw new Error(`Filter "${this.key}": .multiple() only applies to select and relation filters.`)
     }
@@ -118,7 +138,7 @@ export class FilterDef<TValue extends FilterValue = FilterValue> {
       )
     }
     this.isMultiple = true
-    return this as unknown as FilterDef<string[]>
+    return this as unknown as FilterDef<string[], Q>
   }
 
   /** Relation only. The dropdown searches `GET /:resource/filter-rel/:key?q=`. */
@@ -158,22 +178,27 @@ export class FilterDef<TValue extends FilterValue = FilterValue> {
 
   /**
    * Relation only. Requires `supportsLookupCallbacks` on the source.
-   * Scopes the options lookup and the selected-id check.
+   * Scopes the options lookup against the related model, not the resource's
+   * query type, so `RelatedQ` is not checked against `QueryOf`. Pass
+   * `LucidQuery<typeof Related>`. An omitted argument is `unknown`, not `any`.
    */
-  optionsQuery(fn: (query: ModelQueryBuilderContract<LucidModel>) => void): this {
+  optionsQuery<RelatedQ = unknown>(fn: (query: RelatedQ) => void): this {
     this.assertRelation('optionsQuery')
-    this.optionsQueryFn = fn
+    this.optionsQueryFn = fn as (query: unknown) => void
     return this
   }
 
   /**
-   * Lucid query for this filter. LucidSource runs it inside its own `where`
-   * group. ApiSource ignores it and forwards the value. On a relation
-   * filter this replaces the generated `whereNull` / `whereIn` callback.
+   * Callback for this filter. `NextQ` defaults to this filter's `Q`.
+   * `FilterBuilder` sets `Q` to the resource's query, so an inline callback
+   * needs no annotation. The global `filter` export leaves `Q` as `unknown`;
+   * pass `LucidQuery<typeof Model>` there. LucidSource runs the callback
+   * inside its own `where` group. ApiSource ignores it and forwards the value.
+   * On a relation filter this replaces the generated `whereNull` / `whereIn`.
    */
-  query(fn: QueryFn<TValue>): this {
+  query<NextQ = Q>(fn: (query: NextQ, value: TValue) => void): FilterDef<TValue, NextQ> {
     this.queryFn = fn as QueryFn<FilterValue>
-    return this
+    return this as unknown as FilterDef<TValue, NextQ>
   }
 
   /** Applied when the query string does not mention this key. An empty value clears it. */
@@ -191,17 +216,34 @@ export class FilterDef<TValue extends FilterValue = FilterValue> {
   }
 }
 
-export const filter = {
-  select: (key: string) => new FilterDef<string>('select', key),
-  ternary: (key: string, options: TernaryFilterOptions = {}) => {
-    const def = new FilterDef<boolean>('ternary', key)
-    if (options.trueLabel !== undefined) def.trueLabelText = options.trueLabel
-    if (options.falseLabel !== undefined) def.falseLabelText = options.falseLabel
-    if (options.placeholder !== undefined) def.placeholderText = options.placeholder
-    return def
-  },
-  relation: (key: string) => new FilterDef<string>('relation', key),
+/** Factories whose `.query()` callback is typed as `Q`. */
+export interface FilterBuilder<Q> {
+  select(key: string): FilterDef<string, Q>
+  ternary(key: string, options?: TernaryFilterOptions): FilterDef<boolean, Q>
+  relation(key: string): FilterDef<string, Q>
 }
+
+function makeFilterBuilder<Q>(): FilterBuilder<Q> {
+  return {
+    select: (key) => new FilterDef<string, Q>('select', key),
+    ternary(key, options = {}) {
+      const def = new FilterDef<boolean, Q>('ternary', key)
+      if (options.trueLabel !== undefined) def.trueLabelText = options.trueLabel
+      if (options.falseLabel !== undefined) def.falseLabelText = options.falseLabel
+      if (options.placeholder !== undefined) def.placeholderText = options.placeholder
+      return def
+    },
+    relation: (key) => new FilterDef<string, Q>('relation', key),
+  }
+}
+
+/**
+ * `Q` is `unknown`. Use this for a filter declared outside `defineResource`,
+ * and pass `LucidQuery` to `.query()` when the callback needs a builder.
+ * Inside `defineResource`, take the `filter` argument instead: its `Q` is
+ * the resource's source.
+ */
+export const filter: FilterBuilder<unknown> = makeFilterBuilder()
 
 export interface ParsedFilters {
   /** Values for the data source. Cleared and rejected keys are absent. */
@@ -240,7 +282,7 @@ export function rawFilterBag(value: unknown): Record<string, unknown> | null {
  * scope are `resolveRelationFilters`, which runs before `list()`.
  */
 export function parseFilterInput(
-  defs: FilterDef[],
+  defs: WideFilter[],
   raw: Record<string, unknown> | null | undefined
 ): ParsedFilters {
   const input = raw ?? {}
@@ -276,7 +318,7 @@ export function parseFilterInput(
     echo[def.key] = parsed
     if (def.queryFn) {
       const fn = def.queryFn
-      filterQueries[def.key] = (query, value) => fn(query as ModelQueryBuilderContract<LucidModel>, value)
+      filterQueries[def.key] = (query, value) => fn(query, value)
     }
   }
 
@@ -300,7 +342,7 @@ export interface LookupLogger {
 }
 
 export async function resolveRelationFilters(
-  defs: FilterDef[],
+  defs: WideFilter[],
   parsed: ParsedFilters,
   source: DataSource<any>,
   logger?: LookupLogger
@@ -389,7 +431,7 @@ export interface FilterSpecContext {
   preloadedOptions?: RelationOption[]
 }
 
-export function toFilterSpec(def: FilterDef, context: FilterSpecContext = {}): FilterSpec {
+export function toFilterSpec(def: WideFilter, context: FilterSpecContext = {}): FilterSpec {
   const label = def.labelText ?? humanize(def.key)
   if (def.type === 'ternary') {
     return {
@@ -438,7 +480,7 @@ export function toFilterSpec(def: FilterDef, context: FilterSpecContext = {}): F
  * new definitions on every call, so this has to run every time, not only
  * when the resource is defined.
  */
-export function stampRelationFilters(defs: FilterDef[], source: DataSource<any>): FilterDef[] {
+export function stampRelationFilters(defs: WideFilter[], source: DataSource<any>): WideFilter[] {
   for (const def of defs) {
     if (def.type !== 'relation') continue
     if (source.hasRelation?.(def.key)) {
@@ -454,7 +496,7 @@ export function stampRelationFilters(defs: FilterDef[], source: DataSource<any>)
  * resource fails when it is defined. A throw leaves every filter as the
  * failing call left it.
  */
-export function assertResourceFilters(defs: FilterDef[], source: DataSource<any>): void {
+export function assertResourceFilters(defs: WideFilter[], source: DataSource<any>): void {
   stampRelationFilters(defs, source)
   const reserved = new Set(source.reservedFilterKeys ?? [])
   const seen = new Set<string>()
@@ -505,7 +547,7 @@ export function assertResourceFilters(defs: FilterDef[], source: DataSource<any>
  * another filter. `_none` alone is just `whereNull`.
  */
 function applyDefaultRelationQuery(
-  query: ModelQueryBuilderContract<LucidModel>,
+  query: DefaultRelationQuery,
   key: string,
   value: FilterValue,
   keyType: RelationKeyType
@@ -532,14 +574,14 @@ function applyDefaultRelationQuery(
   query.whereIn(key, ids)
 }
 
-function lookupOptions(def: FilterDef): RelationLookupOptions {
+function lookupOptions(def: WideFilter): RelationLookupOptions {
   return {
     ...(def.optionsQueryFn ? { scope: def.optionsQueryFn } : {}),
     ...(def.optionLabelFn ? { label: def.optionLabelFn } : {}),
   }
 }
 
-function writeRelationValue(def: FilterDef, parsed: ParsedFilters, kept: string[]): void {
+function writeRelationValue(def: WideFilter, parsed: ParsedFilters, kept: string[]): void {
   if (kept.length === 0) {
     delete parsed.values[def.key]
     delete parsed.echo[def.key]
@@ -555,7 +597,7 @@ function writeRelationValue(def: FilterDef, parsed: ParsedFilters, kept: string[
   parsed.echo[def.key] = next
 }
 
-function defaultProblem(def: FilterDef, options: OptionSpec[], value: unknown): string | null {
+function defaultProblem(def: WideFilter, options: OptionSpec[], value: unknown): string | null {
   if (def.type === 'ternary') {
     if (typeof value !== 'boolean') {
       return `ternary default must be a boolean, received ${describe(value)}.`
@@ -596,7 +638,7 @@ function defaultProblem(def: FilterDef, options: OptionSpec[], value: unknown): 
   return null
 }
 
-function relationDefaultProblem(def: FilterDef, value: unknown): string | null {
+function relationDefaultProblem(def: WideFilter, value: unknown): string | null {
   const allowNone = def.emptyOptionLabel !== undefined
   if (def.isMultiple) {
     if (!isStringArray(value)) {
@@ -629,7 +671,7 @@ function relationDefaultProblem(def: FilterDef, value: unknown): string | null {
 }
 
 /** Key shape is checked when the resource is defined, after the source stamps `relationKeyType`. */
-function relationDefaultKeyProblem(def: FilterDef): string | null {
+function relationDefaultKeyProblem(def: WideFilter): string | null {
   const value = def.defaultValue
   const allowNone = def.emptyOptionLabel !== undefined
   const items = Array.isArray(value) ? value : [value]
@@ -652,12 +694,12 @@ function relationTokenProblem(value: string, keyType: RelationKeyType, allowNone
   return null
 }
 
-function normalizeDefault(def: FilterDef, value: unknown): FilterValue {
+function normalizeDefault(def: WideFilter, value: unknown): FilterValue {
   if (def.isMultiple && Array.isArray(value)) return uniqueStrings(value)
   return value as FilterValue
 }
 
-function coerceFilterValue(def: FilterDef, raw: unknown): FilterValue | undefined {
+function coerceFilterValue(def: WideFilter, raw: unknown): FilterValue | undefined {
   if (def.type === 'ternary') {
     if (raw === true || raw === 'true') return true
     if (raw === false || raw === 'false') return false
@@ -674,7 +716,7 @@ function coerceFilterValue(def: FilterDef, raw: unknown): FilterValue | undefine
   return def.isMultiple ? picked : picked[0]
 }
 
-function coerceRelationValue(def: FilterDef, raw: unknown): FilterValue | undefined {
+function coerceRelationValue(def: WideFilter, raw: unknown): FilterValue | undefined {
   const list = collectValues(raw)
   if (list === null) return undefined
   const allowNone = def.emptyOptionLabel !== undefined

@@ -6,9 +6,12 @@ import type { DataSource, ListParams, Page, RelationLookupOptions, RelationOptio
  * The inner source still decides what a filter means (a Lucid `where`, an
  * API query param).
  */
-export class ScopedSource<T> implements DataSource<T> {
+export class ScopedSource<T, TQuery = unknown> implements DataSource<T, TQuery> {
+  /** Type carrier for `QueryOf`. Not set at runtime. */
+  declare readonly query?: TQuery
+
   constructor(
-    private inner: DataSource<T>,
+    private inner: DataSource<T, TQuery>,
     private foreignKey: string,
     private ownerId: string | number
   ) {}

@@ -1,12 +1,42 @@
-import type {
-  BadgeColumnFormat,
-  IconColumnFormat,
-  ImageColumnFormat,
-  MoneyColumnFormat,
-  NumberColumnFormat,
-} from '../columns.ts'
+import type { IconName } from 'lucide-react/dynamic.js'
 import type { FilterValue, RelationOption } from '../data_source/types.ts'
+import type { MoneyColumnFormat, NumberColumnFormat } from '../shared/column_format.ts'
 import type { ActionSpec, OptionSpec } from './types.ts'
+
+export type { MoneyColumnFormat, NumberColumnFormat }
+
+export type ColumnKind =
+  | 'text'
+  | 'badge'
+  | 'datetime'
+  | 'boolean'
+  | 'number'
+  | 'money'
+  | 'icon'
+  | 'image'
+
+/**
+ * Named colors for badge and icon columns. These are not Badge variant
+ * names: `gray` renders with the current secondary badge, and an unmapped
+ * value does too. A `#rgb` or `#rrggbb` hex is also allowed.
+ */
+export type ColumnColorName = 'gray' | 'primary' | 'success' | 'warning' | 'danger' | 'info'
+
+export type ColumnColor = ColumnColorName | `#${string}`
+
+export interface BadgeColumnFormat {
+  colors?: Record<string, ColumnColor>
+}
+
+export interface IconColumnFormat {
+  map: Record<string, IconName>
+  colors?: Record<string, ColumnColor>
+}
+
+export interface ImageColumnFormat {
+  size: number
+  rounded: boolean
+}
 
 /**
  * Discriminated on `type`. A single select echoes a string. `.multiple()`

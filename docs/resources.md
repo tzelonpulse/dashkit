@@ -13,7 +13,7 @@ import {
   LucidSource, action, bouncerPolicy, column, defineResource, field, filter, relation, section,
 } from 'dashkit'
 
-export default defineResource<Post>({
+export default defineResource({
   // URL slug + registry key: /admin/posts, registry.get('posts')
   name: 'posts',
 
@@ -40,7 +40,7 @@ export default defineResource<Post>({
 
   form: () => [ /* see forms.md */ ],
   table: () => [ /* see tables.md */ ],
-  filters: () => [ /* see tables.md#filters */ ],
+  filters: (filter) => [ /* see tables.md#filters */ ],
   actions: () => [ /* see actions.md */ ],
   // child tables on the edit and view pages — see below
   relations: () => [relation.hasMany('comments', 'postId').label('Comments')],
@@ -49,6 +49,8 @@ export default defineResource<Post>({
   idKey: 'id',
 })
 ```
+
+Never pass a type argument to `defineResource`. The row type comes from the source: `new LucidSource(Post)` makes the transformer callback's `row` exactly `InstanceType<typeof Post>`. `defineResource<Post>(...)` is the wrong place to name it, and it also turns query inference off.
 
 Register it in the preload:
 

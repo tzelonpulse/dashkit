@@ -9,14 +9,15 @@ export type {
   FilterValue,
   ListParams,
   Page,
+  QueryOf,
   RelationLookupOptions,
   RelationOption,
 } from './data_source/types.ts'
 export { RELATION_OPTIONS_LIMIT } from './data_source/types.ts'
 export { LucidSource } from './data_source/lucid_source.ts'
-export type { LucidSourceConfig, RelationSourceConfig } from './data_source/lucid_source.ts'
-export { ApiSource } from './data_source/api_source.ts'
-export type { ApiRelationConfig, ApiSourceConfig } from './data_source/api_source.ts'
+export type { LucidQuery, LucidSourceConfig, RelationSourceConfig } from './data_source/lucid_source.ts'
+export { API_SOURCE_RESERVED_FILTER_KEYS, ApiSource } from './data_source/api_source.ts'
+export type { ApiFilterQuery, ApiRelationConfig, ApiSourceConfig } from './data_source/api_source.ts'
 
 export { deriveHints, deriveItemHints } from './schema/hints.ts'
 export type { FieldHints, IntrospectableValidator } from './schema/hints.ts'
@@ -56,6 +57,7 @@ export { column, ColumnDef } from './columns.ts'
 export type {
   BadgeColumnFormat,
   ColumnColor,
+  ColumnColorName,
   ColumnFormat,
   ColumnKind,
   IconColumnFormat,
@@ -67,7 +69,6 @@ export type {
 export { DEFAULT_COLUMN_LOCALE } from './shared/column_format.ts'
 export { resolveFileUrl } from './files.ts'
 export {
-  API_SOURCE_RESERVED_FILTER_KEYS,
   EMPTY_RELATION_TOKEN,
   MULTI_SELECT_VALUE_CAP,
   assertResourceFilters,
@@ -79,6 +80,7 @@ export {
   FilterDef,
 } from './filters.ts'
 export type {
+  FilterBuilder,
   FilterSpecContext,
   ParsedFilters,
   ResolvedRelationFilters,

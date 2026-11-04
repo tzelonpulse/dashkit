@@ -178,9 +178,7 @@ test.group('parseFilterInput', () => {
         filter
           .select('tag')
           .options([{ value: 'news', label: 'News' }])
-          .query((query) => {
-            query.where('tags', 'like', '%news%')
-          }),
+          .query(() => {}),
         filter.select('visibility').options(visibilityOptions).default('public'),
       ],
     })
@@ -279,13 +277,22 @@ test.group('filter definition', () => {
   })
 
   test('query callbacks are typed with the filter value', ({ assert }) => {
-    const select = filter.select('status').options(statusOptions).query((query, value) => {
+    interface ValueQuery {
+      where(column: string, value: string | boolean): void
+      whereIn(column: string, values: string[]): void
+    }
+
+    const select = filter.select('status').options(statusOptions).query<ValueQuery>((query, value) => {
       query.where('status', value)
     })
-    const multi = filter.select('status').options(statusOptions).multiple().query((query, value) => {
-      query.whereIn('status', value)
-    })
-    const ternary = filter.ternary('featured').query((query, value) => {
+    const multi = filter
+      .select('status')
+      .options(statusOptions)
+      .multiple()
+      .query<ValueQuery>((query, value) => {
+        query.whereIn('status', value)
+      })
+    const ternary = filter.ternary('featured').query<ValueQuery>((query, value) => {
       query.where('featured', value)
     })
 

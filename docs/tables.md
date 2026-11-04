@@ -97,9 +97,13 @@ Only columns whose kind is `image` are rewritten, and the key list is computed o
 Filters are declared inline on the resource. Filament 5 has no `make:filament-filter` command (filters live in the table definition; the v5 file-generation list has no filter class generator), so dashkit has no `make:dashkit:filter` command either.
 
 ```ts
-import { filter } from 'dashkit'
+import { LucidQuery } from 'dashkit'
 
-filters: () => [
+// Never write defineResource<Post>. The row type comes from the source.
+// The parameter shadows the `filter` import. Its `.query()` callback is the
+// resource source's query, so a Lucid resource needs no annotation.
+// `.optionsQuery()` runs on the related model, so that one is annotated.
+filters: (filter) => [
   filter.select('status').options(statusOptions).multiple(),
   filter.ternary('featured', { trueLabel: 'Featured', falseLabel: 'Not featured' }),
   filter
@@ -117,7 +121,7 @@ filters: () => [
     .multiple()
     .emptyOption('No author')
     .optionLabel((user) => `${user.fullName} (${user.email})`)
-    .optionsQuery((query) => query.where('isActive', true)),
+    .optionsQuery<LucidQuery<typeof User>>((query) => query.where('email', 'like', '%@excluded.test')),
 ]
 ```
 
@@ -126,7 +130,7 @@ filters: () => [
 | `.label('…')` | control label (default: humanized key) |
 | `.options([...])` | static options for a select. Unknown values are dropped |
 | `.multiple()` | select and relation. Value becomes `string[]` (`whereIn`, capped at 50) |
-| `.query((query, value) => …)` | Lucid callback instead of the default `where` / `whereIn`. Typed with the filter's value |
+| `.query((query, value) => …)` | Callback instead of the default `where` / `whereIn`. Inside `defineResource`, `query` is the source's query type. Outside, it is `unknown` until you pass `LucidQuery<typeof Model>`. The value is still the filter's value |
 | `.default(value)` | used when the URL has no `filter[key]`. Must match the filter's value type and options |
 
 ## Relationship filters
@@ -141,7 +145,7 @@ source: new LucidSource(Post, {
   },
 }),
 
-filters: () => [
+filters: (filter) => [
   filter.relation('authorId').label('Author').searchable().preload().multiple(),
 ]
 ```
@@ -153,8 +157,8 @@ filters: () => [
 | `.multiple()` | value is `string[]`. The cap is 50, same as a multi-select |
 | `.emptyOption(label?)` | a "None" choice (default label `None`) for a null foreign key. Works for integer and string keys. The URL value is the reserved token `_none` |
 | `.optionLabel((record) => string)` | LucidSource label for the dropdown and the chip. ApiSource rejects this when the resource is defined |
-| `.optionsQuery((query) => …)` | LucidSource scope for the dropdown and for the selected-id check. ApiSource rejects this the same way |
-| `.query((query, value) => …)` | replaces the generated callback. The value still contains `_none` when that choice is selected |
+| `.optionsQuery<RelatedQ>((query) => …)` | LucidSource scope for the dropdown and the selected-id check, on the related model. Not the resource's `QueryOf`. Pass `LucidQuery<typeof User>` for an author filter. Omitted, `RelatedQ` is `unknown`. ApiSource rejects this the same way |
+| `.query((query, value) => …)` | replaces the generated callback. Inside `defineResource` the query is the resource source's. The value still contains `_none` when that choice is selected |
 
 A missing `relations` entry throws from `defineResource`, naming the filter. `.options()` throws on a relation filter, because the options are not a static list. `.default()` must be an id of the relation's key type. The id is not checked against the database until the request: a stale default is dropped then, and it is not echoed.
 

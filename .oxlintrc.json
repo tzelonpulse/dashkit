@@ -37,6 +37,7 @@
         "allowForKnownSafePromises": [
           { "from": "package", "name": "ModelQueryBuilderContract", "package": "@adonisjs/lucid" },
           { "from": "package", "name": "ChainableContract", "package": "@adonisjs/lucid" },
+          "LucidQuery",
           { "from": "package", "name": "QueryBuilder", "package": "knex" }
         ]
       }

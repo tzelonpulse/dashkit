@@ -9,7 +9,7 @@ This page and `llms.txt` are the instructions for these checks. The pre-push hoo
 | `pnpm --filter admin-example lint` | the same, limited to `apps/admin-example` |
 | `pnpm --filter api-example lint` | the same, limited to `apps/api-example` |
 | `pnpm fallow` | `fallow audit --base origin/master`. Fails only on findings this branch introduces |
-| `pnpm exec fallow architecture --boundaries` | client/server zones over the whole repo. Must be clean |
+| `pnpm exec fallow architecture --boundaries` | layer zones over the whole repo. Must be clean |
 | `pnpm check` | `pnpm lint && pnpm fallow && pnpm typecheck` |
 
 `pnpm lint` needs the Tuyau registry so type-aware rules can see Inertia's shared props. From `apps/admin-example`, `node ace tuyau:generate` writes it and does not need a `.env`.
@@ -32,7 +32,7 @@ The one permanent allowlist entry is `packages/dashkit/src/client/relation_searc
 
 Type-aware rules, run with `--type-aware`:
 
-- `typescript/no-floating-promises`, `typescript/no-misused-promises`, `typescript/await-thenable` are errors. Lucid and Knex query builders are thenable and are allowlisted, because calling `.where()` is not a floating task.
+- `typescript/no-floating-promises`, `typescript/no-misused-promises`, `typescript/await-thenable` are errors. Lucid and Knex query builders are thenable and are allowlisted, because calling `.where()` is not a floating task. `LucidQuery` is that builder under dashkit's name, so the name is allowlisted too. The entry is a bare name: a `package` specifier does not match a type declared in this workspace.
 - `typescript/consistent-type-imports` is an error.
 - `typescript/no-non-null-assertion` is a warning, and test files are excluded. `pnpm lint` still denies warnings, so production code cannot use `!`.
 - `typescript/no-explicit-any` is off. Resource generics and Inertia payloads use `any` as the untyped JSON boundary. The reason is in `.oxlintrc.json`.
@@ -56,14 +56,29 @@ Rules at error: `unused-files`, `unused-exports`, `unresolved-imports`, `circula
 
 Entry points include the package `exports` plus the Adonis bins, `start`, `providers`, `config`, `database`, tests, Inertia pages, and `adonisrc.ts`. Run `fallow recommend` when that list looks wrong.
 
-Zones, first match wins:
+Zones, first match wins. `requireAllFiles` is on. The diagram and the full import table are in [Architecture](architecture.md).
 
-1. `shared` — `packages/dashkit/src/shared/**`
-2. `client` — `packages/dashkit/src/client/**`
-3. `server` — `packages/dashkit/src/**`
-4. `examples` — `apps/**`
+1. `public_api` — `index.ts`, `client/index.ts`, `providers/dashkit_provider.ts`, `services/main.ts`, `commands/main.ts`. May import every zone. Only this zone re-exports the adapters.
+2. `shared` — `packages/dashkit/src/shared/**`. Nothing else.
+3. `client_ui` — `client/ui/**`, `client/lib/**`. Nothing else.
+4. `client` — the rest of `client/**`. `client_ui` and `shared`, plus type-only `contracts`.
+5. `contracts` — `schema/types.ts`, `schema/*_types.ts`, `schema/hints.ts`, `data_source/types.ts`. `shared`, for the column format types `table_types` re-exports.
+6. `source_core` — `data_source/scoped_source.ts`. `contracts`.
+7. `adapters` — the rest of `data_source/**`. `contracts` and `source_core`. The only place that imports `@adonisjs/lucid`.
+8. `compile` — the rest of `schema/**`. `dsl`, `contracts`, `source_core`, `shared`.
+9. `http` — controllers, providers, services, uploads, `registry.ts`. `compile`, `dsl`, `contracts`, `source_core`, `shared`. Not `adapters`.
+10. `commands` — `commands/**`. Nothing else.
+11. `dsl` — top-level `src/*.ts`. `contracts` and `shared`.
+12. `admin_example` — `apps/admin-example/**`.
+13. `api_example` — `apps/api-example/**`. Nothing else, including the other app.
 
-The client may import `shared` and may import the server only as types. The server may import `shared` and may not import the client. `shared` may not import either zone. Examples are unrestricted in fallow; oxlint's deep-import ban covers them. `boundaries.coverage` reports a source file that matches no zone. Tests and `packages/dashkit/bin` are `allowUnmatched` because they are not part of the runtime split.
+`dsl`, `compile`, and `http` do not import `LucidSource` or `ApiSource`. The only `allowTypeOnly` entry is `client` → `contracts`.
+
+fallow attributes a named import through `index.ts` to the file that defines the name, not to `public_api`. `admin_example` therefore allows `public_api`, `adapters`, `dsl`, `contracts`, `client`, `compile`, `shared`, `source_core`, `http`, and `commands`. `client_ui` is not on that list. oxlint still rejects `dashkit/src/*` and a relative path into `packages/` from an app or a test.
+
+Adding a file: put it in the directory for its zone. A new package export goes on the `public_api` list, above the broader pattern, or the first match will file it somewhere else. A new top-level `src/*.ts` file is `dsl`. A new `schema/*_types.ts` file is `contracts`; a new builder under `schema/` is `compile`. `requireAllFiles` fails when a source file matches no zone. Tests and `packages/dashkit/bin` stay in `allowUnmatched`.
+
+The `dsl` glob warns that `*` does not match `/`. That is the point: nested files belong to earlier zones. Do not widen it to `**`.
 
 ## Suppressing a finding
 

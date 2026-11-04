@@ -54,7 +54,22 @@ export interface RelationLookupOptions {
   limit?: number
 }
 
-export interface DataSource<T = Record<string, unknown>> {
+/**
+ * Query type of a data source. LucidSource carries its model query builder.
+ * ApiSource carries the filter params object it forwards. A source that
+ * does not narrow the parameter stays `unknown`.
+ *
+ * The conditional uses `any` only to ignore the row type. `Q` itself is the
+ * source's query type, which is `unknown` when the source does not narrow it.
+ */
+export type QueryOf<S> = S extends DataSource<any, infer Q> ? Q : never
+
+export interface DataSource<T = Record<string, unknown>, TQuery = unknown> {
+  /**
+   * Type carrier for `QueryOf`. Not set and not read at runtime. LucidSource
+   * fixes it to `LucidQuery`. ApiSource fixes it to its filter params object.
+   */
+  readonly query?: TQuery
   list(params: ListParams): Promise<Page<T>>
   find(id: string | number): Promise<T | null>
   create(input: Record<string, unknown>): Promise<T>

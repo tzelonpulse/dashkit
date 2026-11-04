@@ -4,13 +4,13 @@ import PostPolicy from '#policies/post_policy'
 import PostTransformer from '#transformers/post_transformer'
 import { changeAuthorValidator, postValidator } from '#validators/post'
 import {
+  type LucidQuery,
   LucidSource,
   action,
   bouncerPolicy,
   column,
   defineResource,
   field,
-  filter,
   relation,
   repeater,
   section,
@@ -104,7 +104,7 @@ export default defineResource({
     column('price').money('USD'),
     column('publishedAt').label('Published at').dateTime().sortable(),
   ],
-  filters: () => [
+  filters: (filter) => [
     filter.select('status').options(statusOptions).multiple(),
     filter.ternary('featured', { trueLabel: 'Featured', falseLabel: 'Not featured' }),
     filter
@@ -123,7 +123,7 @@ export default defineResource({
       .multiple()
       .emptyOption('No author')
       .optionLabel((user) => `${user.fullName} (${user.email})`)
-      .optionsQuery((query) => {
+      .optionsQuery<LucidQuery<typeof User>>((query) => {
         query.whereNot('email', 'like', '%@excluded.test')
       }),
   ],

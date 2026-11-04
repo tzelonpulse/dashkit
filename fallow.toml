@@ -47,35 +47,148 @@ maxCognitive = 15
 [audit]
 gate = "new-only"
 
-# First match wins. `shared` is pure code both halves import (column formatting).
-# Client may use server types, never server runtime. Server never imports the client.
+# First match wins. A file lands in exactly one zone (`requireAllFiles`).
+# dsl, compile, and http never import adapters. Only `index.ts` (public_api)
+# re-exports LucidSource and ApiSource. The one type-only exception is
+# client → contracts. See docs/architecture.md.
+[[boundaries.zones]]
+name = "public_api"
+patterns = [
+  "packages/dashkit/src/index.ts",
+  "packages/dashkit/src/client/index.ts",
+  "packages/dashkit/src/providers/dashkit_provider.ts",
+  "packages/dashkit/src/services/main.ts",
+  "packages/dashkit/src/commands/main.ts",
+]
+
 [[boundaries.zones]]
 name = "shared"
 patterns = ["packages/dashkit/src/shared/**"]
+
+[[boundaries.zones]]
+name = "client_ui"
+patterns = [
+  "packages/dashkit/src/client/ui/**",
+  "packages/dashkit/src/client/lib/**",
+]
 
 [[boundaries.zones]]
 name = "client"
 patterns = ["packages/dashkit/src/client/**"]
 
 [[boundaries.zones]]
-name = "server"
-patterns = ["packages/dashkit/src/**"]
+name = "contracts"
+patterns = [
+  "packages/dashkit/src/schema/types.ts",
+  "packages/dashkit/src/schema/*_types.ts",
+  "packages/dashkit/src/schema/hints.ts",
+  "packages/dashkit/src/data_source/types.ts",
+]
 
 [[boundaries.zones]]
-name = "examples"
-patterns = ["apps/**"]
+name = "source_core"
+patterns = ["packages/dashkit/src/data_source/scoped_source.ts"]
 
-[[boundaries.rules]]
-from = "client"
-allow = ["shared"]
-allowTypeOnly = ["server"]
+[[boundaries.zones]]
+name = "adapters"
+patterns = ["packages/dashkit/src/data_source/**"]
 
-[[boundaries.rules]]
-from = "server"
-allow = ["shared"]
+[[boundaries.zones]]
+name = "compile"
+patterns = ["packages/dashkit/src/schema/**"]
+
+[[boundaries.zones]]
+name = "http"
+patterns = [
+  "packages/dashkit/src/controllers/**",
+  "packages/dashkit/src/providers/**",
+  "packages/dashkit/src/services/**",
+  "packages/dashkit/src/uploads/**",
+  "packages/dashkit/src/registry.ts",
+]
+
+[[boundaries.zones]]
+name = "commands"
+patterns = ["packages/dashkit/src/commands/**"]
+
+[[boundaries.zones]]
+name = "dsl"
+patterns = ["packages/dashkit/src/*.ts"]
+
+[[boundaries.zones]]
+name = "admin_example"
+patterns = ["apps/admin-example/**"]
+
+[[boundaries.zones]]
+name = "api_example"
+patterns = ["apps/api-example/**"]
+
+# public_api has no rule: it may import every zone, including the adapters it re-exports.
 
 [[boundaries.rules]]
 from = "shared"
+allow = []
+
+[[boundaries.rules]]
+from = "client_ui"
+allow = []
+
+[[boundaries.rules]]
+from = "client"
+allow = ["client_ui", "shared"]
+allowTypeOnly = ["contracts"]
+
+# Column format types live in shared. table_types re-exports them.
+[[boundaries.rules]]
+from = "contracts"
+allow = ["shared"]
+
+[[boundaries.rules]]
+from = "source_core"
+allow = ["contracts"]
+
+[[boundaries.rules]]
+from = "adapters"
+allow = ["contracts", "source_core"]
+
+[[boundaries.rules]]
+from = "compile"
+allow = ["dsl", "contracts", "source_core", "shared"]
+
+[[boundaries.rules]]
+from = "http"
+allow = ["compile", "dsl", "contracts", "source_core", "shared"]
+
+[[boundaries.rules]]
+from = "commands"
+allow = []
+
+[[boundaries.rules]]
+from = "dsl"
+allow = ["contracts", "shared"]
+
+# fallow judges a named import through index.ts by the origin zone, not by
+# public_api. `allow = ["public_api"]` rejects `import { filter } from 'dashkit'`.
+# The list is every zone those public names originate in. client_ui is absent
+# on purpose: nothing re-exports it, so a direct UI import is still a violation.
+# Deep `dashkit/src/*` imports are oxlint's ban. See docs/lint.md.
+[[boundaries.rules]]
+from = "admin_example"
+allow = [
+  "public_api",
+  "adapters",
+  "dsl",
+  "contracts",
+  "client",
+  "compile",
+  "shared",
+  "source_core",
+  "http",
+  "commands",
+]
+
+[[boundaries.rules]]
+from = "api_example"
 allow = []
 
 [boundaries.coverage]

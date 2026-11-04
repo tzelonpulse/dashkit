@@ -185,7 +185,7 @@ test.group('Dashkit authorization', (group) => {
     ]
 
     dashkit.register([
-      defineResource<Note>({
+      defineResource({
         name: 'visibility-notes',
         nav: { hidden: true },
         // "archive" is denied for published notes. "publish" and "update" are

@@ -30,7 +30,9 @@ interface RelationLookupOptions {
   limit?: number                 // default 20 (RELATION_OPTIONS_LIMIT)
 }
 
-interface DataSource<T = Record<string, unknown>> {
+interface DataSource<T = Record<string, unknown>, TQuery = unknown> {
+  readonly query?: TQuery   // type carrier for QueryOf. Not set at runtime
+
   list(params: ListParams): Promise<Page<T>>
   find(id: string | number): Promise<T | null>
   create(input: Record<string, unknown>): Promise<T>
@@ -49,6 +51,8 @@ interface DataSource<T = Record<string, unknown>> {
 ```
 
 `ListParams` is *intent*: a source maps what it can (Lucid pushes into SQL; an API can only do what its endpoints support) and ignores the rest.
+
+`QueryOf<S>` is the source's query type. `LucidQuery<M>` is the Lucid model query builder. `ApiFilterQuery` is `Record<string, FilterValue>`, the params object ApiSource forwards. Inside `defineResource`, `filters: (filter) =>` types `.query()` as that query. `.optionsQuery()` is the related model's builder and takes its own type argument. Outside `defineResource`, `.query()` is `unknown` until you pass `LucidQuery`. Never pass a type argument to `defineResource`. The row type comes from the source.
 
 ## LucidSource
 

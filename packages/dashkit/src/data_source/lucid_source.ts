@@ -73,7 +73,14 @@ export interface LucidSourceConfig {
   relations?: Record<string, RelationSourceConfig>
 }
 
-export class LucidSource<M extends LucidModel> implements DataSource<InstanceType<M>> {
+/** Model query builder passed to a Lucid resource's filter callbacks. */
+export type LucidQuery<M extends LucidModel = LucidModel> = ModelQueryBuilderContract<M>
+
+export class LucidSource<M extends LucidModel>
+  implements DataSource<InstanceType<M>, LucidQuery<M>>
+{
+  /** Type carrier for `QueryOf`. Not set at runtime. */
+  declare readonly query?: LucidQuery<M>
   readonly supportsLookupCallbacks = true
 
   constructor(
