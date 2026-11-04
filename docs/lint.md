@@ -28,7 +28,7 @@ Hooks and effects, all errors:
 
 No built-in rule can tell a data-fetch effect from any other effect, so effects are banned outright. `no-restricted-imports` rejects a named `useEffect` or `useLayoutEffect` import from `react`. That also rejects `import * as React from 'react'`, because oxlint treats a namespace import as importing those names. A default import is not caught that way, so `no-restricted-properties` also rejects `React.useEffect` and `React.useLayoutEffect`. The message points here and at [Architecture](architecture.md).
 
-The one permanent allowlist entry is `packages/dashkit/src/client/relation_search.ts`. Its effect only aborts the in-flight relation request on unmount. `apps/admin-example/inertia/layouts/default.tsx` is also allowlisted: the Adonis starter layout syncs the URL and flash props to the sonner toaster, which is outside React. A new effect anywhere else is a deliberate edit to `.oxlintrc.json`.
+The one permanent allowlist entry is `packages/dashkit/src/client/relation_search.ts`. Its effect only aborts the in-flight relation request on unmount. `apps/admin-example/inertia/layouts/default.tsx` is also allowlisted: the Adonis starter layout syncs the URL and flash props to the sonner toaster, which is outside React. A new effect anywhere else is a deliberate edit to `.oxlintrc.json`. Oxlint overrides replace a rule's options instead of merging them, so any new override in `.oxlintrc.json` that touches `no-restricted-imports` or `no-restricted-properties` must repeat the effect ban, or the ban silently disappears for those files.
 
 Type-aware rules, run with `--type-aware`:
 
