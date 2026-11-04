@@ -15,6 +15,8 @@
     "**/build/**",
     "**/.adonisjs/**",
     "**/.vite/**",
+    "**/tmp/**",
+    "**/public/assets/**",
     "apps/*/database/schema.ts"
   ],
   "rules": {

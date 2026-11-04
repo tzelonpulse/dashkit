@@ -1,6 +1,17 @@
 # Codebase-health gate. `pnpm fallow` audits the diff against origin/master.
 # `fallow architecture --boundaries` is a whole-repo hard gate.
 
+# Generated output: Tuyau registry, Vite and tsc emit, Ace build, Lucid schema.
+ignorePatterns = [
+  "**/.adonisjs/**",
+  "**/.vite/**",
+  "**/dist/**",
+  "**/build/**",
+  "**/tmp/**",
+  "**/public/assets/**",
+  "apps/*/database/schema.ts",
+]
+
 entry = [
   "apps/*/bin/*.ts",
   "apps/*/start/**/*.ts",
