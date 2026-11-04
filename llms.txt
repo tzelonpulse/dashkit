@@ -7,7 +7,8 @@
 - [AGENT.md](AGENT.md): what dashkit is, how the repo is laid out, and links to the docs
 - [Docs index](docs/README.md): table of contents + orientation for agents
 - [Getting started](docs/getting-started.md): install from git, provider/routes/CSS/pages wiring, first resource
-- [Running the tests](docs/testing.md): Node 24, pnpm 10, Chromium, `node ace tuyau:generate` (no .env), in-process products stub (`API_EXAMPLE_URL`), why `@poppinss/utils` is pinned to 7.1.2, and the test ground rules (short form below)
+- [Running the tests](docs/testing.md): how to run each layer, how to choose a layer, and the nine ground rules (short form below)
+- [Development](docs/development.md): why `@poppinss/utils` is pinned to 7.1.2
 - [Lint and codebase health](docs/lint.md): agent-facing instructions for the checks. The pre-push hook generates the Tuyau registry, then runs `pnpm check` and `fallow architecture --boundaries`. oxlint bans `useEffect` / `useLayoutEffect` (including `React.useEffect` via a namespace or default import) except `packages/dashkit/src/client/relation_search.ts` and `apps/admin-example/inertia/layouts/default.tsx`. Test files cannot import `sinon`, `testdouble`, `esmock`, or `proxyquire`. `no-restricted-properties` bans `.pin` and `waitForTimeout`. Lint and boundary rules are proven by a documented probe run on the PR, never by committed lint fixtures. fallow `audit` fails only on findings the branch introduces. `fallow architecture --boundaries` is a whole-repo gate over the layers in [Architecture](docs/architecture.md): `public_api`, `shared`, `client_ui`, `client`, `contracts`, `source_core`, `adapters`, `compile`, `http`, `commands`, `dsl`, `admin_example`, `api_example`. `dsl`, `compile`, and `http` do not import the adapters. Only `index.ts` re-exports `LucidSource` and `ApiSource`. The only type-only exception is `client` → `contracts`. `@adonisjs/lucid` is imported only from `data_source/lucid_source.ts`. Suppress a fallow finding with `// fallow-ignore-next-line <rule> -- reason`
 - [Resources](docs/resources.md): defineResource anatomy — source, transformer, validator, nav, authorize
 - [Forms & fields](docs/forms.md): 12 field types, sections, server-side visibleWhen, reactive reloads, validation hints
@@ -21,17 +22,17 @@
 
 ## Test ground rules
 
-[Ground rules](docs/testing.md#ground-rules) hold the examples.
+Same nine rules as [Running the tests](docs/testing.md#rules). Commands and the layer table are on that page.
 
-1. **Layers.** Unit tests cover builders, `parseFilterInput`, data sources, reducers, and pure helpers; debounces use fake timers. Functional tests cover HTTP status, Inertia props, authorization, validation, and query strings. Browser tests cover user flows only. Type tests: every public generic API gets a no-cast fixture compiled by typecheck, with an `AssertExact` check that rejects `any` and at least one `@ts-expect-error`. Every PRD acceptance criterion maps to a named test listed in the PR.
-2. **Both sources.** Data features are tested on LucidSource and ApiSource through the products stub. When a feature cannot apply to a source, the PR says so and the test asserts the documented error or fallback. `dataSourceContract(name, makeSource)` is the shared suite and is not built yet.
-3. **Behavior, not internals.** Assert on props, response JSON, DOM text, roles, and `toSQL()`. Call dashkit modules directly. Stub only `fetch`, the upstream API, and the clock. Prefer role and label locators. Index and relation tests keep the same query count at 1 row and at 25 rows. That helper is not built yet.
-4. **Fixed data.** Use fixed values. Functional tests run in a global transaction; browser tests truncate in setup. Freeze the clock before reading it.
+1. **Both sources.** A data change is tested on LucidSource and ApiSource through the products stub. When a source cannot do it, the test asserts the documented error or fallback.
+2. **Behavior, not internals.** Assert on props, response JSON, DOM text, roles, and `toSQL()`. Call dashkit modules directly. Stub only `fetch`, the upstream API, and the clock. Prefer role and label locators.
+3. **No test-only code in `src`.** Helpers and fixtures live under tests.
+4. **Fixed data.** Each test sets fixed records itself. Group hooks are only a global transaction or a truncate. Freeze the clock before reading it.
 5. **No sleeps.** Wait on `locator.waitFor()`, `waitForURL`, `waitForResponse`, or a condition poll. oxlint bans `waitForTimeout`.
-6. **Every bug fix has a regression test.** The test fails without the fix. The PR names it, runs it on the parent commit, and pastes the failing output.
-7. **Every PR covers the layers the feature has.** The PR includes each layer the feature has, and the PRD test plan names the tests.
-
-**Hygiene.** One behavior per test, and the name states it. oxlint bans a committed `.pin()`. A skipped test links an issue.
+6. **No unexpected console output.** `console.error` and `console.warn` fail the test unless that test calls `allowConsole(/pattern/)`. A browser page `console` error or `pageerror` fails it too.
+7. **A regression test for every bug fix.** The test fails without the fix. The PR names it, runs it on the parent commit, and pastes the failing output.
+8. **Cover each layer the change has.** Include unit, functional, browser, and type where the change has that surface. The PR lists the named tests.
+9. **One behavior per test.** The name states it. No committed `.pin()`. A skipped test links an issue.
 
 ## Reference
 

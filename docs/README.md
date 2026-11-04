@@ -16,7 +16,8 @@ The one idea everything follows from: **a Resource is data, not code.** You decl
 - [Navigation](navigation.md) — sidebar groups, sort order, live badges, brand.
 - [File uploads](uploads.md) — the upload-first/token/promote lifecycle that keeps file fields JSON-safe.
 - [Architecture](architecture.md) — **read this to understand how the library works**: schema contracts, the request/render flow, every HTTP endpoint, the client registries, and extension points.
-- [Running the tests](testing.md) — fresh-clone commands for the unit suite and the admin-example functional + browser suite, the Tuyau registry, `API_EXAMPLE_URL`, and the test ground rules.
+- [Running the tests](testing.md) — commands per layer, how to choose a layer, and the nine ground rules.
+- [Development](development.md) — why `@poppinss/utils` is pinned to 7.1.2.
 - [Lint and codebase health](lint.md) — `pnpm lint`, `pnpm fallow`, `pnpm check`, the effect ban, and boundary zones.
 
 ## Reference
