@@ -1,6 +1,6 @@
 # Lint and codebase health
 
-The pre-push hook runs `pnpm check` and `fallow architecture --boundaries`. `pnpm install` sets `core.hooksPath` to `.githooks`, so every push runs those commands and stops when one exits non-zero. CI runs the same checks on every pull request.
+This page and `llms.txt` are the instructions for these checks. The pre-push hook runs `node ace tuyau:generate` in `apps/admin-example`, then `pnpm check` and `fallow architecture --boundaries`. `pnpm install` sets `core.hooksPath` to `.githooks` when the checkout is a git repo, so every push runs those commands and stops when one exits non-zero. CI runs the same checks on every pull request.
 
 | Command | What it does |
 |---|---|

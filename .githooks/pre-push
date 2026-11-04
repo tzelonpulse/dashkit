@@ -1,4 +1,6 @@
 #!/bin/sh
-# Push gate. Same commands every time: lint, fallow audit, typecheck, then boundaries.
+# Push gate. Generate the Tuyau registry first, the same way CI does, then
+# lint, fallow audit, typecheck, and the boundary gate.
 cd "$(git rev-parse --show-toplevel)" || exit 1
+(cd apps/admin-example && node ace tuyau:generate) || exit 1
 pnpm check && pnpm exec fallow architecture --boundaries
