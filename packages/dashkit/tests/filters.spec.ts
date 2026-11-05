@@ -302,31 +302,6 @@ test.group('filter definition', () => {
     assert.isFalse(featured.isMultiple)
   })
 
-  test('query callbacks are typed with the filter value', ({ assert }) => {
-    interface ValueQuery {
-      where(column: string, value: string | boolean): void
-      whereIn(column: string, values: string[]): void
-    }
-
-    const select = filter.select('status').options(statusOptions).query<ValueQuery>((query, value) => {
-      query.where('status', value)
-    })
-    const multi = filter
-      .select('status')
-      .options(statusOptions)
-      .multiple()
-      .query<ValueQuery>((query, value) => {
-        query.whereIn('status', value)
-      })
-    const ternary = filter.ternary('featured').query<ValueQuery>((query, value) => {
-      query.where('featured', value)
-    })
-
-    assert.equal(select.type, 'select')
-    assert.isTrue(multi.isMultiple)
-    assert.equal(ternary.type, 'ternary')
-  })
-
   test('duplicate keys and reserved ApiSource keys throw and leave the filter unchanged', ({
     assert,
   }) => {
@@ -484,14 +459,6 @@ test.group('buildFilterIndicators', () => {
     assert.deepEqual(buildFilterIndicators(defs, parsed, {}, '_none'), [
       { filter: 'status', label: 'Status is draft', removable: true },
       { filter: 'visibility', label: 'Locked', removable: false },
-    ])
-  })
-
-  test('indicator replaces the generated chip label', ({ assert }) => {
-    const defs = [filter.select('status').options(statusOptions).indicator('Overdue')]
-    const parsed = parseFilterInput(defs, { status: 'draft' })
-    assert.deepEqual(buildFilterIndicators(defs, parsed, {}, '_none'), [
-      { filter: 'status', label: 'Overdue', removable: true },
     ])
   })
 

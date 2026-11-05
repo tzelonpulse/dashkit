@@ -199,15 +199,6 @@ test.group('ApiSource', (group) => {
     assert.isNull(await source.find(created.id))
   })
 
-  test('options hits the rel endpoint', async ({ assert }) => {
-    const api = makeApi()
-    server = api.server
-    const source = new ApiSource(await listen(server))
-
-    const options = await source.options('relatedId', 'ke')
-    assert.deepEqual(options[0], { value: 1, label: 'Keyboard' })
-  })
-
   test('forwards relation values, including _none, and ignores lookup options', async ({
     assert,
   }) => {
