@@ -151,6 +151,12 @@ export interface TableRow {
   abilities: RowAbilities
   /** Names of row actions allowed for THIS record. Empty when read-only. */
   actions: string[]
+  /**
+   * Record actions denied with a policy message that opted into
+   * `.authorizationTooltip()`. The name is not in `actions`. Omitted when
+   * empty. Header and bulk actions never appear here.
+   */
+  disabledActions?: Record<string, string>
 }
 
 export interface TableSchema {

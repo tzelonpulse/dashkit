@@ -11,6 +11,7 @@ import { buildRelations } from '../schema/relation_builder.ts'
 import type { RelationQuery, RelationSchema } from '../schema/relation_types.ts'
 import type { UploadService } from '../uploads/upload_service.ts'
 import {
+  accessFor,
   canFor,
   ensureAuthorized,
   flashSuccess,
@@ -76,6 +77,7 @@ export async function ownerRelations(
     query: parseRelQuery(qs),
     readOnly: page === 'view',
     can: (child, ability, record) => canFor(child, ctx)(ability, record),
+    access: (child, ability, record) => accessFor(child, ctx)(ability, record),
     http: ctx,
   })
 }
@@ -168,6 +170,7 @@ async function renderChildForm(
     input: operation === 'edit' ? formInputFromQuery(ctx.request.qs()) : null,
     prefix: registry.prefix,
     can: canFor(relation.child, ctx),
+    access: accessFor(relation.child, ctx),
     http: ctx,
     omitKeys: [relation.foreignKey],
     submit:

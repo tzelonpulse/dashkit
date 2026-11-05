@@ -56,7 +56,8 @@ GET /admin/posts/7/edit
     "submit": { "method": "put", "url": "/admin/posts/7" },
     "reloadOn": ["status"],             // keys that trigger the reactive reload
     "abilities": { "update": true, "delete": false },
-    "actions": [ /* ActionSpec[] — unauthorized ones already filtered out */ ]
+    "actions": [ /* ActionSpec[] — hidden actions omitted; disabled ones stay, named in disabledActions */ ],
+    "disabledActions": { "delete": "Only drafts can be deleted" }
   }
 }
 ```
@@ -142,7 +143,9 @@ A single select still echoes a `string`. `.multiple()` echoes a `string[]`. A te
       "coverImage": "/admin/files/posts/cover.png"  // image keys already resolved
     },
     "abilities": { "view": true, "update": true, "delete": true },
-    "actions": ["delete"]                 // row actions allowed for THIS record
+    "actions": ["delete"],                // row actions allowed for THIS record
+    // omitted when empty. Record actions only — header and bulk stay hidden.
+    "disabledActions": { "archive": "Only drafts can be archived" }
   }],
   "pagination": { "page": 1, "perPage": 15, "total": 42, "lastPage": 3 },
   "sort": { "key": "title", "dir": "asc" },   // echo of the APPLIED state
@@ -166,6 +169,10 @@ A single select still echoes a `string`. `.multiple()` echoes a `string[]`. A te
   }
 }
 ```
+
+`disabledActions` is omitted when empty. It is a record-action map of action name → policy message. Header actions (`record` null) and bulk actions are never in it.
+
+`CanFn` returns a boolean. `AccessFn` returns `Promise<AccessResult>` (`{ allowed, message? }`) from the same per-request memo. An empty `message` is dropped. `resolveActionAccess` is the one rule for the table, the record page, and `handleAction`, in this order: `.visible()` false or `.hidden()` true → `hidden` (the policy is not asked); the ability allowed → `allowed`; a record action denied with a message that called `.authorizationTooltip()` → `disabled`; every other denial → `hidden`. A direct call that is not `allowed` is `403` `{ message }`, and the policy text replaces `Not authorized to …` when the denial had one.
 
 ### NavSchema
 
@@ -212,7 +219,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `registry.ts` | name → definition; holds `prefix`/`brand`; populated by the preload via `services/main.ts` |
 | `providers/dashkit_provider.ts` | container bindings (`dashkit.registry`, `dashkit.uploads`) + the `router.dashkit` macro |
 | `schema/builder.ts` | `buildForm` + ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
-| `schema/action_access.ts` | `isActionAllowed` (ability && visible && !hidden) and the per-request `(ability, recordKey)` memo |
+| `schema/action_access.ts` | `resolveActionAccess` (hidden, then allowed, then disabled) and the per-request `(ability, recordKey)` memo of `AccessResult` |
 | `filters.ts` | `filter.select` / `filter.ternary` / `filter.relation` / `filter.checkbox` / `filter.form` / `filter.dateRange`, `parseFilterInput` (one parser for index and relation tables), `resolveRelationFilters` (one batched label lookup per relation filter, before `list()`), `buildFilterIndicators` |
 | `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, per-row abilities and actions) |
 | `schema/relation_builder.ts` | `buildRelations` — owner page tabs + a scoped child `TableSchema` |
@@ -224,7 +231,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `controllers/relation_handlers.ts` | HasMany managers: open the owner, render or save the child |
 | `data_source/` | the contract + `LucidSource` + `ApiSource` |
 | `uploads/upload_service.ts` | token/temp/promote/TTL machinery (fs + sidecar JSON, no DB) |
-| `authorization.ts` | `AuthorizeHook`, `bouncerPolicy`, ability types |
+| `authorization.ts` | `AuthorizeHook`, `AccessResult`, `CanFn`, `AccessFn`, `bouncerPolicy`, ability types |
 | `commands/` | `make:dashkit:resource` |
 
 ## Client pieces (`packages/dashkit/src/client`) — uncompiled TSX

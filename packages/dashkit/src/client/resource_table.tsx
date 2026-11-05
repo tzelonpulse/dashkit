@@ -280,9 +280,11 @@ export function ResourceTable({
                       </Button>
                     )}
                     <ActionBar
-                      actions={table.meta.actions.filter((action) =>
-                        row.actions.includes(action.name)
+                      actions={table.meta.actions.filter(
+                        (action) =>
+                          row.actions.includes(action.name) || row.disabledActions?.[action.name]
                       )}
+                      disabledActions={row.disabledActions}
                       recordId={row.id}
                       onForbidden={() => refetchTable(table)}
                     />

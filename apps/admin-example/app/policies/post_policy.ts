@@ -1,6 +1,6 @@
 import type User from '#models/user'
 import type Post from '#models/post'
-import { BasePolicy } from '@adonisjs/bouncer'
+import { AuthorizationResponse, BasePolicy } from '@adonisjs/bouncer'
 import type { AuthorizerResponse } from '@adonisjs/bouncer/types'
 
 /**
@@ -26,7 +26,8 @@ export default class PostPolicy extends BasePolicy {
 
   /** Published posts must be unpublished before deletion */
   delete(_user: User, post: Post): AuthorizerResponse {
-    return post.status === 'draft'
+    if (post.status === 'draft') return true
+    return AuthorizationResponse.deny('Only drafts can be deleted')
   }
 
   changeAuthor(_user: User, _post: Post): AuthorizerResponse {

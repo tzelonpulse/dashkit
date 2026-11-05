@@ -1,11 +1,11 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { ActionDef } from '../actions.ts'
-import type { CanFn } from '../authorization.ts'
+import type { AccessFn, CanFn } from '../authorization.ts'
 import type { DataSource } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { FieldDef, RepeaterDef, humanize, type FormDef, type GetFn } from '../fields.ts'
 import { resolveFileUrl } from '../files.ts'
-import { isActionAllowed } from './action_access.ts'
+import { resolveActionAccess } from './action_access.ts'
 import {
   deriveHints,
   deriveItemHints,
@@ -24,6 +24,12 @@ export interface BuildFormOptions<T> {
   prefix: string
   /** Ability check for meta.abilities + action filtering. Absent = allow all. */
   can?: CanFn
+  /**
+   * Same check as `can`, with the denial message. Handlers pass `accessFor`
+   * so a tooltip can show the policy reason. Absent = derive a message-free
+   * result from `can` (unit tests that only pass a boolean check).
+   */
+  access?: AccessFn
   /** Passed into `.visible()` / `.hidden()`. Handlers always set this. */
   http?: HttpContext
   /** Field keys left out of the layout (a relation manager hides the owner key) */
@@ -55,6 +61,9 @@ export async function buildForm<T>(
 ): Promise<FormSchema> {
   const { operation, record, input, prefix } = options
   const can: CanFn = options.can ?? (() => true)
+  const access: AccessFn =
+    options.access ??
+    (async (ability, record) => ({ allowed: Boolean(await can(ability, record)) }))
 
   const values = record ? resource.serialize(record) : {}
   const scope: Record<string, unknown> = { ...values, ...input }
@@ -99,7 +108,7 @@ export async function buildForm<T>(
       abilities: record
         ? { update: await can('update', record), delete: await can('delete', record) }
         : { update: true, delete: false },
-      actions: record
+      ...(record
         ? await buildActionSpecs(
             resource,
             record,
@@ -107,9 +116,10 @@ export async function buildForm<T>(
             context.prefix,
             resource.source,
             can,
+            access,
             options.http
           )
-        : [],
+        : { actions: [] }),
       ...(options.back && { back: options.back }),
     },
   }
@@ -126,22 +136,44 @@ export async function buildActionSpecs<T>(
   base: string,
   prefix: string,
   source: DataSource<T>,
-  can: CanFn = () => true,
+  can: CanFn,
+  access: AccessFn,
   http?: HttpContext
-): Promise<ActionSpec[]> {
+): Promise<{ actions: ActionSpec[]; disabledActions?: Record<string, string> }> {
   const specs: ActionSpec[] = []
-  const access = { http, can }
+  const disabledActions: Record<string, string> = {}
+  const gate = { http, can, access }
 
   for (const def of resource.actions?.() ?? []) {
     // bulk actions operate on a selection — they belong to the table, not
-    // a single record's header
+    // a single record's header. They stay hidden-only in this slice.
     if (def.isBulk) continue
-    // unauthorized actions never reach the client (Filament hides buttons)
-    if (!(await isActionAllowed(def, record, access))) continue
+    const decision = await resolveActionAccess(def, record, gate)
+    if (decision.state === 'hidden') continue
+    // A disabled action still needs a button spec. It does not need the
+    // modal, the confirm copy, or fill() — the user cannot run it.
+    if (decision.state === 'disabled') {
+      specs.push(bareActionSpec(def, base))
+      disabledActions[def.name] = decision.message
+      continue
+    }
     specs.push(await buildActionSpec(def, base, prefix, { record, source }))
   }
 
-  return specs
+  return {
+    actions: specs,
+    ...(Object.keys(disabledActions).length > 0 ? { disabledActions } : {}),
+  }
+}
+
+/** Name, label, color, and url. No confirm, form, or fill values. */
+function bareActionSpec<T>(def: ActionDef<T>, base: string): ActionSpec {
+  return {
+    name: def.name,
+    label: def.labelText ?? humanize(def.name),
+    color: def.colorValue,
+    url: `${base}/actions/${def.name}`,
+  }
 }
 
 export async function buildActionSpec<T>(
@@ -150,13 +182,8 @@ export async function buildActionSpec<T>(
   prefix: string,
   binding?: { record: T; source: DataSource<T> }
 ): Promise<ActionSpec> {
-  const spec: ActionSpec = {
-    name: def.name,
-    label: def.labelText ?? humanize(def.name),
-    color: def.colorValue,
-    url: `${base}/actions/${def.name}`,
-    ...(def.confirmSpec && { confirm: def.confirmSpec }),
-  }
+  const spec = bareActionSpec(def, base)
+  if (def.confirmSpec) spec.confirm = def.confirmSpec
 
   if (def.formDefs && binding) {
     const scope = def.fillFn ? def.fillFn({ record: binding.record }) : {}

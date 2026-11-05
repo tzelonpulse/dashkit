@@ -35,7 +35,11 @@ function PageHeader({ schema }: { schema: FormSchema }) {
             <Link href={editUrl}>Edit</Link>
           </Button>
         )}
-        <ActionBar actions={schema.meta.actions} recordId={schema.record?.id ?? null} />
+        <ActionBar
+          actions={schema.meta.actions}
+          disabledActions={schema.meta.disabledActions}
+          recordId={schema.record?.id ?? null}
+        />
       </div>
     </div>
   )

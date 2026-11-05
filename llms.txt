@@ -13,9 +13,9 @@
 - [Resources](docs/resources.md): defineResource anatomy — source, transformer, validator, nav, authorize
 - [Forms & fields](docs/forms.md): 12 field types, sections, server-side visibleWhen, reactive reloads, validation hints
 - [Tables](docs/tables.md): columns (`text`, `badge({ colors? })`, `boolean()`, `number({ decimals?, locale? })`, `money(currency, { locale? })`, `icon({ map, colors? })`, `image({ size?, rounded? })`, `dateTime()`), sort/search/pagination, filters (`select`, `select().multiple()`, `ternary`, `relation`, `checkbox`, `form`, `dateRange`, `.query()`, `.default()`, `.indicator()`, `.indicateUsing()`, server chips, reset), per-record row abilities and actions — server-driven, URL-addressable
-- [Actions](docs/actions.md): plain/confirm/modal-form/bulk actions, ActionContext, JSON ActionResult
+- [Actions](docs/actions.md): plain/confirm/modal-form/bulk actions, `.authorizationTooltip()` for a denied record action, ActionContext, JSON ActionResult
 - [Data sources](docs/data-sources.md): the DataSource contract, LucidSource, ApiSource REST conventions, custom sources
-- [Authorization](docs/authorization.md): authorize hook, bouncerPolicy, `.visible()`/`.hidden()`, per-request ability memo, preload guidance
+- [Authorization](docs/authorization.md): authorize hook (`boolean | { allowed, message? }`), `CanFn` (boolean) vs `AccessFn`, `bouncerPolicy` via `execute()` (plain `false` has no message; `AuthorizationResponse.deny('…')` does), `.visible()`/`.hidden()` before the policy, `.authorizationTooltip()` → `disabledActions` on record actions only, per-request `AccessResult` memo shared by `can` and `access`, 403 `{ message }`, preload guidance
 - [Navigation](docs/navigation.md): sidebar groups, sort, live badges, brand
 - [File uploads](docs/uploads.md): upload-first/token/promote lifecycle, endpoints, storage layout
 - [Architecture](docs/architecture.md): schema contracts (JSON shapes), request flow, full endpoint table, client registries, extension points

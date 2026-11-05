@@ -1,12 +1,12 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { ActionDef } from '../actions.ts'
-import type { CanFn } from '../authorization.ts'
+import type { AccessFn, CanFn } from '../authorization.ts'
 import type { ColumnDef } from '../columns.ts'
 import type { DataSource } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { humanize } from '../fields.ts'
 import { resolveFileUrl } from '../files.ts'
-import { isActionAllowed, type ActionAccessContext } from './action_access.ts'
+import { resolveActionAccess, type ActionAccessContext } from './action_access.ts'
 import { buildActionSpec } from './builder.ts'
 import { buildFilterIndicators } from '../filter_indicators.ts'
 import { EMPTY_RELATION_TOKEN, parseFilterInput, resolveRelationFilters, toFilterSpec } from '../filters.ts'
@@ -24,6 +24,11 @@ export interface BuildTableOptions {
   prefix: string
   /** Ability check for meta.abilities and per-row checks. Absent = allow all. */
   can?: CanFn
+  /**
+   * Same check as `can`, with the denial message. Handlers pass `accessFor`.
+   * Absent = derive a message-free result from `can`.
+   */
+  access?: AccessFn
   /** Passed into `.visible()` / `.hidden()`. Handlers always set this. */
   http?: HttpContext
   /** Overrides resource.source — a ScopedSource for relation managers */
@@ -44,6 +49,9 @@ export async function buildTable<T>(
 ): Promise<TableSchema> {
   const { page, perPage, search, prefix } = options
   const can: CanFn = options.can ?? (() => true)
+  const access: AccessFn =
+    options.access ??
+    (async (ability, record) => ({ allowed: Boolean(await can(ability, record)) }))
 
   const omit = new Set(options.omitKeys ?? [])
   const columns: TableColumn[] = (resource.table?.() ?? [])
@@ -106,13 +114,22 @@ export async function buildTable<T>(
     }
   }
 
-  const access: ActionAccessContext = {
+  const accessContext: ActionAccessContext = {
     http: options.http,
     can,
+    access,
   }
   const rows = await Promise.all(
     result.rows.map((row) =>
-      buildRow(resource, row, rowActionDefs, access, options.readOnly === true, imageKeys, prefix)
+      buildRow(
+        resource,
+        row,
+        rowActionDefs,
+        accessContext,
+        options.readOnly === true,
+        imageKeys,
+        prefix
+      )
     )
   )
 
@@ -223,12 +240,20 @@ async function buildRow<T>(
     }
   }
 
-  const [view, update, deleteAllowed, ...actionFlags] = await Promise.all([
+  const [view, update, deleteAllowed, actionAccess] = await Promise.all([
     access.can('view', row),
     access.can('update', row),
     access.can('delete', row),
-    ...rowActionDefs.map((def) => isActionAllowed(def, row, access)),
+    Promise.all(rowActionDefs.map((def) => resolveActionAccess(def, row, access))),
   ])
+
+  const actions: string[] = []
+  const disabledActions: Record<string, string> = {}
+  for (const [index, decision] of actionAccess.entries()) {
+    const name = rowActionDefs[index].name
+    if (decision.state === 'allowed') actions.push(name)
+    else if (decision.state === 'disabled') disabledActions[name] = decision.message
+  }
 
   return {
     id,
@@ -238,7 +263,8 @@ async function buildRow<T>(
       update: Boolean(update),
       delete: Boolean(deleteAllowed),
     },
-    actions: rowActionDefs.filter((_, index) => actionFlags[index]).map((def) => def.name),
+    actions,
+    ...(Object.keys(disabledActions).length > 0 ? { disabledActions } : {}),
   }
 }
 

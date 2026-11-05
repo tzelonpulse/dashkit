@@ -109,7 +109,7 @@ test.group('authorization in schema builders', () => {
 })
 
 test.group('bouncerPolicy helper', () => {
-  test('delegates to ctx.bouncer.with(policy).allows(ability, record?)', async ({ assert }) => {
+  test('passes an explicit deny message and drops a plain false', async ({ assert }) => {
     class FakePolicy {}
     const calls: Array<{ ability: string; args: unknown[] }> = []
     const http = {
@@ -117,9 +117,14 @@ test.group('bouncerPolicy helper', () => {
         with: (policy: unknown) => {
           assert.strictEqual(policy, FakePolicy)
           return {
-            allows: async (ability: string, ...args: unknown[]) => {
+            execute: async (ability: string, ...args: unknown[]) => {
               calls.push({ ability, args })
-              return ability === 'update'
+              // Bouncer's responseBuilder turns a plain `false` into
+              // AuthorizationResponse(false) with no message. deny('…') sets message.
+              if (ability === 'delete') return { authorized: false, message: 'Only drafts can be deleted' }
+              if (ability === 'update') return { authorized: false }
+              if (ability === 'archive') return { authorized: false, message: '' }
+              return { authorized: true }
             },
           }
         },
@@ -129,19 +134,30 @@ test.group('bouncerPolicy helper', () => {
     const authorize = bouncerPolicy(FakePolicy)
     const record = { id: 7 }
 
-    assert.isTrue(await authorize({ http: http as any, ability: 'update', record }))
-    assert.isFalse(await authorize({ http: http as any, ability: 'delete', record }))
-    assert.isTrue(await authorize({ http: http as any, ability: 'update' }))
+    assert.deepEqual(await authorize({ http: http as any, ability: 'view', record }), {
+      allowed: true,
+    })
+    assert.deepEqual(await authorize({ http: http as any, ability: 'update', record }), {
+      allowed: false,
+    })
+    assert.deepEqual(await authorize({ http: http as any, ability: 'delete', record }), {
+      allowed: false,
+      message: 'Only drafts can be deleted',
+    })
+    assert.deepEqual(await authorize({ http: http as any, ability: 'archive' }), {
+      allowed: false,
+    })
 
     assert.deepEqual(calls, [
+      { ability: 'view', args: [record] },
       { ability: 'update', args: [record] },
       { ability: 'delete', args: [record] },
-      { ability: 'update', args: [] },
+      { ability: 'archive', args: [] },
     ])
   })
 
   test('a host without ctx.bouncer denies (fail closed)', async ({ assert }) => {
     const authorize = bouncerPolicy(class {})
-    assert.isFalse(await authorize({ http: {} as any, ability: 'update' }))
+    assert.deepEqual(await authorize({ http: {} as any, ability: 'update' }), { allowed: false })
   })
 })

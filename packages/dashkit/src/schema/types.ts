@@ -168,7 +168,17 @@ export interface FormSchema {
     /** Field keys whose change triggers router.reload */
     reloadOn: string[]
     abilities: Record<string, boolean>
+    /**
+     * Actions this page shows. A name listed in `disabledActions` is rendered
+     * disabled; every other spec here is allowed. Hidden actions are absent.
+     */
     actions: ActionSpec[]
+    /**
+     * Record actions denied with a policy message that opted into
+     * `.authorizationTooltip()`. Omitted when empty. The same names are in
+     * `actions` so the button can render; the value is the tooltip text.
+     */
+    disabledActions?: Record<string, string>
     /** Where a nested create/edit form returns to (a relation manager). */
     back?: { url: string; label: string }
   }

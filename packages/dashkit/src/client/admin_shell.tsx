@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import { Badge } from './ui/badge'
+import { TooltipProvider } from './ui/tooltip'
 import { cn } from './lib/utils'
 import type { NavItem, NavSchema } from './types'
 
@@ -69,19 +70,27 @@ function groupItems(items: NavItem[]): Array<{ label: string | null; items: NavI
  * refetch it, standalone usage) the shell degrades to a plain container.
  */
 export function AdminShell({ nav, children }: AdminShellProps) {
-  if (!nav) return <>{children}</>
-
   return (
-    <div className="flex min-h-full">
-      <aside className="w-56 shrink-0 border-r bg-background px-3 py-4">
-        <p className="px-3 pb-3 text-base font-semibold">{nav.brand}</p>
-        <nav className="flex flex-col gap-1">
-          {groupItems(nav.items).map((group) => (
-            <NavGroup key={group.label ?? '__ungrouped'} label={group.label} items={group.items} />
-          ))}
-        </nav>
-      </aside>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
+    <TooltipProvider>
+      {nav ? (
+        <div className="flex min-h-full">
+          <aside className="w-56 shrink-0 border-r bg-background px-3 py-4">
+            <p className="px-3 pb-3 text-base font-semibold">{nav.brand}</p>
+            <nav className="flex flex-col gap-1">
+              {groupItems(nav.items).map((group) => (
+                <NavGroup
+                  key={group.label ?? '__ungrouped'}
+                  label={group.label}
+                  items={group.items}
+                />
+              ))}
+            </nav>
+          </aside>
+          <div className="min-w-0 flex-1">{children}</div>
+        </div>
+      ) : (
+        children
+      )}
+    </TooltipProvider>
   )
 }

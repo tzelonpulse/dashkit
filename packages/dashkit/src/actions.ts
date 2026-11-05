@@ -57,6 +57,8 @@ export class ActionDef<T = any> {
   visibleFn?: VisibleFn<T>
   hiddenFn?: VisibleFn<T>
   isBulk = false
+  /** Denied record actions render disabled, with the policy message as the tooltip. */
+  tooltipOnDenial = false
   confirmSpec?: ConfirmSpec
   formDefs?: FormDef[]
   fillFn?: (context: { record: T }) => Record<string, unknown>
@@ -100,6 +102,16 @@ export class ActionDef<T = any> {
   /** Operates on a selection: handler receives records (recordIds[] in the body) */
   bulk(): this {
     this.isBulk = true
+    return this
+  }
+
+  /**
+   * Show a denied record action as disabled, with the policy message as a
+   * tooltip, instead of hiding it. A denial without a message still hides
+   * the action. Header actions (no record) and bulk actions stay hidden.
+   */
+  authorizationTooltip(): this {
+    this.tooltipOnDenial = true
     return this
   }
 

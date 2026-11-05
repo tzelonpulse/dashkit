@@ -11,6 +11,7 @@ actions: () => [
   // confirm-style
   action<Post>('delete')
     .label('Delete').color('danger')
+    .authorizationTooltip()
     .confirm({ heading: 'Delete post?', body: 'This cannot be undone.', submit: 'Delete' })
     .run(async ({ record, source, notify }) => {
       await source.delete(record!.id)
@@ -40,7 +41,7 @@ actions: () => [
 ]
 ```
 
-Chainables: `.label()` `.color('default'|'danger')` `.confirm(spec)` `.form(fields)` `.fill(({record}) => values)` `.validate(vineSchema)` `.ability(name)` `.visible(record => boolean)` `.hidden(record => boolean)` `.bulk()` `.run(handler)`.
+Chainables: `.label()` `.color('default'|'danger')` `.confirm(spec)` `.form(fields)` `.fill(({record}) => values)` `.validate(vineSchema)` `.ability(name)` `.visible(record => boolean)` `.hidden(record => boolean)` `.authorizationTooltip()` `.bulk()` `.run(handler)`.
 
 ## What the handler receives
 
@@ -76,7 +77,11 @@ Everything travels over one generic endpoint: `POST :prefix/:resource/actions/:n
 
 ## Authorization
 
-Every action checks an ability before running — `.ability('name')` or, by default, the action's own name — through the resource's `authorize` hook (so a Bouncer policy method named after the action just works). `.visible()` / `.hidden()` add a non-policy condition on the raw record; both the schema and the endpoint use the same rule (`can(ability) && visible && !hidden`). Denials are 403s that surface as error toasts; unauthorized buttons are hidden. A 403 from an index row action also re-fetches the table. The confirm dialog is UX, not security — the server check is the gate. See [authorization](authorization.md).
+Every action checks an ability before running — `.ability('name')` or, by default, the action's own name — through the resource's `authorize` hook (so a Bouncer policy method named after the action just works). The hook may return `boolean` or `{ allowed, message? }`. `.visible()` / `.hidden()` add a non-policy condition on the raw record and are checked first.
+
+`resolveActionAccess` returns `allowed`, `hidden`, or `disabled`. A denial hides the action unless it is a record action, the denial has a non-empty message, and the action called `.authorizationTooltip()`. Then the button stays on screen, disabled, and the message is the tooltip (`disabledActions` on the row and on the record page). Header actions (no record) and bulk actions stay hidden even with `.authorizationTooltip()`.
+
+Anything other than `allowed` is a 403 `{ message }` from `POST …/actions/:name`. The policy message replaces `Not authorized to …` when the denial had one. The client shows that text in an error toast. A disabled button does not submit; calling the endpoint directly is still rejected. A 403 from an index row action also re-fetches the table. The confirm dialog is UX, not security — the server check is the gate. See [authorization](authorization.md).
 
 ## Bulk actions
 

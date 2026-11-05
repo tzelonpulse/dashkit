@@ -12,14 +12,16 @@ import {
 import type { ResourceDefinition } from '../define_resource.ts'
 // Type-only side effect: applies the HttpRequest.validateUsing augmentation
 import type {} from '@adonisjs/core/providers/vinejs_provider'
-import type { ActionResult, ToastSpec } from '../actions.ts'
-import { isActionAllowed } from '../schema/action_access.ts'
+import type { ActionDef, ActionResult, ToastSpec } from '../actions.ts'
+import { resolveActionAccess, type ActionAccessContext } from '../schema/action_access.ts'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildForm } from '../schema/builder.ts'
 import { buildTable } from '../schema/table_builder.ts'
 import type { UploadService } from '../uploads/upload_service.ts'
 import {
+  accessFor,
   canFor,
+  denialMessage,
   ensureAuthorized,
   flashSuccess,
   formInputFromQuery,
@@ -85,6 +87,78 @@ export async function handleFile(ctx: HttpContext, uploads: UploadService) {
 }
 
 /**
+ * Load the records an action may run on. Sends 400/403/404 and returns
+ * undefined when the request stops. Anything other than `allowed` is a 403;
+ * a disabled action's tooltip does not make the call succeed.
+ */
+async function prepareActionRun(
+  ctx: HttpContext,
+  resource: ResourceDefinition<any>,
+  definition: ActionDef<any>
+): Promise<{ record: unknown; records?: unknown[]; skipped: number } | undefined> {
+  const ability = definition.abilityName ?? definition.name
+  const can = canFor(resource, ctx)
+  const access = accessFor(resource, ctx)
+  const gate = { http: ctx, can, access }
+
+  if (definition.isBulk) {
+    return prepareBulkRun(ctx, resource, definition, ability, gate)
+  }
+
+  const recordId = ctx.request.input('recordId')
+  const record = recordId ? await resource.source.find(recordId) : null
+  if (recordId && !record) {
+    ctx.response.notFound({
+      message: `Resource "${resource.name}" with id "${recordId}" not found`,
+    })
+    return
+  }
+
+  const decision = await resolveActionAccess(definition, record, gate)
+  if (decision.state === 'allowed') return { record, skipped: 0 }
+
+  const fallback = `Not authorized to ${ability} on resource "${resource.name}"`
+  const result = await access(ability, record ?? undefined)
+  ctx.response.forbidden({
+    message: decision.state === 'disabled' ? decision.message : denialMessage(result, fallback),
+  })
+}
+
+async function prepareBulkRun(
+  ctx: HttpContext,
+  resource: ResourceDefinition<any>,
+  definition: ActionDef<any>,
+  ability: string,
+  gate: ActionAccessContext
+): Promise<{ record: null; records: unknown[]; skipped: number } | undefined> {
+  const recordIds = (ctx.request.input('recordIds') ?? []) as Array<string | number>
+  if (!Array.isArray(recordIds) || recordIds.length === 0) {
+    ctx.response.badRequest({ message: 'Bulk action requires recordIds' })
+    return
+  }
+
+  // Unauthorized records are skipped. Bulk stays allowed-only.
+  const records: unknown[] = []
+  let skipped = 0
+  for (const id of recordIds) {
+    const row = await resource.source.find(id)
+    if (!row) continue
+    const decision = await resolveActionAccess(definition, row, gate)
+    if (decision.state === 'allowed') records.push(row)
+    else skipped += 1
+  }
+
+  if (records.length === 0) {
+    ctx.response.forbidden({
+      message: `Not authorized to ${ability} any of the selected records`,
+    })
+    return
+  }
+
+  return { record: null, records, skipped }
+}
+
+/**
  * POST :prefix/:resource/actions/:name — body { recordId?, ...formFields }.
  * The action's own VineJS validator is the authority for form input (vine
  * strips unknown keys, so recordId never leaks into data). The response is
@@ -107,48 +181,9 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
       >)
     : {}
 
-  const ability = definition.abilityName ?? definition.name
-  const can = canFor(resource, ctx)
-
-  let record: unknown = null
-  let records: unknown[] | undefined
-  let skipped = 0
-
-  if (definition.isBulk) {
-    const recordIds = (ctx.request.input('recordIds') ?? []) as Array<string | number>
-    if (!Array.isArray(recordIds) || recordIds.length === 0) {
-      return ctx.response.badRequest({ message: 'Bulk action requires recordIds' })
-    }
-
-    // per-record authorization: unauthorized records are skipped, not fatal
-    records = []
-    for (const id of recordIds) {
-      const row = await resource.source.find(id)
-      if (!row) continue
-      if (await isActionAllowed(definition, row, { http: ctx, can })) records.push(row)
-      else skipped += 1
-    }
-
-    if (records.length === 0) {
-      return ctx.response.forbidden({
-        message: `Not authorized to ${ability} any of the selected records`,
-      })
-    }
-  } else {
-    const recordId = ctx.request.input('recordId')
-    record = recordId ? await resource.source.find(recordId) : null
-    if (recordId && !record) {
-      return ctx.response.notFound({
-        message: `Resource "${resource.name}" with id "${recordId}" not found`,
-      })
-    }
-
-    if (!(await isActionAllowed(definition, record, { http: ctx, can }))) {
-      return ctx.response.forbidden({
-        message: `Not authorized to ${ability} on resource "${resource.name}"`,
-      })
-    }
-  }
+  const prepared = await prepareActionRun(ctx, resource, definition)
+  if (!prepared) return
+  const { record, records, skipped } = prepared
 
   let collectedToast: ToastSpec | undefined
   const notify = {
@@ -247,6 +282,7 @@ export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
     filters: rawFilterBag(qs.filter),
     prefix: registry.prefix,
     can: canFor(resource, ctx),
+    access: accessFor(resource, ctx),
     http: ctx,
   })
 
@@ -265,6 +301,7 @@ export async function handleCreate(ctx: HttpContext, registry: DashkitRegistry) 
     input,
     prefix: registry.prefix,
     can: canFor(resource, ctx),
+    access: accessFor(resource, ctx),
     http: ctx,
   })
 
@@ -310,6 +347,7 @@ export async function handleShow(ctx: HttpContext, registry: DashkitRegistry) {
     record,
     prefix: registry.prefix,
     can: canFor(resource, ctx),
+    access: accessFor(resource, ctx),
     http: ctx,
   })
 
@@ -365,6 +403,7 @@ export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {
     input,
     prefix: registry.prefix,
     can: canFor(resource, ctx),
+    access: accessFor(resource, ctx),
     http: ctx,
   })
 

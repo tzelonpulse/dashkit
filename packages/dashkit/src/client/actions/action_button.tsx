@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from '../ui/alert-dialog'
 import { Button } from '../ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,8 @@ interface ActionButtonProps {
   onDone?: () => void
   /** 403 on a row action — the table permissions are stale */
   onForbidden?: () => void | Promise<void>
+  /** Policy denial message. The button stays focusable and does not run. */
+  disabledReason?: string
 }
 
 function actionBody({ action, recordId, recordIds }: ActionButtonProps): Record<string, any> {
@@ -261,7 +264,38 @@ function PlainActionButton(props: ActionButtonProps) {
   )
 }
 
+/**
+ * A native `disabled` button gets no pointer or focus events, so the reason
+ * would be unreachable. `aria-disabled` keeps it in tab order. Radix points
+ * `aria-describedby` at the tooltip content while it is open. One provider
+ * lives on the shell.
+ */
+function DeniedActionButton({ action, reason }: { action: ActionSpec; reason: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant={variantFor(action)}
+          size="sm"
+          aria-disabled="true"
+          className="opacity-50"
+          onClick={(event) => {
+            event.preventDefault()
+          }}
+        >
+          {action.label}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{reason}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 export function ActionButton(props: ActionButtonProps) {
+  if (props.disabledReason) {
+    return <DeniedActionButton action={props.action} reason={props.disabledReason} />
+  }
   if (props.action.form) return <FormActionButton {...props} />
   if (props.action.confirm) return <ConfirmActionButton {...props} />
   return <PlainActionButton {...props} />

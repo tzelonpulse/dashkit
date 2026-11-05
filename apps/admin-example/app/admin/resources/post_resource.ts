@@ -162,6 +162,7 @@ export default defineResource({
     action<Post>('delete')
       .label('Delete')
       .color('danger')
+      .authorizationTooltip()
       .confirm({ heading: 'Delete post?', body: 'This cannot be undone.', submit: 'Delete' })
       .run(async ({ record, source, notify }) => {
         if (!record) return

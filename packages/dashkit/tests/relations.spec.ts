@@ -207,10 +207,11 @@ test.group('buildRelations', () => {
       prefix: '/admin',
       active: 'comments' as string | null,
       query: { page: 1, perPage: 15 },
-      can: ((resource, ability, record) =>
-        resource.authorize
-          ? resource.authorize({ http: {} as never, ability, record })
-          : true) satisfies BuildRelationsOptions['can'],
+      can: (async (resource, ability, record) => {
+        if (!resource.authorize) return true
+        const result = await resource.authorize({ http: {} as never, ability, record })
+        return result === true || (typeof result === 'object' && result.allowed === true)
+      }) satisfies BuildRelationsOptions['can'],
     }
 
     const edit = await buildRelations({

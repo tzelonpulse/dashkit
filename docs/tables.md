@@ -248,9 +248,10 @@ interface TableRow {
   values: Record<string, unknown>
   abilities: { view: boolean; update: boolean; delete: boolean }
   actions: string[] // row-action names allowed for this record
+  disabledActions?: Record<string, string> // omitted when empty
 }
 ```
 
-The server computes that per row: `can('view' | 'update' | 'delete', record)` plus `isActionAllowed` for each confirm-style row action (the ability, then `.visible()`, then not `.hidden()`). A read-only table — a relation manager on a view page — still asks `can('view', row)` and forces `update` and `delete` to false with `actions: []`, so View can remain while Edit and row actions cannot. On the owner's edit page the embedded table uses the **child** resource's hook for every ability.
+The server computes that per row: `can('view' | 'update' | 'delete', record)` plus `resolveActionAccess` for each confirm-style row action (`.visible()` / `.hidden()` first, then the ability). A read-only table — a relation manager on a view page — still asks `can('view', row)` and forces `update` and `delete` to false with `actions: []`, so View can remain while Edit and row actions cannot. On the owner's edit page the embedded table uses the **child** resource's hook for every ability.
 
-Denied actions are hidden. A disabled button with the denial reason is a later slice. If a row action still returns 403 (the record or the policy changed after render), the client shows an error toast and re-fetches the table.
+A denied row action is hidden. `.authorizationTooltip()` keeps a record action visible but disabled when the denial includes a message; the name is in `disabledActions` and not in `actions`. Header and bulk actions stay hidden. If a row action still returns 403 (the record or the policy changed after render), the client shows the response message in an error toast and re-fetches the table.

@@ -1,7 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import type { CanFn, ResourceAbility } from '../authorization.ts'
+import type { AccessFn, AccessResult, CanFn, ResourceAbility } from '../authorization.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
-import { abilityMemo, memoizeCan } from '../schema/action_access.ts'
+import { abilityMemo, memoizeAccess } from '../schema/action_access.ts'
 import { FieldDef, RepeaterDef, type FormDef } from '../fields.ts'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildNav } from '../schema/nav_builder.ts'
@@ -27,18 +27,34 @@ export function flashSuccess(ctx: HttpContext, message: string) {
 }
 
 /**
- * Per-request ability check bound to one resource's authorize hook.
+ * Per-request access check bound to one resource's authorize hook.
  * Memoized on the HttpContext for `(resource, ability, recordKey)`, so
  * builders and handlers in the same request share one authorize call.
+ * The cached value is the normalized `AccessResult`.
  */
-export function canFor(resource: ResourceDefinition<any>, ctx: HttpContext): CanFn {
-  return memoizeCan(
+export function accessFor(resource: ResourceDefinition<any>, ctx: HttpContext): AccessFn {
+  return memoizeAccess(
     (ability, record) =>
       resource.authorize ? resource.authorize({ http: ctx, ability, record }) : true,
     resource.idKey,
     abilityMemo(ctx),
     resource.name
   )
+}
+
+/**
+ * Boolean view of `accessFor`. Same memo. The return stays a boolean so
+ * `if (await canFor(...)(...))` cannot treat a denial object as allowed.
+ */
+export function canFor(resource: ResourceDefinition<any>, ctx: HttpContext): CanFn {
+  const access = accessFor(resource, ctx)
+  return async (ability, record) => (await access(ability, record)).allowed
+}
+
+/** Policy text when the denial carried one; otherwise the generic sentence. */
+export function denialMessage(result: AccessResult, fallback: string): string {
+  if (!result.allowed && result.message) return result.message
+  return fallback
 }
 
 /**
@@ -51,9 +67,13 @@ export async function ensureAuthorized(
   ability: ResourceAbility,
   record?: unknown
 ): Promise<boolean> {
-  if (await canFor(resource, ctx)(ability, record)) return true
+  const result = await accessFor(resource, ctx)(ability, record)
+  if (result.allowed) return true
   ctx.response.forbidden({
-    message: `Not authorized to ${ability} on resource "${resource.name}"`,
+    message: denialMessage(
+      result,
+      `Not authorized to ${ability} on resource "${resource.name}"`
+    ),
   })
   return false
 }

@@ -1,7 +1,8 @@
 import { test } from '@japa/runner'
 import vine from '@vinejs/vine'
 import testUtils from '@adonisjs/core/services/test_utils'
-import { action, column, defineResource, field, type DataSource } from 'dashkit'
+import { AuthorizationResponse, BasePolicy } from '@adonisjs/bouncer'
+import { ApiSource, action, column, defineResource, field, bouncerPolicy, type DataSource } from 'dashkit'
 import dashkit from 'dashkit/services/main'
 import Post from '#models/post'
 import User from '#models/user'
@@ -52,6 +53,7 @@ test.group('Dashkit authorization', (group) => {
       .json({ recordId: published.id })
 
     denied.assertStatus(403)
+    denied.assertBodyContains({ message: 'Only drafts can be deleted' })
     assert.isNotNull(await Post.find(published.id))
 
     const draft = await createPost('draft')
@@ -65,7 +67,7 @@ test.group('Dashkit authorization', (group) => {
     assert.isNull(await Post.find(draft.id))
   })
 
-  test('UI truth-telling: published post schema hides delete, keeps changeAuthor', async ({
+  test('published post edit shows delete disabled with the policy message', async ({
     client,
     assert,
   }) => {
@@ -81,8 +83,9 @@ test.group('Dashkit authorization', (group) => {
     assert.deepEqual(schema.meta.abilities, { update: true, delete: false })
     assert.deepEqual(
       schema.meta.actions.map((spec: any) => spec.name),
-      ['changeAuthor']
+      ['delete', 'changeAuthor']
     )
+    assert.deepEqual(schema.meta.disabledActions, { delete: 'Only drafts can be deleted' })
 
     const draft = await createPost('draft')
     const draftResponse = await client
@@ -93,6 +96,7 @@ test.group('Dashkit authorization', (group) => {
       (draftResponse.inertiaProps.schema as any).meta.actions.map((spec: any) => spec.name),
       ['delete', 'changeAuthor']
     )
+    assert.notProperty(draftResponse.inertiaProps.schema.meta, 'disabledActions')
   })
 
   test('products: create denied — hidden from table meta, 403 on the routes', async ({
@@ -166,8 +170,11 @@ test.group('Dashkit authorization', (group) => {
     assert.include(draftRow.actions, 'delete')
     assert.isFalse(publishedRow.abilities.delete)
     assert.notInclude(publishedRow.actions, 'delete')
+    assert.deepEqual(publishedRow.disabledActions, { delete: 'Only drafts can be deleted' })
+    assert.notProperty(draftRow, 'disabledActions')
     assert.notProperty(draftRow.values, 'abilities')
     assert.notProperty(publishedRow.values, 'actions')
+    assert.notProperty(publishedRow.values, 'disabledActions')
   })
 
   test('visible() hides an action the policy allows, and the endpoint 403s', async ({
@@ -280,5 +287,154 @@ test.group('Dashkit authorization', (group) => {
       .loginAs(admin)
       .json({ recordId: 1 })
     allowed.assertStatus(200)
+  })
+
+  test('DELETE of a published post returns the policy message', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    const published = await createPost('published')
+
+    const denied = await client
+      .delete(`/admin/posts/${published.id}`)
+      .withCsrfToken()
+      .loginAs(admin)
+
+    denied.assertStatus(403)
+    denied.assertBodyContains({ message: 'Only drafts can be deleted' })
+    assert.isNotNull(await Post.find(published.id))
+  })
+
+  test('a plain Bouncer false stays hidden and AuthorizationResponse.deny disables the action', async ({
+    client,
+    assert,
+  }) => {
+    class HoldPolicy extends BasePolicy {
+      viewAny() {
+        return true
+      }
+      view() {
+        return true
+      }
+      create() {
+        return true
+      }
+      update() {
+        return true
+      }
+      delete() {
+        return true
+      }
+      plain() {
+        return false
+      }
+      reasoned() {
+        return AuthorizationResponse.deny('Only drafts can be deleted')
+      }
+    }
+
+    const notes = [{ id: 1, title: 'Held' }]
+    dashkit.register([
+      defineResource({
+        name: 'hold-notes',
+        nav: { hidden: true },
+        authorize: bouncerPolicy(HoldPolicy),
+        source: {
+          async list(params) {
+            return { rows: notes, total: notes.length, page: params.page, perPage: params.perPage }
+          },
+          async find(id) {
+            return notes.find((note) => note.id === Number(id)) ?? null
+          },
+          async create() {
+            throw new Error('unused')
+          },
+          async update() {
+            throw new Error('unused')
+          },
+          async delete() {},
+        },
+        transformer: (note) => ({ title: note.title }),
+        validator: vine.object({}),
+        form: () => [field.text('title')],
+        table: () => [column('title')],
+        actions: () => [
+          action('plain').label('Plain').authorizationTooltip().confirm({ heading: 'Plain?' }).run(async () => ({})),
+          action('reasoned')
+            .label('Reasoned')
+            .authorizationTooltip()
+            .confirm({ heading: 'Reasoned?' })
+            .run(async () => ({})),
+        ],
+      }),
+    ])
+
+    const admin = await createAdmin()
+    const index = await client.get('/admin/hold-notes').withInertia().loginAs(admin)
+    index.assertStatus(200)
+    const row = (index.inertiaProps.table as { rows: Array<Record<string, any>> }).rows[0]
+    assert.notInclude(row.actions, 'plain')
+    assert.notInclude(row.actions, 'reasoned')
+    assert.deepEqual(row.disabledActions, { reasoned: 'Only drafts can be deleted' })
+
+    const plain = await client
+      .post('/admin/hold-notes/actions/plain')
+      .withCsrfToken()
+      .loginAs(admin)
+      .json({ recordId: 1 })
+    plain.assertStatus(403)
+    plain.assertBodyContains({ message: 'Not authorized to plain on resource "hold-notes"' })
+
+    const reasoned = await client
+      .post('/admin/hold-notes/actions/reasoned')
+      .withCsrfToken()
+      .loginAs(admin)
+      .json({ recordId: 1 })
+    reasoned.assertStatus(403)
+    reasoned.assertBodyContains({ message: 'Only drafts can be deleted' })
+  })
+
+  test('an ApiSource row carries disabledActions for a denied tooltip action', async ({
+    client,
+    assert,
+  }) => {
+    const url = process.env.API_EXAMPLE_URL
+    if (!url) throw new Error('API_EXAMPLE_URL is not set')
+
+    dashkit.register([
+      defineResource({
+        name: 'catalog-holds',
+        nav: { hidden: true },
+        authorize: ({ ability, record }) => {
+          if (ability === 'retire' && record && (record as { name?: string }).name === 'Keyboard') {
+            return { allowed: false, message: 'Keyboards stay in the catalog' }
+          }
+          return true
+        },
+        source: new ApiSource(url),
+        transformer: (product) => ({ name: product.name }),
+        validator: vine.object({}),
+        form: () => [field.text('name')],
+        table: () => [column('name')],
+        actions: () => [
+          action('retire')
+            .label('Retire')
+            .authorizationTooltip()
+            .confirm({ heading: 'Retire?' })
+            .run(async () => ({ refresh: true })),
+        ],
+      }),
+    ])
+
+    const admin = await createAdmin()
+    const index = await client.get('/admin/catalog-holds').withInertia().loginAs(admin)
+    index.assertStatus(200)
+    const rows = (index.inertiaProps.table as { rows: Array<Record<string, any>> }).rows
+    const keyboard = rows.find((row) => row.values.name === 'Keyboard')
+    const kettle = rows.find((row) => row.values.name === 'Kettle')
+    assert.exists(keyboard)
+    assert.exists(kettle)
+    assert.notInclude(keyboard!.actions, 'retire')
+    assert.deepEqual(keyboard!.disabledActions, { retire: 'Keyboards stay in the catalog' })
+    assert.include(kettle!.actions, 'retire')
+    assert.notProperty(kettle, 'disabledActions')
   })
 })

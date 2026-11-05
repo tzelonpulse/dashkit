@@ -1,5 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import type { ResourceAbility } from '../authorization.ts'
+import type { AccessResult, ResourceAbility } from '../authorization.ts'
 import { ScopedSource } from '../data_source/scoped_source.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { humanize } from '../fields.ts'
@@ -27,6 +27,12 @@ export interface BuildRelationsOptions {
     ability: ResourceAbility,
     record?: unknown
   ) => Promise<boolean> | boolean
+  /** Same check as `can`, with the denial message. Handlers pass `accessFor`. */
+  access?: (
+    resource: ResourceDefinition<any>,
+    ability: ResourceAbility,
+    record?: unknown
+  ) => Promise<AccessResult> | AccessResult
   /** Passed through to the child table so `.visible()` / `.hidden()` see the request. */
   http?: HttpContext
 }
@@ -67,6 +73,7 @@ export async function buildRelations(
 
   const scoped = new ScopedSource(active.child.source, active.def.foreignKey, options.ownerId)
   const collection = `${options.ownerBase}/relations/${active.def.resource}`
+  const childAccess = options.access
   const table = await buildTable(active.child, {
     page: options.query.page,
     perPage: options.query.perPage,
@@ -75,6 +82,12 @@ export async function buildRelations(
     filters: options.query.filters,
     prefix: options.prefix,
     can: (ability, record) => options.can(active.child, ability, record),
+    ...(childAccess
+      ? {
+          access: async (ability: ResourceAbility, record?: unknown) =>
+            childAccess(active.child, ability, record),
+        }
+      : {}),
     http: options.http,
     source: scoped,
     urls: { index: collection, create: `${collection}/create` },

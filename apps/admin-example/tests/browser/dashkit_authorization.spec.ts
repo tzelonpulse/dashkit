@@ -95,10 +95,12 @@ test.group('Dashkit authorization (browser)', (group) => {
 
     await browserContext.loginAs(admin)
 
-    // published post: policy denies delete → the action button is gone
+    // published post: policy denies delete with a reason → the button stays, disabled
     const page = await visit(`/admin/posts/${published.id}/edit`)
     await page.getByRole('button', { name: 'Change author' }).waitFor()
-    assert.equal(await page.getByRole('button', { name: 'Delete', exact: true }).count(), 0)
+    const denied = page.getByRole('button', { name: 'Delete', exact: true })
+    await denied.waitFor()
+    assert.equal(await denied.getAttribute('aria-disabled'), 'true')
 
     // draft post: delete allowed → button present
     await page.goto(`http://localhost:${new URL(page.url()).port}/admin/posts/${draft.id}/edit`)
@@ -110,7 +112,7 @@ test.group('Dashkit authorization (browser)', (group) => {
     assert.equal(await page.getByRole('link', { name: 'New' }).count(), 0)
   })
 
-  test('published rows have no Delete; a draft row deletes', async ({
+  test('a published row disables Delete; a draft row deletes', async ({
     visit,
     browserContext,
     assert,
@@ -139,7 +141,9 @@ test.group('Dashkit authorization (browser)', (group) => {
 
     const publishedRow = page.getByRole('row', { name: /Published piece/ })
     const draftRow = page.getByRole('row', { name: /Draft piece/ })
-    assert.equal(await publishedRow.getByRole('button', { name: 'Delete', exact: true }).count(), 0)
+    const denied = publishedRow.getByRole('button', { name: 'Delete', exact: true })
+    await denied.waitFor()
+    assert.equal(await denied.getAttribute('aria-disabled'), 'true')
     await publishedRow.getByRole('link', { name: 'Edit', exact: true }).waitFor()
     await draftRow.getByRole('button', { name: 'Delete', exact: true }).waitFor()
 
@@ -178,7 +182,7 @@ test.group('Dashkit authorization (browser)', (group) => {
     await editable.getByRole('link', { name: 'Edit', exact: true }).waitFor()
   })
 
-  test('a 403 from a stale Delete toasts and refetches the table', async ({
+  test('a stale Delete toasts the policy message and refetches the row', async ({
     visit,
     browserContext,
     assert,
@@ -210,11 +214,50 @@ test.group('Dashkit authorization (browser)', (group) => {
     await row.getByRole('button', { name: 'Delete', exact: true }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
 
-    await page.getByText('Not authorized to delete on resource "posts"').waitFor()
-    await row.getByRole('button', { name: 'Delete', exact: true }).waitFor({ state: 'hidden' })
+    await page.getByText('Only drafts can be deleted').waitFor()
+    const denied = row.getByRole('button', { name: 'Delete', exact: true })
+    await denied.waitFor()
+    assert.equal(await denied.getAttribute('aria-disabled'), 'true')
     await page.getByRole('cell', { name: 'Flip me' }).waitFor()
     assert.equal(post.status, 'published')
     await post.refresh()
     assert.equal(post.status, 'published')
+  })
+
+  test('keyboard focus shows the policy message on a disabled Delete', async ({
+    visit,
+    browserContext,
+    assert,
+  }) => {
+    const admin = await User.create({
+      fullName: 'Admin',
+      email: 'admin@example.com',
+      password: 'secret-password',
+    })
+    await Post.create({
+      title: 'Published piece',
+      body: null,
+      status: 'published',
+      publishedAt: null,
+    })
+
+    await browserContext.loginAs(admin)
+    const page = await visit('/admin/posts')
+    const row = page.getByRole('row', { name: /Published piece/ })
+    const button = row.getByRole('button', { name: 'Delete', exact: true })
+    await button.waitFor()
+    await row.getByRole('link', { name: 'Edit', exact: true }).focus()
+    await page.keyboard.press('Tab')
+
+    const focused = row.locator(':focus')
+    await focused.waitFor()
+    assert.equal(await focused.getAttribute('aria-disabled'), 'true')
+    assert.equal((await focused.innerText()).trim(), 'Delete')
+    assert.equal(await button.getAttribute('aria-disabled'), 'true')
+    const tooltip = page.getByRole('tooltip', { name: 'Only drafts can be deleted' })
+    await tooltip.waitFor()
+    const describedBy = await button.getAttribute('aria-describedby')
+    assert.isNotNull(describedBy)
+    assert.equal(await tooltip.getAttribute('id'), describedBy)
   })
 })

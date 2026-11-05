@@ -29,7 +29,14 @@ export { field, repeater, section, FieldDef, RepeaterDef, humanize } from './fie
 export type { FieldType, FormDef, SectionDef, GetFn, VisiblePredicate } from './fields.ts'
 
 export { bouncerPolicy } from './authorization.ts'
-export type { AuthorizeContext, AuthorizeHook, CanFn, ResourceAbility } from './authorization.ts'
+export type {
+  AccessFn,
+  AccessResult,
+  AuthorizeContext,
+  AuthorizeHook,
+  CanFn,
+  ResourceAbility,
+} from './authorization.ts'
 
 export { defineResource } from './define_resource.ts'
 export type { NavConfig, ResourceConfig, ResourceDefinition } from './define_resource.ts'
