@@ -75,10 +75,16 @@ test.group('Dashkit comments resource (second resource smoke)', (group) => {
     })
     const approve = await client
       .post('/admin/comments/actions/approve')
+      .withInertia()
+      .header('Referer', '/admin/comments')
       .withCsrfToken()
       .loginAs(admin)
-      .json({ recordId: fresh.id })
+      .json({ recordId: fresh.id, context: 'table' })
     approve.assertStatus(200)
+    assert.equal(
+      (approve.inertiaProps as { flash?: { success?: string } }).flash?.success,
+      'Comment approved'
+    )
     await fresh.refresh()
     assert.equal(fresh.status, 'approved')
   })

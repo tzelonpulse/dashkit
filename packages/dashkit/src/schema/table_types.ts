@@ -204,7 +204,10 @@ export interface TableSchema {
      * is `TableRow.abilities`.
      */
     abilities: Record<string, boolean>
-    /** Row actions — confirm-style only (form actions need a record in scope) */
+    /**
+     * Row actions, built once per table. A form action carries
+     * `form: 'lazy'` and `formUrl` instead of filled nodes.
+     */
     actions: ActionSpec[]
     /** Actions operating on the row selection */
     bulkActions: ActionSpec[]

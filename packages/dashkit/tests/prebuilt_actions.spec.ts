@@ -74,7 +74,11 @@ async function run(
   input: Record<string, unknown>,
   prefix = '/admin'
 ) {
-  const state = { status: 0, body: undefined as unknown }
+  const state = {
+    status: 0,
+    location: '' as string,
+    flash: {} as { success?: string; error?: string },
+  }
   const registry = new DashkitRegistry()
   registry.prefix = prefix
   registry.register([resource])
@@ -86,26 +90,35 @@ async function run(
           return input[key]
         },
       },
+      session: {
+        flash(key: 'success' | 'error', value: string) {
+          state.flash[key] = value
+        },
+      },
       response: {
         forbidden(body: unknown) {
           state.status = 403
-          state.body = body
           return body
         },
         notFound(body: unknown) {
           state.status = 404
-          state.body = body
           return body
         },
         badRequest(body: unknown) {
           state.status = 400
-          state.body = body
           return body
         },
-        json(body: unknown) {
-          state.status = 200
-          state.body = body
-          return body
+        redirect() {
+          return {
+            toPath(path: string) {
+              state.status = 302
+              state.location = path
+            },
+            back() {
+              state.status = 302
+              state.location = 'back'
+            },
+          }
         },
       },
     } as unknown as HttpContext,
@@ -252,32 +265,37 @@ test.group('prebuilt delete actions', () => {
     })
     const state = await run(resource, 'delete', { recordId: 1, context: 'record' }, '/hq')
 
-    assert.equal(state.status, 200)
-    assert.deepEqual(state.body, {
-      redirect: '/hq/posts',
-      toast: { type: 'success', message: 'Post deleted' },
-    })
+    assert.equal(state.status, 302)
+    assert.equal(state.location, '/hq/posts')
+    assert.equal(state.flash.success, 'Post deleted')
     assert.deepEqual(deleted, [1])
   })
 
-  test('table context refreshes in place', async ({ assert }) => {
+  test('table context redirects back and flashes the singular', async ({ assert }) => {
     const { resource } = makeResource({ actions: () => [actions.delete()] })
     const state = await run(resource, 'delete', { recordId: 1, context: 'table' })
 
-    assert.deepEqual(state.body, {
-      refresh: true,
-      toast: { type: 'success', message: 'Post deleted' },
-    })
+    assert.equal(state.location, 'back')
+    assert.equal(state.flash.success, 'Post deleted')
   })
 
-  test('a record delete without context still redirects', async ({ assert }) => {
+  test('a custom action named delete redirects back from a record page', async ({ assert }) => {
+    const { resource } = makeResource({
+      actions: () => [action('delete').run(async () => {})],
+    })
+    const state = await run(resource, 'delete', { recordId: 1, context: 'record' })
+
+    assert.equal(state.location, 'back')
+  })
+
+  test('a record delete without context still redirects to the index', async ({ assert }) => {
     const { resource } = makeResource({ actions: () => [actions.delete()] })
     const state = await run(resource, 'delete', { recordId: 1 })
 
-    assert.deepEqual((state.body as { redirect?: string }).redirect, '/admin/posts')
+    assert.equal(state.location, '/admin/posts')
   })
 
-  test('a bulk delete without context refreshes', async ({ assert }) => {
+  test('a bulk delete without context redirects back', async ({ assert }) => {
     const { resource } = makeResource({
       rows: [
         { id: 1, title: 'A' },
@@ -287,8 +305,8 @@ test.group('prebuilt delete actions', () => {
     })
     const state = await run(resource, 'bulkDelete', { recordIds: [1, 2] })
 
-    assert.equal((state.body as { refresh?: boolean }).refresh, true)
-    assert.equal((state.body as { toast: { message: string } }).toast.message, '2 posts deleted')
+    assert.equal(state.location, 'back')
+    assert.equal(state.flash.success, '2 posts deleted')
   })
 
   test('bulk delete toasts the skipped count from the context', async ({ assert }) => {
@@ -309,26 +327,16 @@ test.group('prebuilt delete actions', () => {
     })
     const state = await run(resource, 'bulkDelete', { recordIds: [1, 2, 3], context: 'table' })
 
-    assert.equal(state.status, 200)
+    assert.equal(state.location, 'back')
     assert.deepEqual(deleted, [1, 2])
-    assert.deepEqual(state.body, {
-      refresh: true,
-      toast: { type: 'success', message: '2 posts deleted, 1 skipped' },
-    })
-  })
-
-  test('a single delete toasts the capitalized singular', async ({ assert }) => {
-    const { resource } = makeResource({ actions: () => [actions.delete()] })
-    const state = await run(resource, 'delete', { recordId: 1, context: 'record' })
-
-    assert.equal((state.body as { toast: { message: string } }).toast.message, 'Post deleted')
+    assert.equal(state.flash.success, '2 posts deleted, 1 skipped')
   })
 
   test('a bulk delete of one record uses the lowercase singular', async ({ assert }) => {
     const { resource } = makeResource({ actions: () => [actions.bulkDelete()] })
     const state = await run(resource, 'bulkDelete', { recordIds: [1] })
 
-    assert.equal((state.body as { toast: { message: string } }).toast.message, '1 post deleted')
+    assert.equal(state.flash.success, '1 post deleted')
   })
 
   test('successNotification replaces the default toast', async ({ assert }) => {
@@ -337,7 +345,7 @@ test.group('prebuilt delete actions', () => {
     })
     const state = await run(resource, 'delete', { recordId: 1, context: 'record' })
 
-    assert.equal((state.body as { toast: { message: string } }).toast.message, 'Removed')
+    assert.equal(state.flash.success, 'Removed')
   })
 
   test('a successNotification function sees skipped and the resource labels', async ({
@@ -357,8 +365,7 @@ test.group('prebuilt delete actions', () => {
     })
     const state = await run(resource, 'bulkDelete', { recordIds: [1, 2] })
 
-    assert.equal((state.body as { toast: { message: string } }).toast.message, '1 posts skipped')
-    assert.equal((state.body as { skipped: number }).skipped, 1)
+    assert.equal(state.flash.success, '1 posts skipped')
   })
 
   test('before and after wrap a hand-written action', async ({ assert }) => {
@@ -380,7 +387,7 @@ test.group('prebuilt delete actions', () => {
 
     const state = await run(resource, 'x', { recordId: 1 })
 
-    assert.equal(state.status, 200)
+    assert.equal(state.location, 'back')
     assert.deepEqual(order, ['before', 'run', 'after'])
   })
 
@@ -425,12 +432,12 @@ test.group('prebuilt delete actions', () => {
 
     const state = await run(resource, 'bulkDelete', { recordIds: [1, 2], context: 'table' })
 
-    assert.equal(state.status, 200)
+    assert.equal(state.location, 'back')
     assert.deepEqual(order, ['before', 'delete 1', 'delete 2', 'after'])
     assert.deepEqual(deleted, [1, 2])
   })
 
-  test('cancel() deletes nothing, skips after, and returns an error toast', async ({ assert }) => {
+  test('cancel() deletes nothing, skips after, and flashes an error', async ({ assert }) => {
     const order: string[] = []
     const deleted: Array<string | number> = []
     const { resource } = makeResource({
@@ -449,19 +456,20 @@ test.group('prebuilt delete actions', () => {
     })
     const state = await run(resource, 'delete', { recordId: 1, context: 'record' })
 
-    assert.equal(state.status, 200)
-    assert.deepEqual(state.body, { toast: { type: 'error', message: 'Keep it' } })
+    assert.equal(state.location, 'back')
+    assert.equal(state.flash.error, 'Keep it')
     assert.deepEqual(deleted, [])
     assert.deepEqual(order, ['before'])
   })
 
-  test('cancel() without a message uses a generic error toast', async ({ assert }) => {
+  test('cancel() without a message flashes a generic error', async ({ assert }) => {
     const { resource } = makeResource({
       actions: () => [actions.delete().before((ctx) => ctx.cancel())],
     })
     const state = await run(resource, 'delete', { recordId: 1 })
 
-    assert.deepEqual(state.body, { toast: { type: 'error', message: 'Action cancelled' } })
+    assert.equal(state.flash.error, 'Action cancelled')
+    assert.equal(state.location, 'back')
   })
 
   test('a throw in before is not turned into a cancel', async ({ assert }) => {

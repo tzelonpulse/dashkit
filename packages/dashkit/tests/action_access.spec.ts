@@ -243,25 +243,7 @@ test.group('resolveActionAccess', () => {
       const onForm = form.meta.actions.some((spec) => spec.name === 'publish')
       const onRow = table.rows.find((row) => row.id === record.id)!.actions.includes('publish')
 
-      const state = { status: 0 }
-      const response = {
-        forbidden(body: unknown) {
-          state.status = 403
-          return body
-        },
-        notFound() {
-          state.status = 404
-          return this
-        },
-        badRequest() {
-          state.status = 400
-          return this
-        },
-        json() {
-          state.status = 200
-          return this
-        },
-      }
+      const state = { status: 0, flash: '' }
       await handleAction(
         {
           params: { resource: 'posts', name: 'publish' },
@@ -270,7 +252,31 @@ test.group('resolveActionAccess', () => {
               return key === 'recordId' ? record.id : undefined
             },
           },
-          response,
+          session: {
+            flash(key: string) {
+              state.flash = key
+            },
+          },
+          response: {
+            notFound() {
+              state.status = 404
+              return this
+            },
+            badRequest() {
+              state.status = 400
+              return this
+            },
+            redirect() {
+              return {
+                toPath() {
+                  state.status = 200
+                },
+                back() {
+                  state.status = state.flash === 'error' ? 403 : 200
+                },
+              }
+            },
+          },
         } as unknown as HttpContext,
         registry
       )
@@ -556,12 +562,12 @@ test.group('resolveActionAccess', () => {
               return key === 'recordId' ? record.id : undefined
             },
           },
-          response: {
-            forbidden(body: { message: string }) {
-              state.status = 403
-              state.message = body.message
-              return body
+          session: {
+            flash(key: string, value: string) {
+              if (key === 'error') state.message = value
             },
+          },
+          response: {
             notFound() {
               state.status = 404
               return this
@@ -570,9 +576,15 @@ test.group('resolveActionAccess', () => {
               state.status = 400
               return this
             },
-            json() {
-              state.status = 200
-              return this
+            redirect() {
+              return {
+                toPath() {
+                  state.status = 200
+                },
+                back() {
+                  state.status = state.message ? 403 : 200
+                },
+              }
             },
           },
         } as unknown as HttpContext,
@@ -674,7 +686,8 @@ test.group('resolveActionAccess', () => {
     assert.equal(fills, 1)
     const allowedForm = allowed.meta.actions[0].form
     assert.isArray(allowedForm)
-    const filled = allowedForm?.[0]
+    if (!Array.isArray(allowedForm)) return
+    const filled = allowedForm[0]
     assert.equal(filled && 'value' in filled ? filled.value : undefined, 'from the record')
     assert.deepEqual(allowed.meta.actions[0].confirm, { heading: 'Annotate?' })
   })

@@ -70,7 +70,7 @@ Requires `@adonisjs/bouncer` configured in the host app (`node ace add @adonisjs
 - `update` denied per record → Save disabled on that record's form. A delete action is hidden, or disabled with a tooltip when it opted in.
 - Index rows carry their own `abilities` (`view`, `update`, `delete`) and `actions` (the row-action names that row may run). View, Edit, and each row action render only when that row allows them. `TableSchema.meta.abilities.update` / `delete` stay table-level: "may be allowed for some rows", not "every row".
 - Unauthorized actions are filtered out of the schema. The default is still hidden. A record action that calls `.authorizationTooltip()` stays visible but disabled, with the policy message as the tooltip (`disabledActions`). A denial without a message stays hidden, tooltip or not. Header actions (no record) and bulk actions stay hidden in this slice.
-- A sneaky direct request still gets a 403, surfaced as an error toast. The body is `{ message }`. When the policy denied with a message, that text replaces `Not authorized to …`, whether or not the action opted into the tooltip. A 403 from a row action also re-fetches the table, so a permission that went stale between render and click disappears.
+- A sneaky direct request still gets a 403, surfaced as an error toast. The body is `{ message }`. When the policy denied with a message, that text replaces `Not authorized to …`, whether or not the action opted into the tooltip. A denied row action flashes `error` and redirects back, so the layout toasts the policy message and the page reloads. A 403 or 404 while loading a row's modal form shows a fixed toast, closes the modal, and re-fetches the table.
 
 ## `.visible()` and `.hidden()`
 
@@ -112,7 +112,7 @@ anything else                             → hidden
 
 Header actions (`record` null) and `.bulk()` actions never return `disabled`. `disabledActions` is omitted when empty, on the row and on the record page. On a row, `actions` is only the allowed names. On a record page, `meta.actions` still includes a disabled action's spec so the button can render, and `meta.disabledActions` carries the message.
 
-A hidden or disabled action is a 403 from `POST …/actions/:name`, so it cannot be called directly. The `{ message }` body uses the policy text when the denial had one. Relation tables on an edit page use the child resource's hook for every ability. On a view page the table is read-only: `view` still comes from `can('view', row)`, and `update`, `delete`, and `actions` are forced off (`false` / `[]`) with no `disabledActions`.
+A hidden or disabled action flashes `error` and redirects back from `POST …/actions/:name`, so it cannot be called directly. The flash uses the policy text when the denial had one. The form GET still returns that text as a JSON 403. Relation tables on an edit page use the child resource's hook for every ability. On a view page the table is read-only: `view` still comes from `can('view', row)`, and `update`, `delete`, and `actions` are forced off (`false` / `[]`) with no `disabledActions`.
 
 ## Cost
 
@@ -122,7 +122,7 @@ If a policy reads a relation (`post.authorId` → a team), preload it in the res
 
 ## Bulk actions
 
-Per-record: each selected record is checked individually; unauthorized ones are **skipped** (`ActionContext.skipped`; the JSON `skipped` count becomes an info toast, except when a prebuilt delete's default toast already names the skip). A fully-denied selection is 403. Handlers receive only authorized records.
+Per-record: each selected record is checked individually; unauthorized ones are **skipped** (`ActionContext.skipped`). The success flash is the toast. Prebuilt delete includes the skipped count in that message. A fully-denied selection, and an empty selection, flash `error` and redirect back. Handlers receive only authorized records.
 
 ## Notes
 

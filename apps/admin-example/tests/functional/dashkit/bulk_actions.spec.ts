@@ -31,16 +31,18 @@ test.group('Dashkit bulk actions', (group) => {
 
     const response = await client
       .post('/admin/posts/actions/bulkDelete')
+      .withInertia()
+      .header('Referer', '/admin/posts')
       .withCsrfToken()
       .loginAs(admin)
-      .json({ recordIds: [draftA.id, draftB.id, published.id] })
+      .json({ recordIds: [draftA.id, draftB.id, published.id], context: 'table' })
 
     response.assertStatus(200)
-    response.assertBodyContains({
-      refresh: true,
-      toast: { type: 'success', message: '2 posts deleted, 1 skipped' },
-    })
-    assert.notProperty(response.body(), 'skipped')
+    assert.equal(
+      (response.inertiaProps as { flash?: { success?: string } }).flash?.success,
+      '2 posts deleted, 1 skipped'
+    )
+    assert.include(String(response.body().url), '/admin/posts')
 
     assert.isNull(await Post.find(draftA.id))
     assert.isNull(await Post.find(draftB.id))
@@ -58,11 +60,17 @@ test.group('Dashkit bulk actions', (group) => {
 
     const response = await client
       .post('/admin/posts/actions/bulkDelete')
+      .withInertia()
+      .header('Referer', '/admin/posts')
       .withCsrfToken()
       .loginAs(admin)
-      .json({ recordIds: [published.id] })
+      .json({ recordIds: [published.id], context: 'table' })
 
-    response.assertStatus(403)
+    response.assertStatus(200)
+    assert.equal(
+      (response.inertiaProps as { flash?: { error?: string } }).flash?.error,
+      'Not authorized to delete any of the selected records'
+    )
     assert.isNotNull(await Post.find(published.id))
   })
 
@@ -79,19 +87,26 @@ test.group('Dashkit bulk actions', (group) => {
     assert.isTrue(meta.bulkActions[0].bulk)
     assert.deepEqual(
       meta.actions.map((spec: any) => spec.name),
-      ['delete']
+      ['delete', 'changeAuthor']
     )
   })
 
-  test('empty recordIds is a 400', async ({ client }) => {
+  test('an empty bulk selection flashes an error and redirects back', async ({ client, assert }) => {
     const admin = await createAdmin()
 
     const response = await client
       .post('/admin/posts/actions/bulkDelete')
+      .withInertia()
+      .header('Referer', '/admin/posts')
       .withCsrfToken()
       .loginAs(admin)
-      .json({ recordIds: [] })
+      .json({ recordIds: [], context: 'table' })
 
-    response.assertStatus(400)
+    response.assertStatus(200)
+    assert.include(String(response.body().url), '/admin/posts')
+    assert.equal(
+      (response.inertiaProps as { flash?: { error?: string } }).flash?.error,
+      'Bulk action requires recordIds'
+    )
   })
 })

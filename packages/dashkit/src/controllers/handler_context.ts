@@ -21,9 +21,18 @@ export function inertiaOf(ctx: HttpContext): InertiaLike {
  * session-less host just gets no flash.
  */
 export function flashSuccess(ctx: HttpContext, message: string) {
-  const session = (ctx as HttpContext & { session?: { flash(key: string, value: string): void } })
+  flash(ctx, 'success', message)
+}
+
+/** Error toast via the same session flash the layout reads. */
+export function flashError(ctx: HttpContext, message: string) {
+  flash(ctx, 'error', message)
+}
+
+function flash(ctx: HttpContext, key: 'success' | 'error', message: string) {
+  const session = (ctx as HttpContext & { session?: { flash(name: string, value: string): void } })
     .session
-  session?.flash('success', message)
+  session?.flash(key, message)
 }
 
 /**

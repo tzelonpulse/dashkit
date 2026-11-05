@@ -22,7 +22,7 @@ import {
 } from '../actions.ts'
 import { resolveActionAccess, type ActionAccessContext } from '../schema/action_access.ts'
 import type { DashkitRegistry } from '../registry.ts'
-import { buildForm } from '../schema/builder.ts'
+import { buildActionForm, buildForm } from '../schema/builder.ts'
 import { buildTable } from '../schema/table_builder.ts'
 import type { UploadService } from '../uploads/upload_service.ts'
 import {
@@ -30,6 +30,7 @@ import {
   canFor,
   denialMessage,
   ensureAuthorized,
+  flashError,
   flashSuccess,
   formInputFromQuery,
   inertiaOf,
@@ -93,16 +94,20 @@ export async function handleFile(ctx: HttpContext, uploads: UploadService) {
   return ctx.response.download(path)
 }
 
+type ActionGate =
+  | { ok: true; record: unknown; records?: unknown[]; skipped: number }
+  | { ok: false; status: 400 | 403 | 404; message: string }
+
 /**
- * Load the records an action may run on. Sends 400/403/404 and returns
- * undefined when the request stops. Anything other than `allowed` is a 403;
- * a disabled action's tooltip does not make the call succeed.
+ * Load the records an action may run on. Does not write the response.
+ * Anything other than `allowed` is a 403; a disabled action's tooltip
+ * does not make the call succeed.
  */
 async function prepareActionRun(
   ctx: HttpContext,
   resource: ResourceDefinition<any>,
   definition: ActionDef<any>
-): Promise<{ record: unknown; records?: unknown[]; skipped: number } | undefined> {
+): Promise<ActionGate> {
   const ability = definition.abilityName ?? definition.name
   const can = canFor(resource, ctx)
   const access = accessFor(resource, ctx)
@@ -115,20 +120,23 @@ async function prepareActionRun(
   const recordId = ctx.request.input('recordId')
   const record = recordId ? await resource.source.find(recordId) : null
   if (recordId && !record) {
-    ctx.response.notFound({
+    return {
+      ok: false,
+      status: 404,
       message: `Resource "${resource.name}" with id "${recordId}" not found`,
-    })
-    return
+    }
   }
 
   const decision = await resolveActionAccess(definition, record, gate)
-  if (decision.state === 'allowed') return { record, skipped: 0 }
+  if (decision.state === 'allowed') return { ok: true, record, skipped: 0 }
 
   const fallback = `Not authorized to ${ability} on resource "${resource.name}"`
   const result = await access(ability, record ?? undefined)
-  ctx.response.forbidden({
+  return {
+    ok: false,
+    status: 403,
     message: decision.state === 'disabled' ? decision.message : denialMessage(result, fallback),
-  })
+  }
 }
 
 async function prepareBulkRun(
@@ -137,11 +145,10 @@ async function prepareBulkRun(
   definition: ActionDef<any>,
   ability: string,
   gate: ActionAccessContext
-): Promise<{ record: null; records: unknown[]; skipped: number } | undefined> {
+): Promise<ActionGate> {
   const recordIds = (ctx.request.input('recordIds') ?? []) as Array<string | number>
   if (!Array.isArray(recordIds) || recordIds.length === 0) {
-    ctx.response.badRequest({ message: 'Bulk action requires recordIds' })
-    return
+    return { ok: false, status: 400, message: 'Bulk action requires recordIds' }
   }
 
   // Unauthorized records are skipped. Bulk stays allowed-only.
@@ -156,20 +163,28 @@ async function prepareBulkRun(
   }
 
   if (records.length === 0) {
-    ctx.response.forbidden({
+    return {
+      ok: false,
+      status: 403,
       message: `Not authorized to ${ability} any of the selected records`,
-    })
-    return
+    }
   }
 
-  return { record: null, records, skipped }
+  return { ok: true, record: null, records, skipped }
+}
+
+/** JSON statuses for the form GET. The POST action flashes 403 and 404 instead. */
+function sendGate(ctx: HttpContext, gate: Extract<ActionGate, { ok: false }>) {
+  if (gate.status === 400) return ctx.response.badRequest({ message: gate.message })
+  if (gate.status === 404) return ctx.response.notFound({ message: gate.message })
+  return ctx.response.forbidden({ message: gate.message })
 }
 
 /**
- * POST :prefix/:resource/actions/:name — body { recordId?, ...formFields }.
- * The action's own VineJS validator is the authority for form input (vine
- * strips unknown keys, so recordId never leaks into data). The response is
- * JSON ActionResult, not a redirect — the client interprets it (§9.5).
+ * POST :prefix/:resource/actions/:name — an Inertia endpoint.
+ * Authorize first, then Vine. A validation failure is Adonis's own
+ * redirect: errors land in the session and the Inertia error bag.
+ * Success, denial, cancel, and an unknown record flash a toast and redirect.
  */
 export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) {
   const resource = registry.get(ctx.params.resource)
@@ -181,16 +196,21 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
     })
   }
 
+  const prepared = await prepareActionRun(ctx, resource, definition)
+  if (!prepared.ok) {
+    flashError(ctx, prepared.message)
+    return ctx.response.redirect().back()
+  }
+  const { record, records, skipped } = prepared
+
+  // Vine throws on failure. The session middleware flashes the errors
+  // and redirects back. Do not catch that exception.
   const data = definition.validatorRef
     ? ((await ctx.request.validateUsing(definition.validatorRef as any)) as Record<
         string,
         unknown
       >)
     : {}
-
-  const prepared = await prepareActionRun(ctx, resource, definition)
-  if (!prepared) return
-  const { record, records, skipped } = prepared
 
   let collectedToast: ToastSpec | undefined
   const notify = {
@@ -199,6 +219,7 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
     error: (message: string) => (collectedToast = { type: 'error', message }),
   }
 
+  const indexUrl = `${trimSlash(registry.prefix)}/${resource.name}`
   const actionContext: ActionContext<any> = {
     record,
     records,
@@ -211,7 +232,7 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
       name: resource.name,
       labels: resourceLabels(resource),
       idKey: resource.idKey,
-      indexUrl: `${trimSlash(registry.prefix)}/${resource.name}`,
+      indexUrl,
     },
     cancel: cancelAction,
   }
@@ -221,15 +242,20 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
     result = await runHandler(definition, actionContext)
   } catch (error) {
     if (!isActionCancelled(error)) throw error
-    return ctx.response.json({ toast: { type: 'error', message: error.message } })
+    flashError(ctx, error.message)
+    return ctx.response.redirect().back()
   }
 
   const toast = result.toast ?? collectedToast ?? successToast(definition, actionContext)
-  return ctx.response.json({
-    ...result,
-    ...(toast ? { toast } : {}),
-    ...(includeSkipped(definition, result, collectedToast, skipped) ? { skipped } : {}),
-  })
+  if (toast?.type === 'error') flashError(ctx, toast.message)
+  else if (toast) flashSuccess(ctx, toast.message)
+
+  // Opt-in: a record-page run leaves the page that showed the record.
+  // A table post still returns to the page that posted.
+  if (definition.redirectsToIndexFromRecord && ctx.request.input('context') !== 'table') {
+    return ctx.response.redirect().toPath(indexUrl)
+  }
+  return ctx.response.redirect().back()
 }
 
 /**
@@ -250,19 +276,36 @@ async function runHandler(
 }
 
 /**
- * The prebuilt default toast already names how many were skipped, so the
- * response leaves `skipped` off and the client does not add the generic
- * info toast. A custom toast, or a hand-written action, still gets the count.
+ * GET :prefix/:resource/actions/:name/form?recordId=
+ * The same nodes the record page embeds, for one row's modal.
+ * Registered beside the POST action route, before any `/:id` route.
  */
-function includeSkipped(
-  definition: ActionDef<any>,
-  result: ActionResult,
-  collectedToast: ToastSpec | undefined,
-  skipped: number
-): boolean {
-  if (skipped <= 0) return false
-  if (result.toast || collectedToast) return true
-  return definition.successText !== undefined || !definition.defaultSuccess
+export async function handleActionForm(ctx: HttpContext, registry: DashkitRegistry) {
+  const resource = registry.get(ctx.params.resource)
+  const definition = resource.actions?.().find((def) => def.name === ctx.params.name)
+
+  if (!definition?.handler) {
+    return ctx.response.notFound({
+      message: `Unknown action "${ctx.params.name}" on resource "${resource.name}"`,
+    })
+  }
+
+  if (!definition.formDefs || definition.isBulk) {
+    return ctx.response.badRequest({
+      message: `Action "${definition.name}" on resource "${resource.name}" has no form`,
+    })
+  }
+
+  const prepared = await prepareActionRun(ctx, resource, definition)
+  if (!prepared.ok) return sendGate(ctx, prepared)
+  if (!prepared.record) {
+    return ctx.response.badRequest({ message: 'Form action requires recordId' })
+  }
+
+  const prefix = trimSlash(registry.prefix)
+  const base = `${prefix}/${resource.name}`
+  const form = await buildActionForm(definition, prepared.record, resource.source, base, prefix)
+  return ctx.response.json({ form })
 }
 
 function trimSlash(prefix: string): string {

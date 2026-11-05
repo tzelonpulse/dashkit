@@ -14,7 +14,10 @@ interface ActionBarProps {
   disabledActions?: Record<string, string>
 }
 
-/** A denied button only needs the chrome. Confirm and form stay off the spec. */
+/**
+ * A denied button only needs the chrome. Confirm, form nodes, and `formUrl`
+ * stay off the spec, so a disabled row never fetches a modal.
+ */
 function bareSpec(action: ActionSpec): ActionSpec {
   return { name: action.name, label: action.label, color: action.color, url: action.url }
 }

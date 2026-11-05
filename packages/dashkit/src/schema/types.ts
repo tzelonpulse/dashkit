@@ -155,8 +155,14 @@ export interface ActionSpec {
    */
   url: string
   confirm?: ConfirmSpec
-  /** Modal form nodes, built with fill() values when a record is in scope */
-  form?: SchemaNode[]
+  /**
+   * Modal form. Eager `SchemaNode[]` on a record page, where `fill()` has
+   * already run. `'lazy'` on a table row: the nodes are not in the table
+   * payload. Fetch `formUrl` with `?recordId=` when the modal opens.
+   */
+  form?: SchemaNode[] | 'lazy'
+  /** Set only when `form` is `'lazy'`. The client never builds this URL. */
+  formUrl?: string
   /** Bulk actions POST { recordIds } instead of { recordId } */
   bulk?: boolean
 }

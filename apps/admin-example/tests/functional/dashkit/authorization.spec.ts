@@ -48,22 +48,33 @@ test.group('Dashkit authorization', (group) => {
 
     const denied = await client
       .post('/admin/posts/actions/delete')
+      .withInertia()
+      .header('Referer', '/admin/posts')
       .withCsrfToken()
       .loginAs(admin)
-      .json({ recordId: published.id })
+      .json({ recordId: published.id, context: 'table' })
 
-    denied.assertStatus(403)
-    denied.assertBodyContains({ message: 'Only drafts can be deleted' })
+    denied.assertStatus(200)
+    assert.equal(
+      (denied.inertiaProps as { flash?: { error?: string } }).flash?.error,
+      'Only drafts can be deleted'
+    )
     assert.isNotNull(await Post.find(published.id))
 
     const draft = await createPost('draft')
     const allowed = await client
       .post('/admin/posts/actions/delete')
+      .withInertia()
+      .header('Referer', '/admin/posts')
       .withCsrfToken()
       .loginAs(admin)
-      .json({ recordId: draft.id })
+      .json({ recordId: draft.id, context: 'table' })
 
     allowed.assertStatus(200)
+    assert.equal(
+      (allowed.inertiaProps as { flash?: { success?: string } }).flash?.success,
+      'Post deleted'
+    )
     assert.isNull(await Post.find(draft.id))
   })
 
@@ -275,18 +286,27 @@ test.group('Dashkit authorization', (group) => {
 
     const denied = await client
       .post('/admin/visibility-notes/actions/publish')
+      .withInertia()
+      .header('Referer', '/admin/visibility-notes')
       .withCsrfToken()
       .loginAs(admin)
-      .json({ recordId: 2 })
-    denied.assertStatus(403)
+      .json({ recordId: 2, context: 'table' })
+    denied.assertStatus(200)
+    assert.equal(
+      (denied.inertiaProps as { flash?: { error?: string } }).flash?.error,
+      'Not authorized to publish on resource "visibility-notes"'
+    )
     assert.equal(notes[1].status, 'published')
 
     const allowed = await client
       .post('/admin/visibility-notes/actions/publish')
+      .withInertia()
+      .header('Referer', '/admin/visibility-notes')
       .withCsrfToken()
       .loginAs(admin)
-      .json({ recordId: 1 })
+      .json({ recordId: 1, context: 'table' })
     allowed.assertStatus(200)
+    assert.include(String(allowed.body().url), '/admin/visibility-notes')
   })
 
   test('DELETE of a published post returns the policy message', async ({ client, assert }) => {
@@ -377,19 +397,29 @@ test.group('Dashkit authorization', (group) => {
 
     const plain = await client
       .post('/admin/hold-notes/actions/plain')
+      .withInertia()
+      .header('Referer', '/admin/hold-notes')
       .withCsrfToken()
       .loginAs(admin)
-      .json({ recordId: 1 })
-    plain.assertStatus(403)
-    plain.assertBodyContains({ message: 'Not authorized to plain on resource "hold-notes"' })
+      .json({ recordId: 1, context: 'table' })
+    plain.assertStatus(200)
+    assert.equal(
+      (plain.inertiaProps as { flash?: { error?: string } }).flash?.error,
+      'Not authorized to plain on resource "hold-notes"'
+    )
 
     const reasoned = await client
       .post('/admin/hold-notes/actions/reasoned')
+      .withInertia()
+      .header('Referer', '/admin/hold-notes')
       .withCsrfToken()
       .loginAs(admin)
-      .json({ recordId: 1 })
-    reasoned.assertStatus(403)
-    reasoned.assertBodyContains({ message: 'Only drafts can be deleted' })
+      .json({ recordId: 1, context: 'table' })
+    reasoned.assertStatus(200)
+    assert.equal(
+      (reasoned.inertiaProps as { flash?: { error?: string } }).flash?.error,
+      'Only drafts can be deleted'
+    )
   })
 
   test('an ApiSource row carries disabledActions for a denied tooltip action', async ({

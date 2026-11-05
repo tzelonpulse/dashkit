@@ -107,6 +107,12 @@ export class ActionDef<T = any> {
   tooltipOnDenial = false
   /** Set by a prebuilt factory. `.run()` throws so the built-in handler stays. */
   handlerLocked = false
+  /**
+   * From a record page, redirect to the resource index instead of back.
+   * Set by `actions.delete()`. A custom action named `delete` does not
+   * get this, and another action can opt in.
+   */
+  redirectsToIndexFromRecord = false
   /** Merged over `defaultConfirm` when the action has one, otherwise the confirm itself. */
   confirmOverride?: Partial<ConfirmSpec>
   /** Copy that needs the resource labels. Resolved in `buildActionSpec`. */
@@ -158,6 +164,16 @@ export class ActionDef<T = any> {
   /** Operates on a selection: handler receives records (recordIds[] in the body) */
   bulk(): this {
     this.isBulk = true
+    return this
+  }
+
+  /**
+   * After a successful run from a record page, redirect to the resource
+   * index. A table post still redirects back.
+   */
+  // fallow-ignore-next-line unused-class-member -- public fluent method; actions.delete() calls it
+  redirectToIndexFromRecord(): this {
+    this.redirectsToIndexFromRecord = true
     return this
   }
 

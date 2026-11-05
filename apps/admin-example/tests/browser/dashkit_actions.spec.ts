@@ -45,9 +45,10 @@ test.group('Dashkit actions (browser)', (group) => {
     await picker.getByRole('option', { name: 'Jordan Vaz' }).click()
     await dialog.getByRole('button', { name: 'Change author' }).click()
 
-    // handler ran: toast + refresh; record updated
+    // handler ran: toast, and the edit form shows the new author without another reload
     await page.getByText('Author updated').waitFor()
-    await page.waitForLoadState('networkidle')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.locator('#authorId').filter({ hasText: 'Jordan Vaz' }).waitFor()
     await post.refresh()
     assert.equal(post.authorId, jordan.id)
 

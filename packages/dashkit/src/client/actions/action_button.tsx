@@ -1,6 +1,7 @@
-import { router, useHttp } from '@inertiajs/react'
-import { useState } from 'react'
+import { router, useForm, useHttp } from '@inertiajs/react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { beginOpen, closeOpen, initialOpenForm, isCurrentOpen, type OpenForm } from './lazy_form'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,64 +32,57 @@ interface ActionButtonProps {
   /** for bulk actions — POSTs { recordIds } instead of { recordId } */
   recordIds?: Array<string | number>
   /**
-   * Where the button is. The prebuilt delete redirects from a record page
-   * and refreshes a table, including an embedded relation table.
+   * Where the button is. A record-page delete redirects to the index.
+   * Every other action redirects back to the page that posted.
    */
   context: 'record' | 'table'
   /** called after a successful run (e.g. clear the table selection) */
   onDone?: () => void
-  /** Table refresh. Embedded tables reload only themselves. */
+  /** Table refresh after the redirect. Embedded tables reload only themselves. */
   onRefresh?: () => void | Promise<void>
-  /** 403 on a row action — the table permissions are stale */
+  /** 403 or 404 while loading a lazy form — the table permissions are stale */
   onForbidden?: () => void | Promise<void>
   /** Policy denial message. The button stays focusable and does not run. */
   disabledReason?: string
 }
 
-function actionBody({ action, recordId, recordIds, context }: ActionButtonProps): Record<string, any> {
-  return action.bulk ? { recordIds, context } : { recordId, context }
+function actionData(props: ActionButtonProps): Record<string, any> {
+  return props.action.bulk
+    ? { recordIds: props.recordIds, context: props.context }
+    : { recordId: props.recordId, context: props.context }
 }
 
-interface ActionResultPayload {
-  refresh?: boolean
-  redirect?: string
-  download?: string
-  toast?: { type: 'success' | 'info' | 'error'; message: string }
-  /** bulk: records skipped by per-record authorization */
-  skipped?: number
-}
-
-function applyActionResult(
-  result: ActionResultPayload | null,
-  onRefresh?: () => void | Promise<void>
+/**
+ * Tables pass `onRefresh` and only need the toast and field errors; the
+ * table reloads itself. A record page has no refresh callback, so the
+ * visit replaces the page. `preserveState: 'errors'` keeps a modal open
+ * when Vine flashed field errors and remounts the page on success, because
+ * `router.post` would otherwise keep the old form values.
+ */
+function actionVisit(
+  props: Pick<ActionButtonProps, 'onDone' | 'onRefresh'>,
+  hooks?: { beforeSuccess?: () => void; onFinish?: () => void }
 ) {
-  if (!result) return
-
-  function showToast() {
-    // The skip notice is raised first so the action's own toast is the
-    // front of the sonner stack. A prebuilt delete already names the
-    // skipped count; the info line stays for actions that do not.
-    if (result?.skipped) toast.info(`${result.skipped} record(s) skipped (not authorized)`)
-    if (result?.toast) toast[result.toast.type](result.toast.message)
-  }
-
-  if (result.download) window.location.href = result.download
-
-  if (result.redirect) {
-    // Fire the toast only after the visit settles — layouts commonly dismiss
-    // toasts on URL change, which would eat a toast shown before navigating.
-    router.visit(result.redirect, { onFinish: () => setTimeout(showToast, 0) })
-  } else {
-    showToast()
-    if (result.refresh) {
-      if (onRefresh) void onRefresh()
-      else router.reload()
-    }
+  return {
+    preserveScroll: true,
+    ...(props.onRefresh
+      ? { only: ['errors', 'flash'], preserveState: true }
+      : { preserveState: 'errors' as const }),
+    onSuccess: () => {
+      hooks?.beforeSuccess?.()
+      props.onDone?.()
+      if (props.onRefresh) void props.onRefresh()
+    },
+    onFinish: hooks?.onFinish,
   }
 }
 
-function collectFormValues(nodes: SchemaNode[]): Record<string, any> {
-  const values: Record<string, any> = {}
+function postAction(props: ActionButtonProps, onFinish?: () => void) {
+  router.post(props.action.url, actionData(props), actionVisit(props, { onFinish }))
+}
+
+function collectFormValues(nodes: SchemaNode[]): Record<string, unknown> {
+  const values: Record<string, unknown> = {}
   for (const node of nodes) {
     if ('children' in node) Object.assign(values, collectFormValues(node.children))
     else values[node.key] = node.value
@@ -96,74 +90,17 @@ function collectFormValues(nodes: SchemaNode[]): Record<string, any> {
   return values
 }
 
-/** Adonis/Vine 422 payload → { field: message } */
-function mapValidationErrors(error: unknown): Record<string, string> | null {
-  const payload = (error as { response?: { status?: number; data?: any } })?.response
-  if (payload?.status !== 422) return null
-  const entries = payload.data?.errors
-  if (!Array.isArray(entries)) return {}
-  return Object.fromEntries(entries.map((entry: any) => [entry.field, entry.message]))
-}
-
 function variantFor(action: ActionSpec) {
   return action.color === 'danger' ? ('destructive' as const) : ('outline' as const)
 }
 
-/**
- * Inertia's HttpResponseError carries `response.data` as a JSON string.
- * A 403 on a row action reloads the table first, then toasts, so a host
- * that dismisses toasts while swapping props does not eat the message.
- */
-function readActionError(error: unknown): { status?: number; message: string } {
-  const response = (error as { response?: { status?: number; data?: unknown } }).response
-  let body: unknown = response?.data
-  if (typeof body === 'string' && body !== '') {
-    try {
-      body = JSON.parse(body)
-    } catch {
-      body = undefined
-    }
-  }
-  const message =
-    body &&
-    typeof body === 'object' &&
-    'message' in body &&
-    typeof (body as { message: unknown }).message === 'string'
-      ? (body as { message: string }).message
-      : 'Action failed'
-  return { status: response?.status, message }
-}
-
-/** Non-422 failures (403 authorization, 500s) surface as an error toast */
-function toastRequestError(error: unknown, onForbidden?: () => void | Promise<void>) {
-  const { status, message } = readActionError(error)
-  if (status === 403 && onForbidden) {
-    void Promise.resolve(onForbidden()).then(() => toast.error(message))
-    return
-  }
-  toast.error(message)
-}
-
-/** Confirm and plain actions post the same body and read the result the same way. */
-function usePlainRun(props: ActionButtonProps) {
-  const http = useHttp<Record<string, any>, ActionResultPayload>(actionBody(props))
-
-  async function run() {
-    try {
-      const result = await http.post(props.action.url)
-      props.onDone?.()
-      applyActionResult(result, props.onRefresh)
-    } catch (error) {
-      toastRequestError(error, props.onForbidden)
-    }
-  }
-
-  return { http, run }
+function statusOf(error: unknown): number | undefined {
+  return (error as { response?: { status?: number } }).response?.status
 }
 
 function ConfirmActionButton(props: ActionButtonProps) {
   const { action } = props
-  const { http, run } = usePlainRun(props)
+  const [posting, setPosting] = useState(false)
 
   return (
     <AlertDialog>
@@ -182,9 +119,10 @@ function ConfirmActionButton(props: ActionButtonProps) {
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            disabled={http.processing}
+            disabled={posting}
             onClick={() => {
-              void run()
+              setPosting(true)
+              postAction(props, () => setPosting(false))
             }}
           >
             {action.confirm?.submit ?? action.label}
@@ -195,32 +133,127 @@ function ConfirmActionButton(props: ActionButtonProps) {
   )
 }
 
-function FormActionButton(props: ActionButtonProps) {
-  const { action } = props
-  const [open, setOpen] = useState(false)
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({})
-  const form = action.form ?? []
-  const http = useHttp<Record<string, any>, ActionResultPayload>({
-    ...actionBody(props),
-    ...collectFormValues(form),
+function ActionModalForm({
+  action,
+  nodes,
+  recordId,
+  context,
+  onClose,
+  onDone,
+  onRefresh,
+}: {
+  action: ActionSpec
+  nodes: SchemaNode[]
+  recordId?: string | number | null
+  context: 'record' | 'table'
+  onClose: () => void
+  onDone?: () => void
+  onRefresh?: () => void | Promise<void>
+}) {
+  const form = useForm<Record<string, any>>({
+    ...collectFormValues(nodes),
+    recordId,
+    context,
   })
 
-  async function run() {
-    setErrors({})
-    try {
-      const result = await http.post(action.url)
-      setOpen(false)
-      props.onDone?.()
-      applyActionResult(result, props.onRefresh)
-    } catch (error) {
-      const mapped = mapValidationErrors(error)
-      if (mapped) setErrors(mapped)
-      else toastRequestError(error, props.onForbidden)
+  return (
+    <>
+      <div className="flex flex-col gap-4">
+        {nodes.map((node) => (
+          <NodeResolver
+            key={node.key}
+            node={node}
+            values={form.data}
+            errors={form.errors as Record<string, string | undefined>}
+            onChange={(key, value) => form.setData(key, value)}
+          />
+        ))}
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          disabled={form.processing}
+          onClick={() => {
+            form.post(action.url, {
+              ...actionVisit({ onDone, onRefresh }, { beforeSuccess: onClose }),
+              errorBag: `action.${action.name}`,
+            })
+          }}
+        >
+          {action.label}
+        </Button>
+      </DialogFooter>
+    </>
+  )
+}
+
+function FormActionButton(props: ActionButtonProps) {
+  const { action } = props
+  const lazy = action.form === 'lazy'
+  const eagerForm = Array.isArray(action.form) ? action.form : []
+  const [open, setOpen] = useState(false)
+  const [loadedForm, setLoadedForm] = useState<SchemaNode[] | null>(null)
+  const [loading, setLoading] = useState(false)
+  const sessionRef = useRef<OpenForm>(initialOpenForm())
+  const http = useHttp<Record<string, any>>()
+  const nodes = lazy ? loadedForm : eagerForm
+
+  function close() {
+    http.cancel()
+    sessionRef.current = closeOpen(sessionRef.current)
+    setLoadedForm(null)
+    setLoading(false)
+    setOpen(false)
+  }
+
+  function onOpenChange(next: boolean) {
+    if (!next) {
+      close()
+      return
     }
+    setOpen(true)
+    if (!lazy) return
+
+    http.cancel()
+    const begun = beginOpen(sessionRef.current, props.recordId ?? null)
+    sessionRef.current = begun.session
+    setLoadedForm(null)
+    setLoading(true)
+    if (!action.formUrl) {
+      setLoading(false)
+      setOpen(false)
+      toast.error('Action failed')
+      return
+    }
+    const openId = begun.openId
+    const recordId = begun.session.recordId
+    const url = `${action.formUrl}?recordId=${encodeURIComponent(String(recordId ?? ''))}`
+    void http
+      .get(url)
+      .then((body) => {
+        if (!isCurrentOpen(openId, sessionRef.current)) return
+        const payload = body as { form?: SchemaNode[] }
+        setLoadedForm(payload.form ?? [])
+        setLoading(false)
+      })
+      .catch((error: unknown) => {
+        if (!isCurrentOpen(openId, sessionRef.current)) return
+        setLoading(false)
+        setOpen(false)
+        const status = statusOf(error)
+        if (status === 403 || status === 404) {
+          toast.error(status === 404 ? 'Not found' : 'Not authorized')
+          if (props.onForbidden) void props.onForbidden()
+          return
+        }
+        toast.error('Action failed')
+      })
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         <Button variant={variantFor(action)} size="sm">
           {action.label}
@@ -230,30 +263,34 @@ function FormActionButton(props: ActionButtonProps) {
         <DialogHeader>
           <DialogTitle>{action.label}</DialogTitle>
         </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {form.map((node) => (
-            <NodeResolver
-              key={node.key}
-              node={node}
-              values={http.data}
-              errors={errors}
-              onChange={(key, value) => http.setData(key, value)}
+        {lazy && loading ? (
+          <>
+            <div className="flex flex-col gap-3" aria-busy="true">
+              <span className="sr-only">Loading form</span>
+              <div className="bg-muted h-4 w-24 animate-pulse rounded" />
+              <div className="bg-muted h-9 animate-pulse rounded-md" />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={close}>
+                Cancel
+              </Button>
+              <Button disabled>{action.label}</Button>
+            </DialogFooter>
+          </>
+        ) : (
+          nodes && (
+            <ActionModalForm
+              key={String(props.recordId ?? '')}
+              action={action}
+              nodes={nodes}
+              recordId={props.recordId}
+              context={props.context}
+              onClose={close}
+              onDone={props.onDone}
+              onRefresh={props.onRefresh}
             />
-          ))}
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
-          <Button
-            disabled={http.processing}
-            onClick={() => {
-              void run()
-            }}
-          >
-            {action.label}
-          </Button>
-        </DialogFooter>
+          )
+        )}
       </DialogContent>
     </Dialog>
   )
@@ -261,15 +298,16 @@ function FormActionButton(props: ActionButtonProps) {
 
 function PlainActionButton(props: ActionButtonProps) {
   const { action } = props
-  const { http, run } = usePlainRun(props)
+  const [posting, setPosting] = useState(false)
 
   return (
     <Button
       variant={variantFor(action)}
       size="sm"
-      disabled={http.processing}
+      disabled={posting}
       onClick={() => {
-        void run()
+        setPosting(true)
+        postAction(props, () => setPosting(false))
       }}
     >
       {action.label}

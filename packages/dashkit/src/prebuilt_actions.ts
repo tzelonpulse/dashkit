@@ -44,7 +44,11 @@ function lock<T>(def: ActionDef<T>): ActionDef<T> {
  */
 export const actions = {
   delete<T = any>(): ActionDef<T> {
-    const def = action<T>('delete').color('danger').ability('delete').authorizationTooltip()
+    const def = action<T>('delete')
+      .color('danger')
+      .ability('delete')
+      .authorizationTooltip()
+      .redirectToIndexFromRecord()
     def.defaultConfirm = (labels): ConfirmSpec => ({
       heading: `Delete ${lowerFirst(labels.singular)}?`,
       body: 'This cannot be undone.',

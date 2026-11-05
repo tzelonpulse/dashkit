@@ -56,7 +56,8 @@ GET /admin/posts/7/edit
     "submit": { "method": "put", "url": "/admin/posts/7" },
     "reloadOn": ["status"],             // keys that trigger the reactive reload
     "abilities": { "update": true, "delete": false },
-    "actions": [ /* ActionSpec[] — hidden actions omitted; disabled ones stay, named in disabledActions */ ],
+    "actions": [ /* ActionSpec[] — hidden actions omitted; disabled ones stay, named in disabledActions.
+                    A record-page form is SchemaNode[]. A table form is 'lazy' plus formUrl. */ ],
     "disabledActions": { "delete": "Only drafts can be deleted" }
   }
 }
@@ -176,7 +177,7 @@ meta.emptyState?: {
     // update/delete here mean "may be allowed for some rows", not every row.
     // readOnly tables still compute view via can('view', row);
     // update and delete are forced false and actions is [].
-    "actions": [ /* row (confirm-style) ActionSpecs */ ],
+    "actions": [ /* row ActionSpecs. form: 'lazy' and formUrl when the action has a form */ ],
     "bulkActions": [ /* .bulk() ActionSpecs */ ],
     "filters": [ /* FilterSpec[] — select, ternary, relation, checkbox, form, dateRange */ ]
   }
@@ -216,14 +217,24 @@ PUT    :prefix/:resource/:id/relations/:name/:childId              nested update
 DELETE :prefix/:resource/:id/relations/:name/:childId              nested delete
 GET    :prefix/:resource/rel/:field      relation options (viewAny)   → JSON [{value,label}]
 GET    :prefix/:resource/filter-rel/:key   relation-filter options (viewAny) → JSON [{value,label}]
-POST   :prefix/:resource/actions/:name   run action       (action name / .ability())  → JSON ActionResult
-                                              body may include context: 'record' | 'table' (navigation only)
+POST   :prefix/:resource/actions/:name   run action       (action name / .ability())
+                                              Inertia: flash a toast and redirect.
+                                              actions.delete() from a record page → index. Otherwise back().
+                                              Denied, unknown record, empty bulk, and cancel flash error and redirect back.
+                                              Vine errors flash to the session (error bag action.<name>).
+                                              Unknown action name stays 404. Authorize, then validate.
+                                              A table visit reloads only errors and flash, then the table refreshes itself.
+                                              A record page visit reloads the page (preserveState only while there are errors).
+GET    :prefix/:resource/actions/:name/form  lazy modal form  (same gate)  → { form: SchemaNode[] }
+                                              query: recordId. 400 when the action has no form or is bulk
 POST   :prefix/uploads                   multipart upload → token JSON
 GET    :prefix/uploads/:token/preview    temp-file preview
 GET    :prefix/files/*                   promoted files (traversal-guarded)
 ```
 
-Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actions`) are registered before `/:resource`/`/:id` params — ordering matters if you add routes. `filter-rel` is a separate route from `rel` because a form field and a filter can share a key and still use different `optionsQuery` / `optionLabel` settings. The filter route reads the resource's `FilterDef`. Embedded tables call it on the child resource.
+Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actions`) are registered before `/:resource`/`/:id` params — ordering matters if you add routes. `GET /:resource/actions/:name/form` is registered beside `POST /:resource/actions/:name`, and both sit before `/:resource/:id`. A record whose id is `actions` would otherwise swallow the action routes; no fixture in this repo uses a string id, so that case is not exercised here. `filter-rel` is a separate route from `rel` because a form field and a filter can share a key and still use different `optionsQuery` / `optionLabel` settings. The filter route reads the resource's `FilterDef`. Embedded tables call it on the child resource.
+
+`ActionSpec.form` is `SchemaNode[]` on a record page and `'lazy'` on a table row. `formUrl` is set only for `'lazy'`. The client GETs that URL with `?recordId=` and does not assemble dashkit paths itself. `buildActionForm` is the one builder for both the record page and the form endpoint, so `fill()`, hints, and relation `valueLabel`s match. The table build does not call it.
 
 ## Server pieces (`packages/dashkit/src`)
 
@@ -232,7 +243,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `define_resource.ts` | config → normalized `ResourceDefinition` (transformer + validator normalized once) |
 | `registry.ts` | name → definition; holds `prefix`/`brand`; populated by the preload via `services/main.ts` |
 | `providers/dashkit_provider.ts` | container bindings (`dashkit.registry`, `dashkit.uploads`) + the `router.dashkit` macro |
-| `schema/builder.ts` | `buildForm` + ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
+| `schema/builder.ts` | `buildForm`, `buildActionForm`, ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
 | `schema/action_access.ts` | `resolveActionAccess` (hidden, then allowed, then disabled) and the per-request `(ability, recordKey)` memo of `AccessResult` |
 | `filters.ts` | `filter.select` / `filter.ternary` / `filter.relation` / `filter.checkbox` / `filter.form` / `filter.dateRange`, `parseFilterInput` (one parser for index and relation tables), `resolveRelationFilters` (one batched label lookup per relation filter, before `list()`), `buildFilterIndicators` |
 | `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, per-row abilities and actions, `meta.emptyState` when `total === 0`) |
@@ -243,7 +254,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete; passes `options` and `optionLabels` through |
 | `schema/nav_builder.ts` | `buildNav` (labels, groups, sort, badges) |
 | `schema/hints.ts` | Vine `toJSONSchema()` → advisory field hints (incl. array items for repeaters) |
-| `controllers/handlers.ts` | the seven CRUD handlers + rel/action/upload handlers |
+| `controllers/handlers.ts` | the seven CRUD handlers + rel/action/action-form/upload handlers |
 | `controllers/handler_context.ts` | shared authorization gate, nav, flash, file promotion |
 | `controllers/relation_handlers.ts` | HasMany managers: open the owner, render or save the child |
 | `data_source/` | the contract + `LucidSource` + `ApiSource` |

@@ -255,7 +255,7 @@ LucidSource applies a `.query()` callback inside its own `where` group, so an `o
 
 ## Row actions & bulk selection
 
-- **Row actions**: confirm-style actions from the resource. A row renders one only when `row.actions` includes its name. Form-modal actions need a record in scope, so they appear on the record's pages instead. View renders when `row.abilities.view` is true; Edit when `row.abilities.update` is true. The Actions column stays even when a row has nothing to show.
+- **Row actions**: plain, confirm, and modal-form actions from the resource. A row renders one only when `row.actions` includes its name. A form action's spec is `form: 'lazy'` plus `formUrl`, built once for the table; the modal fetches the filled nodes when it opens. View renders when `row.abilities.view` is true; Edit when `row.abilities.update` is true. The Actions column stays even when a row has nothing to show.
 - **Bulk actions**: declaring any `action(...).bulk()` adds a checkbox column + select-all. Selecting rows reveals a bulk bar ("N selected") with the bulk actions. See [actions](actions.md#bulk-actions) — per-record authorization skips unauthorized rows rather than failing the batch.
 
 ## Abilities on the table
@@ -276,6 +276,6 @@ interface TableRow {
 }
 ```
 
-The server computes that per row: `can('view' | 'update' | 'delete', record)` plus `resolveActionAccess` for each confirm-style row action (`.visible()` / `.hidden()` first, then the ability). A read-only table — a relation manager on a view page — still asks `can('view', row)` and forces `update` and `delete` to false with `actions: []`, so View can remain while Edit and row actions cannot. On the owner's edit page the embedded table uses the **child** resource's hook for every ability.
+The server computes that per row: `can('view' | 'update' | 'delete', record)` plus `resolveActionAccess` for each row action, including form actions (`.visible()` / `.hidden()` first, then the ability). A disabled row action is still only a name in `disabledActions`. The shared spec keeps `formUrl` for the rows that are allowed; the disabled button is rendered from the bare spec and does not fetch the form. A read-only table — a relation manager on a view page — still asks `can('view', row)` and forces `update` and `delete` to false with `actions: []`, so View can remain while Edit and row actions cannot. On the owner's edit page the embedded table uses the **child** resource's hook for every ability.
 
 A denied row action is hidden. `.authorizationTooltip()` keeps a record action visible but disabled when the denial includes a message; the name is in `disabledActions` and not in `actions`. Header and bulk actions stay hidden. If a row action still returns 403 (the record or the policy changed after render), the client shows the response message in an error toast and re-fetches the table.

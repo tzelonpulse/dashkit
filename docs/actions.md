@@ -74,22 +74,24 @@ interface ActionContext<T> {
 
 ## The result contract
 
-Handlers return a JSON `ActionResult`; the client interprets it:
+`POST :prefix/:resource/actions/:name` is an Inertia endpoint. The body is `{ recordId?, recordIds?, context?, ...formFields }`. `context` is `'record' | 'table'`. It chooses the redirect only, never authorization.
 
-```ts
-{ refresh?: boolean;   // router.reload() — table/schema refetch
-  redirect?: string;   // router.visit(url); toast fires AFTER navigation settles
-  download?: string;   // window.location = url
-  toast?: ToastSpec }  // usually set via notify.* instead
-```
+The server authorizes the record first, then Vine validates. A validation failure is Adonis's own handling: the session middleware flashes the field errors and redirects back. An Inertia form that posted with `errorBag: action.<name>` reads that bag from `form.errors`. Unknown keys are stripped, so `recordId` never leaks into `data`.
 
-Everything travels over one generic endpoint: `POST :prefix/:resource/actions/:name` with body `{ recordId?, recordIds?, context?, ...formFields }`. `context` is `'record' | 'table'`. It chooses navigation only, never authorization. Modal-form input validates through the action's own Vine schema (unknown keys are stripped, so `recordId` never leaks into `data`).
+| Outcome | Response |
+|---|---|
+| Success | Flash the toast (`success`, or `error` when `notify.error` set it) and redirect. `actions.delete()` opts into the index redirect from a record page (`context` is not `table`). Everything else redirects back. |
+| Denied, disabled, unknown record, or empty bulk selection | Flash `error` and redirect back. |
+| `ctx.cancel()` | Flash `error` and redirect back. `after` does not run. |
+| Unknown action name | `404`. |
+
+There is no JSON `ActionResult` on the wire and no `X-Inertia` branch in the handler. The layout reads `flash.success` and `flash.error` and shows the toast. A table row does not carry the filled nodes. `GET :prefix/:resource/actions/:name/form?recordId=` stays JSON `{ form: SchemaNode[] }`, the same nodes the record page embeds. An unknown action or record is 404. An action with no `.form()`, or a bulk action, is 400. A denied or disabled record is 403, including a disabled action's policy message. The route is registered beside the POST action route and before `/:resource/:id`, so a record id cannot capture `actions`. The client never builds the URL: the spec's `formUrl` is the path.
 
 ## Where actions appear
 
-- **Record pages** (edit + view header): all non-bulk actions, with unauthorized ones filtered out server-side.
-- **Index rows**: confirm-style/plain actions only (a modal form needs a record in scope at build time to resolve `fill()`).
-- **Bulk bar**: `.bulk()` actions, when rows are selected.
+- **Record pages** (edit + view header): all non-bulk actions, with unauthorized ones filtered out server-side. A modal form is built eagerly (`form` is the node array, `fill()` already applied).
+- **Index rows**: plain, confirm, and modal-form actions. The table builds each spec once. A form action is `form: 'lazy'` plus `formUrl`. `fill()`, option loaders, and hints do not run while the table is built. The client GETs `formUrl?recordId=` every time that row's modal opens.
+- **Bulk bar**: `.bulk()` actions, when rows are selected. A bulk action that also has `.form()` is omitted. Bulk modal forms are out of scope.
 
 ## Authorization
 
@@ -97,7 +99,7 @@ Every action checks an ability before running — `.ability('name')` or, by defa
 
 `resolveActionAccess` returns `allowed`, `hidden`, or `disabled`. A denial hides the action unless it is a record action, the denial has a non-empty message, and the action called `.authorizationTooltip()`. Then the button stays on screen, disabled, and the message is the tooltip (`disabledActions` on the row and on the record page). Header actions (no record) and bulk actions stay hidden even with `.authorizationTooltip()`.
 
-Anything other than `allowed` is a 403 `{ message }` from `POST …/actions/:name`. The policy message replaces `Not authorized to …` when the denial had one. The client shows that text in an error toast. A disabled button does not submit; calling the endpoint directly is still rejected. A 403 from an index row action also re-fetches the table. The confirm dialog is UX, not security — the server check is the gate. See [authorization](authorization.md).
+Anything other than `allowed` on `POST …/actions/:name` flashes `error` with the policy message (or `Not authorized to …`) and redirects back. The layout shows that text as an error toast. The form GET still returns `403 { message }`. A disabled button does not submit; calling the endpoint directly is still rejected. The confirm dialog is UX, not security — the server check is the gate. See [authorization](authorization.md).
 
 ## Bulk actions
 
@@ -114,7 +116,7 @@ action<Post>('bulkDelete')
   }),
 ```
 
-The client posts `recordIds: [...]`. The server loads each record and runs the ability check **per record**: unauthorized records are *skipped* (`ActionContext.skipped` is set before the handler runs), a fully-denied selection is a 403, an empty selection a 400. The handler receives only the authorized survivors. When the response includes `skipped`, the client shows it as an info toast and then the action's own toast, so the action toast sits in front of the stack. The prebuilt delete's default toast already names the skip, so that response omits `skipped`. A `.successNotification()` or a hand-written action still receives the count. The per-id `find` is the N+1 tracked on #58; chunking is #21.
+The client posts `recordIds: [...]`. The server loads each record and runs the ability check **per record**: unauthorized records are *skipped* (`ActionContext.skipped` is set before the handler runs), a fully-denied selection flashes `error` and redirects back, and an empty selection does the same (`Bulk action requires recordIds`). The handler receives only the authorized survivors. The success flash is the toast. Prebuilt delete includes the skipped count in that message. A `.successNotification()` or a hand-written action still receives `skipped` on the context. The per-id `find` is the N+1 tracked on #58; chunking is #21.
 
 ## Prebuilt delete
 
@@ -150,10 +152,12 @@ The heading lowercases the first letter of `singular` so it sits in the question
 
 `.run()` throws `Action "delete" is prebuilt; use .before()/.after() instead of .run()` (the name is the action's). The handler only deletes. `handleAction` runs the hooks. Inside `before`, `ctx.cancel(message?)` deletes nothing.
 
-The button sends `context`. From a record page the result is `{ redirect: indexUrl }` using `registry.prefix` (`/admin/posts`, or whatever the panel is mounted at). From a table, including an embedded relation table, the result is `{ refresh: true }`. The table reloads itself and keeps `?filter`, `page`, and the owner URL. A call that omits `context` still redirects a record delete and refreshes a bulk delete.
+The button sends `context`. `actions.delete()` calls `.redirectToIndexFromRecord()`, so a record-page delete (and a call that omits `context`) redirects to `indexUrl` (`/admin/posts`, or whatever the panel is mounted at) and flashes `Post deleted`. A custom action named `delete` does not. From a table, including an embedded relation table, the redirect is back to the page that posted, so `?filter`, `page`, and the owner URL stay. A bulk delete always redirects back.
 
 `DELETE :resource/:id` stays the REST destroy route. Its flash uses the same singular label. The record page, each index row, and the bulk bar each render one Delete button; the action is that button.
 
 ## Validation errors in modals
 
-A 422 from the action's validator maps onto the modal's fields (the modal stays open). Non-422 failures (403/500) surface as an error toast.
+Form, plain, and confirm buttons share one visit. A table passes `onRefresh`, so the post sends `only: ['errors', 'flash']` and the table reloads itself on success. A record page passes no refresh, so the visit has no `only` and uses `preserveState: 'errors'`: Vine errors stay in the modal, and a success remounts the page with the saved record. `preserveScroll` is always on. The modal also sets `errorBag: action.<name>`, so field errors are `form.errors`. Success closes the modal and the layout shows the flashed toast. Plain and confirm buttons clear their disabled state in `onFinish`, including after a 500, a network error, or a cancelled visit. A 403 or 404 while loading a lazy form shows a fixed toast, closes the modal, and re-fetches the table. The client cancels that GET when the modal closes and drops a response from an earlier open, so one row's values cannot fill another row's modal.
+
+An embedded relation table lists the child resource's row actions, including form actions, the same way it lists confirm actions. The button posts to the child resource (`/admin/comments/actions/approve`), not to a route under the owner. That call uses the child's source directly.

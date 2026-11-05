@@ -52,28 +52,7 @@ test.group('Dashkit actions', (group) => {
     assert.equal(authorField.valueLabel, 'Jordan Vaz')
   })
 
-  test('delete action runs the handler and returns redirect + toast', async ({
-    client,
-    assert,
-  }) => {
-    const admin = await createAdmin()
-    const post = await createPost()
-
-    const response = await client
-      .post('/admin/posts/actions/delete')
-      .withCsrfToken()
-      .loginAs(admin)
-      .json({ recordId: post.id })
-
-    response.assertStatus(200)
-    response.assertBodyContains({
-      redirect: '/admin/posts',
-      toast: { type: 'success', message: 'Post deleted' },
-    })
-    assert.isNull(await Post.find(post.id))
-  })
-
-  test('changeAuthor validates its own form and updates through the source', async ({
+  test('changeAuthor flashes success and updates through the source', async ({
     client,
     assert,
   }) => {
@@ -87,29 +66,40 @@ test.group('Dashkit actions', (group) => {
 
     const response = await client
       .post('/admin/posts/actions/changeAuthor')
+      .withInertia()
+      .header('Referer', '/admin/posts')
       .withCsrfToken()
       .loginAs(admin)
-      .json({ recordId: post.id, authorId: author.id })
+      .json({ recordId: post.id, authorId: author.id, context: 'table' })
 
     response.assertStatus(200)
-    response.assertBodyContains({ refresh: true })
+    assert.include(String(response.body().url), '/admin/posts')
+    assert.equal((response.inertiaProps as { flash?: { success?: string } }).flash?.success, 'Author updated')
 
     await post.refresh()
     assert.equal(post.authorId, author.id)
   })
 
-  test('invalid action form input returns 422 and runs nothing', async ({ client, assert }) => {
+  test('invalid action form input flashes the action error bag and runs nothing', async ({
+    client,
+    assert,
+  }) => {
     const admin = await createAdmin()
     const post = await createPost()
 
     const response = await client
       .post('/admin/posts/actions/changeAuthor')
+      .withInertia()
+      .header('Referer', '/admin/posts')
+      .header('X-Inertia-Error-Bag', 'action.changeAuthor')
       .withCsrfToken()
       .loginAs(admin)
-      .header('accept', 'application/json')
       .json({ recordId: post.id, authorId: 'not-a-number' })
+      .accept('text/html')
 
-    response.assertStatus(422)
+    response.assertStatus(200)
+    const errors = (response.inertiaProps as { errors?: Record<string, { authorId?: string }> }).errors
+    assert.equal(errors?.['action.changeAuthor']?.authorId, 'The authorId field must be a number')
     await post.refresh()
     assert.isNull(post.authorId)
   })

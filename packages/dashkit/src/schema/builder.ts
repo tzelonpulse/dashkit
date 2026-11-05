@@ -218,27 +218,42 @@ export async function buildActionSpec<T>(
   if (confirm) spec.confirm = confirm
 
   if (def.formDefs && binding?.record && binding.source) {
-    const scope = def.fillFn ? def.fillFn({ record: binding.record }) : {}
-    const context: BuildContext = {
-      scope,
-      get: (key) => scope[key],
-      hints: def.validatorRef ? deriveHints(def.validatorRef) : {},
-      reloadOn: [],
-      source: binding.source,
-      base,
-      prefix,
-      omitKeys: new Set(),
-    }
-
-    const form: SchemaNode[] = []
-    for (const fieldDef of def.formDefs) {
-      const node = await buildNode(fieldDef, context)
-      if (node) form.push(node)
-    }
-    spec.form = form
+    spec.form = await buildActionForm(def, binding.record, binding.source, base, prefix)
   }
 
   return spec
+}
+
+/**
+ * Modal nodes for one record. The record page and
+ * `GET …/actions/:name/form` both call this, so fill(), hints, and
+ * relation first-paint labels cannot drift apart.
+ */
+export async function buildActionForm<T>(
+  def: ActionDef<T>,
+  record: T,
+  source: DataSource<T>,
+  base: string,
+  prefix: string
+): Promise<SchemaNode[]> {
+  const scope = def.fillFn ? def.fillFn({ record }) : {}
+  const context: BuildContext = {
+    scope,
+    get: (key) => scope[key],
+    hints: def.validatorRef ? deriveHints(def.validatorRef) : {},
+    reloadOn: [],
+    source,
+    base,
+    prefix,
+    omitKeys: new Set(),
+  }
+
+  const form: SchemaNode[] = []
+  for (const fieldDef of def.formDefs ?? []) {
+    const node = await buildNode(fieldDef, context)
+    if (node) form.push(node)
+  }
+  return form
 }
 
 async function buildNode(def: FormDef, context: BuildContext): Promise<SchemaNode | null> {

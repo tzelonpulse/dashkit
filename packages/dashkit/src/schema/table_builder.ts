@@ -99,17 +99,27 @@ export async function buildTable<T>(
 
   const urls = options.urls ?? { index: base, create: `${base}/create` }
 
-  // Row actions: only confirm-style — form actions need a record in scope
-  // to resolve fill(), which rows don't have at build time.
+  // One spec per table, not per row. A form action is `form: 'lazy'` plus
+  // `formUrl`. fill(), option loaders, and hints run when the modal opens,
+  // not here. A disabled row stays a name in `disabledActions`; the client
+  // renders that button from the bare spec, without `formUrl`.
   const actions: ActionSpec[] = []
   const bulkActions: ActionSpec[] = []
   const rowActionDefs: ActionDef<T>[] = []
   if (!options.readOnly) {
     for (const def of resource.actions?.() ?? []) {
-      if (def.formDefs) continue
+      // Bulk modal forms are out of scope (issue #13).
+      if (def.isBulk && def.formDefs) continue
       const spec = await buildActionSpec(def, base, trimTrailingSlash(prefix), { resource })
       if (def.isBulk) bulkActions.push({ ...spec, bulk: true })
-      else {
+      else if (def.formDefs) {
+        actions.push({
+          ...spec,
+          form: 'lazy',
+          formUrl: `${base}/actions/${def.name}/form`,
+        })
+        rowActionDefs.push(def)
+      } else {
         actions.push(spec)
         rowActionDefs.push(def)
       }

@@ -123,19 +123,23 @@ test.group('Dashkit prebuilt delete', (group) => {
 
     const response = await client
       .post('/admin/posts/actions/delete')
+      .withInertia()
+      .header('Referer', `/admin/posts/${post.id}/edit`)
       .withCsrfToken()
       .loginAs(admin)
       .json({ recordId: post.id, context: 'record' })
 
     response.assertStatus(200)
-    response.assertBodyContains({
-      redirect: '/admin/posts',
-      toast: { type: 'success', message: 'Post deleted' },
-    })
+    assert.include(String(response.body().url), '/admin/posts')
+    assert.notInclude(String(response.body().url), '/edit')
+    assert.equal(
+      (response.inertiaProps as { flash?: { success?: string } }).flash?.success,
+      'Post deleted'
+    )
     assert.isNull(await Post.find(post.id))
   })
 
-  test('a table delete refreshes instead of redirecting', async ({ client, assert }) => {
+  test('a table delete redirects back and flashes the toast', async ({ client, assert }) => {
     const admin = await createAdmin()
     const post = await Post.create({
       title: 'From the table',
@@ -146,16 +150,19 @@ test.group('Dashkit prebuilt delete', (group) => {
 
     const response = await client
       .post('/admin/posts/actions/delete')
+      .withInertia()
+      .header('Referer', '/admin/posts?page=2')
       .withCsrfToken()
       .loginAs(admin)
       .json({ recordId: post.id, context: 'table' })
 
     response.assertStatus(200)
-    response.assertBodyContains({
-      refresh: true,
-      toast: { type: 'success', message: 'Post deleted' },
-    })
-    assert.notProperty(response.body(), 'redirect')
+    assert.include(String(response.body().url), '/admin/posts')
+    assert.include(String(response.body().url), 'page=2')
+    assert.equal(
+      (response.inertiaProps as { flash?: { success?: string } }).flash?.success,
+      'Post deleted'
+    )
     assert.isNull(await Post.find(post.id))
   })
 
@@ -176,53 +183,62 @@ test.group('Dashkit prebuilt delete', (group) => {
 
     const response = await client
       .post('/admin/comments/actions/delete')
+      .withInertia()
+      .header('Referer', `/admin/posts/${post.id}/edit`)
       .withCsrfToken()
       .loginAs(admin)
       .json({ recordId: comment.id, context: 'record' })
 
     response.assertStatus(200)
-    response.assertBodyContains({
-      redirect: '/admin/comments',
-      toast: { type: 'success', message: 'Comment deleted' },
-    })
+    assert.include(String(response.body().url), '/admin/comments')
+    assert.equal(
+      (response.inertiaProps as { flash?: { success?: string } }).flash?.success,
+      'Comment deleted'
+    )
     assert.isNull(await Comment.find(comment.id))
   })
 
   test('ApiSource delete calls source.delete and redirects to that resource index', async ({
     client,
+    assert,
   }) => {
     const admin = await createAdmin()
 
     const response = await client
       .post('/admin/widgets/actions/delete')
+      .withInertia()
+      .header('Referer', '/admin/widgets/20/edit')
       .withCsrfToken()
       .loginAs(admin)
       .json({ recordId: 20, context: 'record' })
 
     response.assertStatus(200)
-    response.assertBodyContains({
-      redirect: '/admin/widgets',
-      toast: { type: 'success', message: 'Widget deleted' },
-    })
+    assert.include(String(response.body().url), '/admin/widgets')
+    assert.equal(
+      (response.inertiaProps as { flash?: { success?: string } }).flash?.success,
+      'Widget deleted'
+    )
 
     const missing = await client.get('/admin/widgets/20/edit').withInertia().loginAs(admin)
     missing.assertStatus(404)
   })
 
-  test('ApiSource bulk delete removes each selected id', async ({ client }) => {
+  test('ApiSource bulk delete removes each selected id', async ({ client, assert }) => {
     const admin = await createAdmin()
 
     const response = await client
       .post('/admin/widgets/actions/bulkDelete')
+      .withInertia()
+      .header('Referer', '/admin/widgets')
       .withCsrfToken()
       .loginAs(admin)
       .json({ recordIds: [21, 22], context: 'table' })
 
     response.assertStatus(200)
-    response.assertBodyContains({
-      refresh: true,
-      toast: { type: 'success', message: '2 widgets deleted' },
-    })
+    assert.equal(
+      (response.inertiaProps as { flash?: { success?: string } }).flash?.success,
+      '2 widgets deleted'
+    )
 
     const first = await client.get('/admin/widgets/21').loginAs(admin)
     const second = await client.get('/admin/widgets/22').loginAs(admin)
@@ -245,7 +261,7 @@ test.group('Dashkit prebuilt delete', (group) => {
     assert.deepEqual(stories, [])
   })
 
-  test('before cancel returns 200, an error toast, and deletes nothing', async ({
+  test('before cancel flashes an error, redirects back, and deletes nothing', async ({
     client,
     assert,
   }) => {
@@ -255,13 +271,15 @@ test.group('Dashkit prebuilt delete', (group) => {
 
     const response = await client
       .post('/admin/keepsakes/actions/delete')
+      .withInertia()
+      .header('Referer', '/admin/keepsakes/7/edit')
       .withCsrfToken()
       .loginAs(admin)
       .json({ recordId: 7, context: 'record' })
 
     response.assertStatus(200)
-    response.assertBodyContains({ toast: { type: 'error', message: 'Keep it' } })
-    assert.notProperty(response.body(), 'redirect')
+    assert.include(String(response.body().url), '/admin/keepsakes/7/edit')
+    assert.equal((response.inertiaProps as { flash?: { error?: string } }).flash?.error, 'Keep it')
     assert.deepEqual(notes, [{ id: 7, title: 'Kept' }])
   })
 

@@ -1,6 +1,7 @@
 import type { ApplicationService } from '@adonisjs/core/types'
 import {
   handleAction,
+  handleActionForm,
   handleCreate,
   handleDestroy,
   handleEdit,
@@ -85,13 +86,19 @@ export default class DashkitProvider {
         this.get('/files/*', (ctx) => handleFile(ctx, uploads)).as('dashkit.file')
 
         this.get('/:resource', (ctx) => handleIndex(ctx, registry)).as('dashkit.index')
-        // "/create" and "/rel/*" must register before "/:id" routes
+        // Static segments under "/:resource" register before "/:id".
+        // "/create", "/rel/*", "/filter-rel/*", and "/actions/*" must not
+        // be captured as a record id. GET and POST "/actions/:name" sit
+        // together; the form route is the one with a fourth segment.
         this.get('/:resource/create', (ctx) => handleCreate(ctx, registry)).as('dashkit.create')
         this.get('/:resource/rel/:field', (ctx) => handleRelationOptions(ctx, registry)).as(
           'dashkit.relationOptions'
         )
         this.get('/:resource/filter-rel/:key', (ctx) => handleFilterRelationOptions(ctx, registry)).as(
           'dashkit.filterRelationOptions'
+        )
+        this.get('/:resource/actions/:name/form', (ctx) => handleActionForm(ctx, registry)).as(
+          'dashkit.actionForm'
         )
         this.post('/:resource/actions/:name', (ctx) => handleAction(ctx, registry)).as(
           'dashkit.action'
