@@ -107,7 +107,7 @@ export async function buildTable<T>(
   if (!options.readOnly) {
     for (const def of resource.actions?.() ?? []) {
       if (def.formDefs) continue
-      const spec = await buildActionSpec(def, base, trimTrailingSlash(prefix))
+      const spec = await buildActionSpec(def, base, trimTrailingSlash(prefix), { resource })
       if (def.isBulk) bulkActions.push({ ...spec, bulk: true })
       else {
         actions.push(spec)

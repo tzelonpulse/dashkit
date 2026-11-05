@@ -122,7 +122,7 @@ If a policy reads a relation (`post.authorId` → a team), preload it in the res
 
 ## Bulk actions
 
-Per-record: each selected record is checked individually; unauthorized ones are **skipped** (reported as a `skipped` count → info toast), a fully-denied selection is 403. Handlers receive only authorized records.
+Per-record: each selected record is checked individually; unauthorized ones are **skipped** (`ActionContext.skipped`; the JSON `skipped` count becomes an info toast, except when a prebuilt delete's default toast already names the skip). A fully-denied selection is 403. Handlers receive only authorized records.
 
 ## Notes
 

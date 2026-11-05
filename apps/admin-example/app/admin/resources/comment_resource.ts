@@ -2,7 +2,7 @@ import vine from '@vinejs/vine'
 import Comment from '#models/comment'
 import Post from '#models/post'
 import User from '#models/user'
-import { LucidSource, action, column, defineResource, field, filter, section } from 'dashkit'
+import { LucidSource, action, actions, column, defineResource, field, filter, section } from 'dashkit'
 
 const statusOptions = [
   { value: 'pending', label: 'Pending' },
@@ -85,15 +85,6 @@ export default defineResource({
         notify.success(`${records.length} comment(s) approved`)
         return { refresh: true }
       }),
-    action<Comment>('delete')
-      .label('Delete')
-      .color('danger')
-      .confirm({ heading: 'Delete comment?', submit: 'Delete' })
-      .run(async ({ record, source, notify }) => {
-        if (!record) return
-        await source.delete(record.id)
-        notify.success('Comment deleted')
-        return { redirect: '/admin/comments' }
-      }),
+    actions.delete<Comment>(),
   ],
 })

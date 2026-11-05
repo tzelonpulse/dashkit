@@ -92,11 +92,6 @@ export async function navProps(registry: DashkitRegistry, ctx: HttpContext) {
   }
 }
 
-export function labelFor(resourceName: string): string {
-  const singular = resourceName.endsWith('s') ? resourceName.slice(0, -1) : resourceName
-  return singular.charAt(0).toUpperCase() + singular.slice(1)
-}
-
 /**
  * Reactive reloads put the whole form in the query string. Relation table
  * state lives under `relation` and `rel` and must not become form input.

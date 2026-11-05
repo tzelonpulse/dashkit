@@ -8,6 +8,7 @@ import type { ResourceDefinition } from '../define_resource.ts'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildForm } from '../schema/builder.ts'
 import { buildRelations } from '../schema/relation_builder.ts'
+import { resourceLabels } from '../schema/resource_labels.ts'
 import type { RelationQuery, RelationSchema } from '../schema/relation_types.ts'
 import type { UploadService } from '../uploads/upload_service.ts'
 import {
@@ -17,7 +18,6 @@ import {
   flashSuccess,
   formInputFromQuery,
   inertiaOf,
-  labelFor,
   navProps,
   promoteFileFields,
 } from './handler_context.ts'
@@ -177,7 +177,7 @@ async function renderChildForm(
       operation === 'create'
         ? { method: 'post', url: collection }
         : { method: 'put', url: recordUrl },
-    back: { url: relation.backUrl, label: `Back to ${labelFor(relation.parent.name)}` },
+    back: { url: relation.backUrl, label: `Back to ${resourceLabels(relation.parent).singular}` },
   })
 
   return inertiaOf(ctx).render('dashkit/form', {
@@ -229,7 +229,7 @@ export async function handleRelationStore(
   const relation = await openRelation(ctx, registry, 'update', 'create')
   if (!relation) return
   await persistChild(ctx, relation, uploads)
-  return redirectBack(ctx, relation, `${labelFor(relation.child.name)} created`)
+  return redirectBack(ctx, relation, `${resourceLabels(relation.child).singular} created`)
 }
 
 export async function handleRelationShow(ctx: HttpContext, registry: DashkitRegistry) {
@@ -252,12 +252,12 @@ export async function handleRelationUpdate(
   const relation = await openRelation(ctx, registry, 'update', 'update')
   if (!relation) return
   await persistChild(ctx, relation, uploads)
-  return redirectBack(ctx, relation, `${labelFor(relation.child.name)} saved`)
+  return redirectBack(ctx, relation, `${resourceLabels(relation.child).singular} saved`)
 }
 
 export async function handleRelationDestroy(ctx: HttpContext, registry: DashkitRegistry) {
   const relation = await openRelation(ctx, registry, 'update', 'delete')
   if (!relation || relation.childId === null) return
   await relation.scoped.delete(relation.childId)
-  return redirectBack(ctx, relation, `${labelFor(relation.child.name)} deleted`)
+  return redirectBack(ctx, relation, `${resourceLabels(relation.child).singular} deleted`)
 }

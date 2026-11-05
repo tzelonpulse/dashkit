@@ -44,6 +44,52 @@ export interface ActionContext<T = Record<string, unknown>> {
   source: DataSource<T>
   notify: Notifier
   http: HttpContext
+  /**
+   * Records the bulk authorization check skipped. 0 for a record action.
+   * Set before the handler runs, so a toast can mention it.
+   */
+  skipped: number
+  /**
+   * The resource this action belongs to. `labels.singular` is capitalized
+   * for the start of a sentence ("Post"). `labels.plural` is lowercase
+   * ("posts"). `indexUrl` uses the registry prefix.
+   */
+  resource: {
+    name: string
+    labels: { singular: string; plural: string }
+    idKey: string
+    indexUrl: string
+  }
+  /**
+   * Stop the action. `handleAction` turns this into a 200 with an error
+   * toast. Nothing after the call runs. Any other throw stays a 500.
+   */
+  cancel(message?: string): never
+}
+
+/** How many records a prebuilt delete removed, and how many it skipped. */
+interface ActionCounts {
+  deleted: number
+  skipped: number
+}
+
+/**
+ * `before` called `cancel()`. Not a failure: the handler turns it into
+ * an error toast and leaves every other exception alone.
+ */
+class ActionCancelledError extends Error {
+  constructor(message?: string) {
+    super(message && message.length > 0 ? message : 'Action cancelled')
+    this.name = 'ActionCancelledError'
+  }
+}
+
+export function isActionCancelled(error: unknown): error is ActionCancelledError {
+  return error instanceof ActionCancelledError
+}
+
+export function cancelAction(message?: string): never {
+  throw new ActionCancelledError(message)
 }
 
 export type ActionHandler<T> = (
@@ -59,7 +105,17 @@ export class ActionDef<T = any> {
   isBulk = false
   /** Denied record actions render disabled, with the policy message as the tooltip. */
   tooltipOnDenial = false
-  confirmSpec?: ConfirmSpec
+  /** Set by a prebuilt factory. `.run()` throws so the built-in handler stays. */
+  handlerLocked = false
+  /** Merged over `defaultConfirm` when the action has one, otherwise the confirm itself. */
+  confirmOverride?: Partial<ConfirmSpec>
+  /** Copy that needs the resource labels. Resolved in `buildActionSpec`. */
+  defaultConfirm?: (labels: { singular: string; plural: string }) => ConfirmSpec
+  /** Toast copy. Resolved in `handleAction` when nothing else set a toast. */
+  defaultSuccess?: (labels: { singular: string; plural: string }, counts: ActionCounts) => string
+  successText?: string | ((ctx: ActionContext<T>) => string)
+  beforeHook?: (ctx: ActionContext<T>) => Promise<void> | void
+  afterHook?: (ctx: ActionContext<T>) => Promise<void> | void
   formDefs?: FormDef[]
   fillFn?: (context: { record: T }) => Record<string, unknown>
   validatorRef?: IntrospectableValidator
@@ -115,8 +171,37 @@ export class ActionDef<T = any> {
     return this
   }
 
-  confirm(spec: ConfirmSpec): this {
-    this.confirmSpec = spec
+  /**
+   * Confirm copy. Merges into a previous `.confirm()` and, for a prebuilt
+   * action, into the label-aware defaults. A heading-only or body-only
+   * call keeps the other lines.
+   */
+  confirm(spec: Partial<ConfirmSpec>): this {
+    this.confirmOverride = { ...this.confirmOverride, ...spec }
+    return this
+  }
+
+  /**
+   * Replaces the prebuilt success toast. A string is used as-is. A function
+   * receives the action context, including `skipped` and `resource.labels`.
+   */
+  // fallow-ignore-next-line unused-class-member -- public fluent method; resources call it
+  successNotification(message: string | ((ctx: ActionContext<T>) => string)): this {
+    this.successText = message
+    return this
+  }
+
+  /** Runs once before the handler. For bulk delete, once around the whole set. */
+  // fallow-ignore-next-line unused-class-member -- public fluent method; resources call it
+  before(fn: (ctx: ActionContext<T>) => Promise<void> | void): this {
+    this.beforeHook = fn
+    return this
+  }
+
+  /** Runs once after a successful handler. Skipped when `before` cancels or throws. */
+  // fallow-ignore-next-line unused-class-member -- public fluent method; resources call it
+  after(fn: (ctx: ActionContext<T>) => Promise<void> | void): this {
+    this.afterHook = fn
     return this
   }
 
@@ -140,6 +225,11 @@ export class ActionDef<T = any> {
   }
 
   run(handler: ActionHandler<T>): this {
+    if (this.handlerLocked) {
+      throw new Error(
+        `Action "${this.name}" is prebuilt; use .before()/.after() instead of .run()`
+      )
+    }
     this.handler = handler
     return this
   }

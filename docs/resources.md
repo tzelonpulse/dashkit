@@ -74,7 +74,7 @@ For `name: 'posts'` under `prefix: '/admin'`:
 | create form | `GET /admin/posts/create` → `POST /admin/posts` |
 | view page (read-only infolist) | `GET /admin/posts/:id` |
 | edit form (+ reactive reloads) | `GET /admin/posts/:id/edit` → `PUT /admin/posts/:id` |
-| delete | `DELETE /admin/posts/:id` |
+| delete | `DELETE /admin/posts/:id` (REST) and `actions.delete()` / `actions.bulkDelete()` |
 | relation-select option search | `GET /admin/posts/rel/:field` |
 | actions | `POST /admin/posts/actions/:name` |
 | relation managers (child table on edit/view) | `GET /admin/posts/:id/edit?relation=comments` |

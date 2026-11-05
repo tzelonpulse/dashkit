@@ -30,16 +30,23 @@ interface ActionButtonProps {
   recordId?: string | number | null
   /** for bulk actions — POSTs { recordIds } instead of { recordId } */
   recordIds?: Array<string | number>
+  /**
+   * Where the button is. The prebuilt delete redirects from a record page
+   * and refreshes a table, including an embedded relation table.
+   */
+  context: 'record' | 'table'
   /** called after a successful run (e.g. clear the table selection) */
   onDone?: () => void
+  /** Table refresh. Embedded tables reload only themselves. */
+  onRefresh?: () => void | Promise<void>
   /** 403 on a row action — the table permissions are stale */
   onForbidden?: () => void | Promise<void>
   /** Policy denial message. The button stays focusable and does not run. */
   disabledReason?: string
 }
 
-function actionBody({ action, recordId, recordIds }: ActionButtonProps): Record<string, any> {
-  return action.bulk ? { recordIds } : { recordId }
+function actionBody({ action, recordId, recordIds, context }: ActionButtonProps): Record<string, any> {
+  return action.bulk ? { recordIds, context } : { recordId, context }
 }
 
 interface ActionResultPayload {
@@ -51,12 +58,18 @@ interface ActionResultPayload {
   skipped?: number
 }
 
-function applyActionResult(result: ActionResultPayload | null) {
+function applyActionResult(
+  result: ActionResultPayload | null,
+  onRefresh?: () => void | Promise<void>
+) {
   if (!result) return
 
   function showToast() {
-    if (result?.toast) toast[result.toast.type](result.toast.message)
+    // The skip notice is raised first so the action's own toast is the
+    // front of the sonner stack. A prebuilt delete already names the
+    // skipped count; the info line stays for actions that do not.
     if (result?.skipped) toast.info(`${result.skipped} record(s) skipped (not authorized)`)
+    if (result?.toast) toast[result.toast.type](result.toast.message)
   }
 
   if (result.download) window.location.href = result.download
@@ -67,7 +80,10 @@ function applyActionResult(result: ActionResultPayload | null) {
     router.visit(result.redirect, { onFinish: () => setTimeout(showToast, 0) })
   } else {
     showToast()
-    if (result.refresh) router.reload()
+    if (result.refresh) {
+      if (onRefresh) void onRefresh()
+      else router.reload()
+    }
   }
 }
 
@@ -128,19 +144,26 @@ function toastRequestError(error: unknown, onForbidden?: () => void | Promise<vo
   toast.error(message)
 }
 
-function ConfirmActionButton(props: ActionButtonProps) {
-  const { action } = props
+/** Confirm and plain actions post the same body and read the result the same way. */
+function usePlainRun(props: ActionButtonProps) {
   const http = useHttp<Record<string, any>, ActionResultPayload>(actionBody(props))
 
   async function run() {
     try {
-      const result = await http.post(action.url)
+      const result = await http.post(props.action.url)
       props.onDone?.()
-      applyActionResult(result)
+      applyActionResult(result, props.onRefresh)
     } catch (error) {
       toastRequestError(error, props.onForbidden)
     }
   }
+
+  return { http, run }
+}
+
+function ConfirmActionButton(props: ActionButtonProps) {
+  const { action } = props
+  const { http, run } = usePlainRun(props)
 
   return (
     <AlertDialog>
@@ -188,7 +211,7 @@ function FormActionButton(props: ActionButtonProps) {
       const result = await http.post(action.url)
       setOpen(false)
       props.onDone?.()
-      applyActionResult(result)
+      applyActionResult(result, props.onRefresh)
     } catch (error) {
       const mapped = mapValidationErrors(error)
       if (mapped) setErrors(mapped)
@@ -238,17 +261,7 @@ function FormActionButton(props: ActionButtonProps) {
 
 function PlainActionButton(props: ActionButtonProps) {
   const { action } = props
-  const http = useHttp<Record<string, any>, ActionResultPayload>(actionBody(props))
-
-  async function run() {
-    try {
-      const result = await http.post(action.url)
-      props.onDone?.()
-      applyActionResult(result)
-    } catch (error) {
-      toastRequestError(error, props.onForbidden)
-    }
-  }
+  const { http, run } = usePlainRun(props)
 
   return (
     <Button

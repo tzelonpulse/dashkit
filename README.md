@@ -25,8 +25,8 @@ export default defineResource({
   table: () => [column('title').sortable(), column('status').badge()],
   filters: () => [filter.select('status').options(statusOptions)],
   actions: () => [
-    action<Post>('delete').color('danger').confirm({ heading: 'Delete post?' })
-      .run(async ({ record, source, notify }) => { /* ... */ }),
+    actions.delete<Post>(),
+    actions.bulkDelete<Post>(),
   ],
 })
 ```

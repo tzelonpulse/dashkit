@@ -39,6 +39,7 @@ function PageHeader({ schema }: { schema: FormSchema }) {
           actions={schema.meta.actions}
           disabledActions={schema.meta.disabledActions}
           recordId={schema.record?.id ?? null}
+          context="record"
         />
       </div>
     </div>

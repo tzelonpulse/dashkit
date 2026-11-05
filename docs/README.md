@@ -10,7 +10,7 @@ The one idea everything follows from: **a Resource is data, not code.** You decl
 - [Resources](resources.md) — `defineResource` anatomy: source, transformer, validator, nav, authorize, and how the seven CRUD pages derive from it.
 - [Forms & fields](forms.md) — the 12 field types, section layout, server-side `visibleWhen`, reactive round-trips, and derived validation hints.
 - [Tables](tables.md) — columns, sorting, search, filters, pagination, and row selection; all server-driven and URL-addressable.
-- [Actions](actions.md) — plain / confirm / modal-form / bulk actions, the `ActionContext` handlers receive, and the JSON `ActionResult` contract.
+- [Actions](actions.md) — plain / confirm / modal-form / bulk actions, prebuilt `actions.delete()` / `actions.bulkDelete()`, the `ActionContext` handlers receive, and the JSON `ActionResult` contract.
 - [Data sources](data-sources.md) — the `DataSource` interface; `LucidSource` (ORM) and `ApiSource` (remote REST) drive identical CRUD; writing your own.
 - [Authorization](authorization.md) — the `authorize` hook, `bouncerPolicy`, the ability vocabulary, and where enforcement happens.
 - [Navigation](navigation.md) — sidebar groups, sort order, live badges, brand.

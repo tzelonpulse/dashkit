@@ -4,7 +4,7 @@ import type { AccessFn, AccessResult, AuthorizeHook, CanFn } from 'dashkit'
  * `any` is assignable both ways, so a plain annotation cannot see it.
  * `0 extends 1 & any` is true, and that makes `IsExact` false.
  */
-type IsAny<T> = 0 extends 1 & T ? true : false
+export type IsAny<T> = 0 extends 1 & T ? true : false
 
 type IsExact<A, B> =
   IsAny<A> extends true
@@ -17,7 +17,7 @@ type IsExact<A, B> =
           : false
         : false
 
-type AssertExact<A, B> = IsExact<A, B> extends true ? true : never
+export type AssertExact<A, B> = IsExact<A, B> extends true ? true : never
 
 /**
  * Typecheck fixture for CanFn vs AccessFn. Not a Japa test.

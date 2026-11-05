@@ -41,7 +41,9 @@ actions: () => [
 ]
 ```
 
-Chainables: `.label()` `.color('default'|'danger')` `.confirm(spec)` `.form(fields)` `.fill(({record}) => values)` `.validate(vineSchema)` `.ability(name)` `.visible(record => boolean)` `.hidden(record => boolean)` `.authorizationTooltip()` `.bulk()` `.run(handler)`.
+Chainables: `.label()` `.color('default'|'danger')` `.confirm(spec)` `.form(fields)` `.fill(({record}) => values)` `.validate(vineSchema)` `.ability(name)` `.visible(record => boolean)` `.hidden(record => boolean)` `.authorizationTooltip()` `.bulk()` `.run(handler)` `.before(ctx)` `.after(ctx)` `.successNotification(message)`.
+
+`.confirm()` merges. A second call keeps every field the new spec does not set. A plain action must include a heading; building the spec throws `Action "name" .confirm() needs a heading` when it does not. A prebuilt action's defaults supply the heading, so a body-only override keeps it.
 
 ## What the handler receives
 
@@ -53,8 +55,22 @@ interface ActionContext<T> {
   source: DataSource<T>     // the resource's own source
   notify: { success(m); info(m); error(m) }  // → toast instruction to the client
   http: HttpContext         // full Adonis context (auth, request, …)
+  skipped: number           // bulk records the ability check skipped; 0 for a record action
+  resource: {
+    name: string
+    labels: { singular: string; plural: string }  // "Post" / "posts"
+    idKey: string
+    indexUrl: string        // registry prefix + name, e.g. "/admin/posts"
+  }
+  cancel(message?: string): never  // 200 + error toast; deletes nothing; after does not run
 }
 ```
+
+`resource.labels` comes from `resourceLabels()`: `plural` is `nav.label` or the humanized name, lowercased, and `singular` strips a trailing "s" from that plural and capitalizes the first letter. The same pair is used for empty-state headings and the created/saved/deleted flashes. A nav label wins over the resource name. There is no separate model-label setting in this slice.
+
+`cancel()` throws an internal sentinel. `handleAction` turns that into `200` with an error toast (`Action cancelled` when the message is omitted). Any other throw stays a `500` and is not reported as a cancel.
+
+`handleAction` runs `.before()`, then the handler, then `.after()`, for every action. A bulk action still sees one pair of hooks around the whole set, because the handler receives the authorized records together. `after` does not run when `before` cancels or throws, or when the handler throws.
 
 ## The result contract
 
@@ -67,7 +83,7 @@ Handlers return a JSON `ActionResult`; the client interprets it:
   toast?: ToastSpec }  // usually set via notify.* instead
 ```
 
-Everything travels over one generic endpoint: `POST :prefix/:resource/actions/:name` with body `{ recordId?, recordIds?, ...formFields }`. Modal-form input validates through the action's own Vine schema (unknown keys are stripped, so `recordId` never leaks into `data`).
+Everything travels over one generic endpoint: `POST :prefix/:resource/actions/:name` with body `{ recordId?, recordIds?, context?, ...formFields }`. `context` is `'record' | 'table'`. It chooses navigation only, never authorization. Modal-form input validates through the action's own Vine schema (unknown keys are stripped, so `recordId` never leaks into `data`).
 
 ## Where actions appear
 
@@ -98,7 +114,45 @@ action<Post>('bulkDelete')
   }),
 ```
 
-The client posts `recordIds: [...]`. The server loads each record and runs the ability check **per record**: unauthorized records are *skipped* (the response carries a `skipped` count, shown as an info toast), a fully-denied selection is a 403, an empty selection a 400. The handler receives only the authorized survivors.
+The client posts `recordIds: [...]`. The server loads each record and runs the ability check **per record**: unauthorized records are *skipped* (`ActionContext.skipped` is set before the handler runs), a fully-denied selection is a 403, an empty selection a 400. The handler receives only the authorized survivors. When the response includes `skipped`, the client shows it as an info toast and then the action's own toast, so the action toast sits in front of the stack. The prebuilt delete's default toast already names the skip, so that response omits `skipped`. A `.successNotification()` or a hand-written action still receives the count. The per-id `find` is the N+1 tracked on #58; chunking is #21.
+
+## Prebuilt delete
+
+`actions.delete()` and `actions.bulkDelete()` are factories. Each returns an ordinary `ActionDef` with the handler already set, so the access check and the `ActionSpec` path do not grow a new kind. There is no schema change. Both call `source.delete(id)` only, which is the same method on LucidSource, ApiSource, and ScopedSource.
+
+```ts
+import { actions } from 'dashkit'
+
+actions: () => [
+  actions.delete<Post>(),
+  actions.bulkDelete<Post>().confirm({ body: 'Published posts will be skipped.' }),
+]
+```
+
+`actions.delete<Post>()` takes an optional type argument so the hooks see that row. It defaults to `any`, like `action()`. Inferring the row from the resource is a later change.
+
+What the factory sets:
+
+| | `delete()` | `bulkDelete()` |
+|---|---|---|
+| name | `delete` | `bulkDelete` |
+| ability | `delete` | `delete` |
+| color | `danger` | `danger` |
+| label | `Delete` | `Delete selected` |
+| other | `.authorizationTooltip()` | `.bulk()` and `.authorizationTooltip()` |
+
+Confirm and the success toast are functions of the resource labels, resolved when the spec is built and when the action runs. A resource named `posts` with no nav label reads:
+
+- Row and record confirm: heading `Delete post?`, body `This cannot be undone.`, submit `Delete`. Toast: `Post deleted`.
+- Bulk confirm: heading `Delete selected posts?`. Toast: `2 posts deleted`, or `2 posts deleted, 1 skipped` when a row was denied. One deleted record reads `1 post deleted`.
+
+The heading lowercases the first letter of `singular` so it sits in the question. The toast and the flashes keep the capitalized singular. `.confirm({ body })` merges into those defaults, so the heading stays. `.successNotification(string | (ctx) => string)` replaces the toast. `.label()` still changes the button.
+
+`.run()` throws `Action "delete" is prebuilt; use .before()/.after() instead of .run()` (the name is the action's). The handler only deletes. `handleAction` runs the hooks. Inside `before`, `ctx.cancel(message?)` deletes nothing.
+
+The button sends `context`. From a record page the result is `{ redirect: indexUrl }` using `registry.prefix` (`/admin/posts`, or whatever the panel is mounted at). From a table, including an embedded relation table, the result is `{ refresh: true }`. The table reloads itself and keeps `?filter`, `page`, and the owner URL. A call that omits `context` still redirects a record delete and refreshes a bulk delete.
+
+`DELETE :resource/:id` stays the REST destroy route. Its flash uses the same singular label. The record page, each index row, and the bulk bar each render one Delete button; the action is that button.
 
 ## Validation errors in modals
 

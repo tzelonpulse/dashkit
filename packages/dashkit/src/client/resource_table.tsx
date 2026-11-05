@@ -216,7 +216,9 @@ export function ResourceTable({
               key={`${action.name}:${selected.join(',')}`}
               action={action}
               recordIds={selected}
+              context="table"
               onDone={() => updateSelected(() => [])}
+              onRefresh={() => refetchTable(table)}
             />
           ))}
         </div>
@@ -285,7 +287,9 @@ export function ResourceTable({
                         )}
                         disabledActions={row.disabledActions}
                         recordId={row.id}
+                        context="table"
                         onForbidden={() => refetchTable(table)}
+                        onRefresh={() => refetchTable(table)}
                       />
                     </div>
                   </TableCell>

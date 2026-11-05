@@ -12,7 +12,8 @@ import {
   type FieldHints,
   type IntrospectableValidator,
 } from './hints.ts'
-import type { ActionSpec, FieldNode, FormSchema, Operation, RepeaterNode, SchemaNode } from './types.ts'
+import { resourceLabels } from './resource_labels.ts'
+import type { ActionSpec, ConfirmSpec, FieldNode, FormSchema, Operation, RepeaterNode, SchemaNode } from './types.ts'
 
 export interface BuildFormOptions<T> {
   operation: Operation
@@ -157,7 +158,7 @@ export async function buildActionSpecs<T>(
       disabledActions[def.name] = decision.message
       continue
     }
-    specs.push(await buildActionSpec(def, base, prefix, { record, source }))
+    specs.push(await buildActionSpec(def, base, prefix, { record, source, resource }))
   }
 
   return {
@@ -176,16 +177,47 @@ function bareActionSpec<T>(def: ActionDef<T>, base: string): ActionSpec {
   }
 }
 
+interface ActionSpecBinding<T> {
+  record?: T
+  source?: DataSource<T>
+  /** Present so prebuilt confirm copy can use the resource labels. */
+  resource?: { name: string; nav?: { label?: string } }
+}
+
+/**
+ * Defaults are functions of the labels because an ActionDef does not know
+ * its resource. A `.confirm()` override merges in, so a body-only call
+ * keeps the heading.
+ */
+function resolveActionConfirm<T>(
+  def: ActionDef<T>,
+  resource: { name: string; nav?: { label?: string } } | undefined
+): ConfirmSpec | undefined {
+  if (def.defaultConfirm) {
+    if (!resource) {
+      throw new Error(`Cannot resolve confirm copy for action "${def.name}" without a resource`)
+    }
+    return { ...def.defaultConfirm(resourceLabels(resource)), ...def.confirmOverride }
+  }
+  const override = def.confirmOverride
+  if (!override) return undefined
+  if (!override.heading) {
+    throw new Error(`Action "${def.name}" .confirm() needs a heading`)
+  }
+  return { ...override, heading: override.heading }
+}
+
 export async function buildActionSpec<T>(
   def: ActionDef<T>,
   base: string,
   prefix: string,
-  binding?: { record: T; source: DataSource<T> }
+  binding?: ActionSpecBinding<T>
 ): Promise<ActionSpec> {
   const spec = bareActionSpec(def, base)
-  if (def.confirmSpec) spec.confirm = def.confirmSpec
+  const confirm = resolveActionConfirm(def, binding?.resource)
+  if (confirm) spec.confirm = confirm
 
-  if (def.formDefs && binding) {
+  if (def.formDefs && binding?.record && binding.source) {
     const scope = def.fillFn ? def.fillFn({ record: binding.record }) : {}
     const context: BuildContext = {
       scope,

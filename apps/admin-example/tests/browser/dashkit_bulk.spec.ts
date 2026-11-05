@@ -35,9 +35,9 @@ test.group('Dashkit bulk actions (browser)', (group) => {
     await page.getByRole('alertdialog').waitFor()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete selected' }).click()
 
-    // success toast + per-record-authorization info toast
-    await page.getByText('2 post(s) deleted').waitFor()
-    await page.getByText('1 record(s) skipped (not authorized)').waitFor()
+    // The prebuilt toast already names the skip, so there is no second info toast.
+    await page.getByText('2 posts deleted, 1 skipped').waitFor()
+    assert.equal(await page.getByText('1 record(s) skipped (not authorized)').count(), 0)
 
     // table refreshed: only the published post remains, selection cleared
     await page.getByRole('cell', { name: 'Draft one' }).waitFor({ state: 'detached' })

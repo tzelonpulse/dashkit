@@ -38,9 +38,9 @@ test.group('Dashkit bulk actions', (group) => {
     response.assertStatus(200)
     response.assertBodyContains({
       refresh: true,
-      skipped: 1,
-      toast: { type: 'success', message: '2 post(s) deleted' },
+      toast: { type: 'success', message: '2 posts deleted, 1 skipped' },
     })
+    assert.notProperty(response.body(), 'skipped')
 
     assert.isNull(await Post.find(draftA.id))
     assert.isNull(await Post.find(draftB.id))

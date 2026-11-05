@@ -1,15 +1,6 @@
 import type { ResourceDefinition } from '../define_resource.ts'
-import { humanize } from '../fields.ts'
 import type { FilterIndicator, TableEmptyState } from './table_types.ts'
-
-/**
- * The same label the nav uses (`nav.label`, or `humanize(name)`), lowercased
- * so it sits in a sentence: `blog_posts` becomes "blog posts", and a nav
- * label "Stories" stays "stories" instead of being humanized again.
- */
-function pluralLabel(resource: { name: string; nav?: { label?: string } }): string {
-  return (resource.nav?.label ?? humanize(resource.name)).toLowerCase()
-}
+import { resourceLabels } from './resource_labels.ts'
 
 /**
  * Plain data for the client. Present only when the source reports
@@ -26,7 +17,7 @@ export function resolveEmptyState<T>(
 ): TableEmptyState | undefined {
   if (total !== 0) return undefined
 
-  const label = pluralLabel(resource)
+  const label = resourceLabels(resource).plural
   const searched = search !== null && search !== ''
   const removable = indicators.some((chip) => chip.removable)
   if (searched || removable) {

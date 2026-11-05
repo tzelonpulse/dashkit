@@ -12,7 +12,14 @@ import {
 import type { ResourceDefinition } from '../define_resource.ts'
 // Type-only side effect: applies the HttpRequest.validateUsing augmentation
 import type {} from '@adonisjs/core/providers/vinejs_provider'
-import type { ActionDef, ActionResult, ToastSpec } from '../actions.ts'
+import {
+  cancelAction,
+  isActionCancelled,
+  type ActionContext,
+  type ActionDef,
+  type ActionResult,
+  type ToastSpec,
+} from '../actions.ts'
 import { resolveActionAccess, type ActionAccessContext } from '../schema/action_access.ts'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildForm } from '../schema/builder.ts'
@@ -26,10 +33,10 @@ import {
   flashSuccess,
   formInputFromQuery,
   inertiaOf,
-  labelFor,
   navProps,
   promoteFileFields,
 } from './handler_context.ts'
+import { resourceLabels } from '../schema/resource_labels.ts'
 import { ownerRelations } from './relation_handlers.ts'
 
 /** POST :prefix/uploads — out-of-band multipart; the form only ever sees the token */
@@ -192,21 +199,91 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
     error: (message: string) => (collectedToast = { type: 'error', message }),
   }
 
-  const result: ActionResult =
-    (await definition.handler({
-      record,
-      records,
-      data,
-      source: resource.source,
-      notify,
-      http: ctx,
-    })) ?? {}
+  const actionContext: ActionContext<any> = {
+    record,
+    records,
+    data,
+    source: resource.source,
+    notify,
+    http: ctx,
+    skipped,
+    resource: {
+      name: resource.name,
+      labels: resourceLabels(resource),
+      idKey: resource.idKey,
+      indexUrl: `${trimSlash(registry.prefix)}/${resource.name}`,
+    },
+    cancel: cancelAction,
+  }
 
+  let result: ActionResult
+  try {
+    result = await runHandler(definition, actionContext)
+  } catch (error) {
+    if (!isActionCancelled(error)) throw error
+    return ctx.response.json({ toast: { type: 'error', message: error.message } })
+  }
+
+  const toast = result.toast ?? collectedToast ?? successToast(definition, actionContext)
   return ctx.response.json({
     ...result,
-    toast: result.toast ?? collectedToast,
-    ...(skipped > 0 && { skipped }),
+    ...(toast ? { toast } : {}),
+    ...(includeSkipped(definition, result, collectedToast, skipped) ? { skipped } : {}),
   })
+}
+
+/**
+ * Hooks wrap every action, once around the handler. Bulk delete therefore
+ * runs them once around the whole set. `after` does not run when `before`
+ * cancels or throws, or when the handler throws.
+ */
+async function runHandler(
+  definition: ActionDef<any>,
+  actionContext: ActionContext<any>
+): Promise<ActionResult> {
+  const handler = definition.handler
+  if (!handler) return {}
+  if (definition.beforeHook) await definition.beforeHook(actionContext)
+  const result = (await handler(actionContext)) ?? {}
+  if (definition.afterHook) await definition.afterHook(actionContext)
+  return result
+}
+
+/**
+ * The prebuilt default toast already names how many were skipped, so the
+ * response leaves `skipped` off and the client does not add the generic
+ * info toast. A custom toast, or a hand-written action, still gets the count.
+ */
+function includeSkipped(
+  definition: ActionDef<any>,
+  result: ActionResult,
+  collectedToast: ToastSpec | undefined,
+  skipped: number
+): boolean {
+  if (skipped <= 0) return false
+  if (result.toast || collectedToast) return true
+  return definition.successText !== undefined || !definition.defaultSuccess
+}
+
+function trimSlash(prefix: string): string {
+  return prefix.endsWith('/') ? prefix.slice(0, -1) : prefix
+}
+
+/** Prebuilt success copy, or a `.successNotification()` that replaces it. */
+function successToast(definition: ActionDef<any>, ctx: ActionContext): ToastSpec | undefined {
+  const message = successMessage(definition, ctx)
+  return message === undefined ? undefined : { type: 'success', message }
+}
+
+function successMessage(definition: ActionDef<any>, ctx: ActionContext): string | undefined {
+  if (definition.successText !== undefined) {
+    return typeof definition.successText === 'function'
+      ? definition.successText(ctx)
+      : definition.successText
+  }
+  if (!definition.defaultSuccess) return undefined
+  const deleted = ctx.records ? ctx.records.length : ctx.record ? 1 : 0
+  return definition.defaultSuccess(ctx.resource.labels, { deleted, skipped: ctx.skipped })
 }
 
 /**
@@ -324,7 +401,7 @@ export async function handleStore(
   const record = await resource.source.create(payload)
   const id = (record as Record<string, unknown>)[resource.idKey]
 
-  flashSuccess(ctx, `${labelFor(resource.name)} created`)
+  flashSuccess(ctx, `${resourceLabels(resource).singular} created`)
   return ctx.response
     .redirect()
     .toPath(`${registry.prefix}/${resource.name}/${String(id)}/edit`)
@@ -375,7 +452,7 @@ export async function handleDestroy(ctx: HttpContext, registry: DashkitRegistry)
 
   await resource.source.delete(ctx.params.id)
 
-  flashSuccess(ctx, `${labelFor(resource.name)} deleted`)
+  flashSuccess(ctx, `${resourceLabels(resource).singular} deleted`)
   return ctx.response.redirect().toPath(`${registry.prefix}/${resource.name}`)
 }
 
@@ -446,7 +523,7 @@ export async function handleUpdate(
     await uploads.remove(key)
   }
 
-  flashSuccess(ctx, `${labelFor(resource.name)} saved`)
+  flashSuccess(ctx, `${resourceLabels(resource).singular} saved`)
   return ctx.response
     .redirect()
     .toPath(`${registry.prefix}/${resource.name}/${ctx.params.id}/edit`)

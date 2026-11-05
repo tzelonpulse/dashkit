@@ -122,7 +122,7 @@ meta.emptyState?: {
 }
 ```
 
-`variant: 'filtered'` means `search` is non-empty, or at least one chip has `removable: true`. A default that produces a removable chip counts. A `.removable(false)` chip does not, because the user cannot clear it. The `empty` heading is the resource's `emptyState.heading`, or `No ${label}` when that is unset. `label` is the nav label (`nav.label`, or `humanize(name)` when that is unset), lowercased, so `blog_posts` reads `No blog posts` and a nav label `Stories` reads `No stories`. `description` and `icon` are copied from the resource only for the `empty` variant. The `filtered` heading is `No ${label} match your filters`, or `No ${label} match your search` when search is the only thing that counts, with no configured description or icon. Relation tables call `buildTable` on the child, so they use the child's `emptyState`. There is no extra query.
+`variant: 'filtered'` means `search` is non-empty, or at least one chip has `removable: true`. A default that produces a removable chip counts. A `.removable(false)` chip does not, because the user cannot clear it. The `empty` heading is the resource's `emptyState.heading`, or `No ${label}` when that is unset. `label` is `resourceLabels(resource).plural`: the nav label, or `humanize(name)` when that is unset, lowercased. `blog_posts` reads `No blog posts` and a nav label `Stories` reads `No stories`. `singular` strips a trailing `s` from that plural and capitalizes the first letter (`Post`, or `Article` when the nav label is `Articles`). Created, saved, and deleted flashes use `singular`. Prebuilt delete uses both. `description` and `icon` are copied from the resource only for the `empty` variant. The `filtered` heading is `No ${label} match your filters`, or `No ${label} match your search` when search is the only thing that counts, with no configured description or icon. Relation tables call `buildTable` on the child, so they use the child's `emptyState`. There is no extra query.
 
 `selectedLabels` is filled by `DataSource.optionLabels`, one lookup per relation filter, before `list()`. A returned `Map` means the source checked existence, and ids missing from it are removed from the echo. `null` means the source cannot resolve labels: the ids stay, and the client uses the label from the option that was picked, then the raw id. `.preload()` adds `options` from one capped `options()` call, run in the same `Promise.all` as the label lookup. The filter route slices that page to 20 even when the source does not.
 
@@ -217,6 +217,7 @@ DELETE :prefix/:resource/:id/relations/:name/:childId              nested delete
 GET    :prefix/:resource/rel/:field      relation options (viewAny)   → JSON [{value,label}]
 GET    :prefix/:resource/filter-rel/:key   relation-filter options (viewAny) → JSON [{value,label}]
 POST   :prefix/:resource/actions/:name   run action       (action name / .ability())  → JSON ActionResult
+                                              body may include context: 'record' | 'table' (navigation only)
 POST   :prefix/uploads                   multipart upload → token JSON
 GET    :prefix/uploads/:token/preview    temp-file preview
 GET    :prefix/files/*                   promoted files (traversal-guarded)
@@ -235,7 +236,9 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `schema/action_access.ts` | `resolveActionAccess` (hidden, then allowed, then disabled) and the per-request `(ability, recordKey)` memo of `AccessResult` |
 | `filters.ts` | `filter.select` / `filter.ternary` / `filter.relation` / `filter.checkbox` / `filter.form` / `filter.dateRange`, `parseFilterInput` (one parser for index and relation tables), `resolveRelationFilters` (one batched label lookup per relation filter, before `list()`), `buildFilterIndicators` |
 | `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, per-row abilities and actions, `meta.emptyState` when `total === 0`) |
-| `schema/empty_state.ts` | `resolveEmptyState` — variant, heading, description, and icon from `total`, search, and removable chips |
+| `schema/empty_state.ts` | `resolveEmptyState` — variant, heading, description, and icon from `total`, search, and removable chips. The heading's plural comes from `resourceLabels` |
+| `schema/resource_labels.ts` | `resourceLabels(resource)` → `{ singular, plural }`. One helper for empty states, flashes, and prebuilt delete copy |
+| `prebuilt_actions.ts` | `actions.delete()` and `actions.bulkDelete()`. Ordinary `ActionDef`s; the handler calls `source.delete(id)` |
 | `schema/relation_builder.ts` | `buildRelations` — owner page tabs + a scoped child `TableSchema` |
 | `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete; passes `options` and `optionLabels` through |
 | `schema/nav_builder.ts` | `buildNav` (labels, groups, sort, badges) |
@@ -256,7 +259,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `pages/form.tsx` / `pages/index.tsx` | the two generic Inertia pages (form + infolist branch; table + filters + selection) |
 | `pages.ts` | `dashkitPages` map for the consumer's Inertia resolver (local page with same name overrides) |
 | `fields/` `entries/` | one input component and one display entry per field type |
-| `actions/` | ActionBar + ActionButton (confirm dialog / form modal / plain; `useHttp` submit; ActionResult interpretation) |
+| `actions/` | ActionBar + ActionButton (confirm dialog / form modal / plain; `useHttp` submit; body includes `context: 'record' \| 'table'`; ActionResult interpretation). A table passes its own refresh so an embedded relation table reloads only itself |
 | `admin_shell.tsx` | sidebar chrome from NavSchema |
 | `ui/` | vendored shadcn primitives (dashkit-owned; consumers never run shadcn) |
 | `theme.css` | shadcn design tokens — the consumer's theming surface |

@@ -7,6 +7,7 @@ import {
   type LucidQuery,
   LucidSource,
   action,
+  actions,
   bouncerPolicy,
   column,
   defineResource,
@@ -164,31 +165,8 @@ export default defineResource({
   ],
   relations: () => [relation.hasMany('comments', 'postId').label('Comments')],
   actions: () => [
-    action<Post>('delete')
-      .label('Delete')
-      .color('danger')
-      .authorizationTooltip()
-      .confirm({ heading: 'Delete post?', body: 'This cannot be undone.', submit: 'Delete' })
-      .run(async ({ record, source, notify }) => {
-        if (!record) return
-        await source.delete(record.id)
-        notify.success('Post deleted')
-        return { redirect: '/admin/posts' }
-      }),
-    action<Post>('bulkDelete')
-      .label('Delete selected')
-      .color('danger')
-      .bulk()
-      .ability('delete')
-      .confirm({ heading: 'Delete selected posts?', body: 'Published posts will be skipped.' })
-      .run(async ({ records, source, notify }) => {
-        if (!records) return
-        for (const post of records) {
-          await source.delete(post.id)
-        }
-        notify.success(`${records.length} post(s) deleted`)
-        return { refresh: true }
-      }),
+    actions.delete<Post>(),
+    actions.bulkDelete<Post>().confirm({ body: 'Published posts will be skipped.' }),
     action<Post>('changeAuthor')
       .label('Change author')
       .form([field.relation('authorId').label('New author').searchable()])

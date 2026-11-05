@@ -4,8 +4,12 @@ import { ActionButton } from './action_button'
 interface ActionBarProps {
   actions: ActionSpec[]
   recordId: string | number | null
+  /** Record page redirects; a table refreshes in place. */
+  context: 'record' | 'table'
   /** Row actions: a 403 means the table is stale and should reload. */
   onForbidden?: () => void | Promise<void>
+  /** Successful table refresh. Embedded tables reload only themselves. */
+  onRefresh?: () => void | Promise<void>
   /** Action name → policy message. Those buttons render disabled. */
   disabledActions?: Record<string, string>
 }
@@ -15,7 +19,14 @@ function bareSpec(action: ActionSpec): ActionSpec {
   return { name: action.name, label: action.label, color: action.color, url: action.url }
 }
 
-export function ActionBar({ actions, recordId, onForbidden, disabledActions }: ActionBarProps) {
+export function ActionBar({
+  actions,
+  recordId,
+  context,
+  onForbidden,
+  onRefresh,
+  disabledActions,
+}: ActionBarProps) {
   if (actions.length === 0) return null
 
   return (
@@ -27,7 +38,9 @@ export function ActionBar({ actions, recordId, onForbidden, disabledActions }: A
             key={action.name}
             action={disabledReason ? bareSpec(action) : action}
             recordId={recordId}
+            context={context}
             onForbidden={onForbidden}
+            onRefresh={onRefresh}
             disabledReason={disabledReason}
           />
         )

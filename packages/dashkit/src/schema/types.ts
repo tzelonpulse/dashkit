@@ -149,7 +149,10 @@ export interface ActionSpec {
   name: string
   label: string
   color: ActionColor
-  /** POST target; body is { recordId, ...formFields } */
+  /**
+   * POST target. Body is `{ recordId? , recordIds?, context?, ...formFields }`.
+   * `context` is `record` or `table` and only chooses redirect versus refresh.
+   */
   url: string
   confirm?: ConfirmSpec
   /** Modal form nodes, built with fill() values when a record is in scope */

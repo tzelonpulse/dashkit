@@ -61,6 +61,7 @@ export type {
   ToastSpec,
   VisibleFn,
 } from './actions.ts'
+export { actions } from './prebuilt_actions.ts'
 
 export { buildForm } from './schema/builder.ts'
 export type { BuildFormOptions } from './schema/builder.ts'
