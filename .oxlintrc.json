@@ -199,6 +199,30 @@
       }
     },
     {
+      "files": ["packages/dashkit/src/testing/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": ["useEffect", "useLayoutEffect"],
+                "message": "Fetch from event handlers and derive state; see docs/architecture.md"
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^@(japa|adonisjs)/",
+                "allowTypeImports": true,
+                "message": "dashkit/testing has no runtime dependency on Japa or Adonis. See docs/testing.md."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // Unmount cleanup for the relation-options request. The one permanent effect.
       "files": ["packages/dashkit/src/client/relation_search.ts"],
       "rules": {

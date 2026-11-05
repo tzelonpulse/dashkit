@@ -70,13 +70,14 @@ Zones, first match wins. `requireAllFiles` is on. The diagram and the full impor
 8. `compile` — the rest of `schema/**`. `dsl`, `contracts`, `source_core`, `shared`.
 9. `http` — controllers, providers, services, uploads, `registry.ts`. `compile`, `dsl`, `contracts`, `source_core`, `shared`. Not `adapters`.
 10. `commands` — `commands/**`. Nothing else.
-11. `dsl` — top-level `src/*.ts`. `contracts` and `shared`.
-12. `admin_example` — `apps/admin-example/**`.
-13. `api_example` — `apps/api-example/**`. Nothing else, including the other app.
+11. `testing` — `packages/dashkit/src/testing/**`. Type-only `contracts`. This is the `dashkit/testing` export. Oxlint rejects a runtime import from `@japa/` or `@adonisjs/` (a `import type` is allowed). `client` cannot import it.
+12. `dsl` — top-level `src/*.ts`. `contracts` and `shared`.
+13. `admin_example` — `apps/admin-example/**`.
+14. `api_example` — `apps/api-example/**`. Nothing else, including the other app.
 
-`dsl`, `compile`, and `http` do not import `LucidSource` or `ApiSource`. The only `allowTypeOnly` entry is `client` → `contracts`.
+`dsl`, `compile`, and `http` do not import `LucidSource` or `ApiSource`. The `allowTypeOnly` entries are `client` → `contracts` and `testing` → `contracts`.
 
-fallow attributes a named import through `index.ts` to the file that defines the name, not to `public_api`. `admin_example` therefore allows `public_api`, `adapters`, `dsl`, `contracts`, `client`, `compile`, `shared`, `source_core`, `http`, and `commands`. `client_ui` is not on that list. oxlint still rejects `dashkit/src/*` and a relative path into `packages/` from an app or a test.
+fallow attributes a named import through `index.ts` to the file that defines the name, not to `public_api`. `admin_example` therefore allows `public_api`, `adapters`, `dsl`, `contracts`, `client`, `compile`, `shared`, `source_core`, `http`, `commands`, and `testing`. `client_ui` is not on that list. oxlint still rejects `dashkit/src/*` and a relative path into `packages/` from an app or a test.
 
 Adding a file: put it in the directory for its zone. A new package export goes on the `public_api` list, above the broader pattern, or the first match will file it somewhere else. A new top-level `src/*.ts` file is `dsl`. A new `schema/*_types.ts` file is `contracts`; a new builder under `schema/` is `compile`. `requireAllFiles` fails when a source file matches no zone. Tests and `packages/dashkit/bin` stay in `allowUnmatched`.
 

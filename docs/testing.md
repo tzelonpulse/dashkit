@@ -57,6 +57,7 @@ Known breaks are listed in [#58](https://github.com/ShiftSec/dashkit/issues/58).
    Stub only `fetch`, the upstream API, and the clock. Prefer role and label locators over CSS selectors.
 3. **No test-only code in `src`.** Helpers and fixtures live under `tests/`.
    A file under `src/` that exists only so a test can import it does not belong there.
+   `dashkit/testing` is the exception that is not one: it is public API for consumer apps, built from `src/testing` and exported as `dashkit/testing`.
 4. **Fixed data.** Each test sets fixed records itself. Group hooks are only a global transaction or a truncate, as in `apps/admin-example/tests/functional/dashkit/posts.spec.ts`.
    Freeze the clock before reading it. Tests do not depend on order.
 5. **No sleeps.** Wait on `locator.waitFor()`, `waitForURL`, `waitForResponse`, or a condition poll. oxlint bans `waitForTimeout`.
@@ -69,3 +70,66 @@ Known breaks are listed in [#58](https://github.com/ShiftSec/dashkit/issues/58).
    The PR lists the named tests. A docs-only change says so.
 9. **One behavior per test.** The name states it. No committed `.pin()`.
    A skipped test links an issue.
+
+## Schema and action assertions
+
+Import them from `dashkit/testing`. They throw `AssertionError` from `node:assert` with `expected` and `actual` set, so Japa prints the diff. The package does not depend on `@japa/*` or `@adonisjs/*`. The helpers read the schema fields in [Architecture](architecture.md) (`columns`, `rows`, `values`, `meta.actions`, `meta.bulkActions`, `meta.disabledActions`, `layout`) and nothing else.
+
+`id` on a row partial selects `row.id` and is not compared to a cell. A string id and a number id match when their text is the same, so Lucid and ApiSource rows use one helper. A missing row fails with `no row with id 7 (rows: 1, 2, 3)`.
+
+```ts
+import {
+  assertActionAvailable,
+  assertActionDisabled,
+  assertActionFlash,
+  assertActionHidden,
+  assertActionRedirect,
+  assertFieldVisible,
+  assertFormHasField,
+  assertRowsInclude,
+  assertTableHasColumns,
+} from 'dashkit/testing'
+
+const table = response.inertiaProps.table
+assertTableHasColumns(table, ['title', 'status'])
+assertTableHasColumns(table, ['title', 'status', 'publishedAt'], { exact: true })
+assertRowsInclude(table, [{ id: post.id, title: 'Hello', status: 'draft' }])
+
+assertActionAvailable(table, 'delete', draft.id)
+// (table, name, id, message?)
+assertActionDisabled(table, 'delete', published.id, 'Only drafts can be deleted')
+assertActionHidden(table, 'publish', published.id)
+assertActionAvailable(table, 'bulkDelete')
+assertActionHidden(table, 'export')
+
+const schema = edit.inertiaProps.schema
+assertFormHasField(schema, 'title')
+assertFieldVisible(schema, 'publishedAt')
+assertActionAvailable(schema, 'changeAuthor')
+// (form, name, message?)
+assertActionDisabled(schema, 'delete', 'Only drafts can be deleted')
+assertActionHidden(schema, 'archive')
+
+assertActionFlash(deleted, { success: /Post deleted/ })
+assertActionRedirect(deleted, '/admin/posts')
+assertActionFlash(denied, { error: 'Only drafts can be deleted' })
+assertActionRedirect(denied, { back: true })
+```
+
+`assertTableHasColumns` checks that each key is present. `{ exact: true }` also checks order and that no extra column is present.
+
+`assertRowsInclude` matches `row.values` by subset. It does not deep-equal the row. Without `id`, any row may match.
+
+`assertFormHasField` and `assertFieldVisible` walk sections and repeater templates by `key`. Visible means the field's `visible` is true.
+
+`assertActionAvailable`, `assertActionDisabled`, and `assertActionHidden` take a `TableSchema` or a `FormSchema`. On a table row, available means the name is in `meta.actions` or `meta.bulkActions` and in `row.actions`. Disabled means `row.disabledActions[name]` is set (and equals `message` when given) and the name is not in `row.actions`. Hidden means the name is in neither. On a form, the same three read `meta.actions` and `meta.disabledActions`: a disabled name stays in `meta.actions` and is not available. `assertActionDisabled` has two call shapes: `(table, name, id, message?)` and `(form, name, message?)`. A row id passed to the form shape is a type error.
+
+A bulk action has no row. `assertActionAvailable(table, 'bulkDelete')` passes when the name is in `meta.bulkActions`. `assertActionHidden(table, name)` with no id passes when the name is not in that bulk list. A row action without an id fails and lists the row ids.
+
+Action outcomes are the post-#65 Inertia contract: flash and redirect. There is no helper for a JSON `toast` or `refresh` body.
+
+`assertActionFlash(response, { success?, error? })` reads `response.flashMessages()` for the `success` and `error` keys. A string must match exactly. A `RegExp` tests the text. When a followed Inertia visit has already consumed the session, the same keys are read from `body().props.flash`, which is what the layout toasts. A failure lists every flashed key.
+
+`assertActionRedirect(response, '/admin/posts')` compares the redirect location in this order: the last followed redirect (`response.redirects()`), then the `Location` or `X-Inertia-Location` header, then the Inertia page `url`. A path with no `?` matches that pathname and ignores the query. A path with `?` matches the query too. `assertActionRedirect(response, { back: true })` compares that location to the request `Referer`, including the query. The server's `redirect().back()` uses that header.
+
+An unknown action name stays a 404. Assert it with `response.assertStatus(404)`. A denial, a cancel, an unknown record, and an empty bulk selection flash `error` and redirect back.

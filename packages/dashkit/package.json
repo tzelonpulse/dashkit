@@ -17,6 +17,7 @@
   },
   "exports": {
     ".": "./dist/index.js",
+    "./testing": "./dist/testing/index.js",
     "./provider": "./dist/providers/dashkit_provider.js",
     "./services/main": "./dist/services/main.js",
     "./client": "./src/client/index.ts",

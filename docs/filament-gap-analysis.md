@@ -40,7 +40,7 @@
 | Custom pages / custom widgets / custom fields | [Custom pages](https://filamentphp.com/docs/5.x/navigation/custom-pages), [Custom fields](https://filamentphp.com/docs/5.x/forms/custom-fields) | **Missing** (no extension registry for client field kinds) |
 | Theming, dark mode, branding | [Styling](https://filamentphp.com/docs/5.x/styling/overview) | **Missing** (fixed `theme.css`, no dark-mode toggle, no branding API) |
 | Panel configuration (multi-panel, SPA mode, unsaved-changes alert, render hooks) | [Panel configuration](https://filamentphp.com/docs/5.x/panel-configuration) | **Missing** |
-| Testing helpers | [Testing](https://filamentphp.com/docs/5.x/testing/overview) | **Missing** |
+| Testing helpers | [Testing](https://filamentphp.com/docs/5.x/testing/overview) | **Has** (`dashkit/testing`: columns, rows, fields, action state, flash, redirect) |
 | Code generator | `make:filament-*` commands ([Resources](https://filamentphp.com/docs/5.x/resources/overview)) | **Has** (`make:dashkit:resource` Ace command) |
 | Non-Eloquent/remote data | Only via table [custom data](https://filamentphp.com/docs/5.x/tables/custom-data); resources are Eloquent-bound | **Has (stronger)** — `DataSource` seam: `LucidSource` + `ApiSource` with identical CRUD/validate/paginate |
 
@@ -94,7 +94,7 @@
 
 21. **Unsaved-changes alert + error notifications + panel config.** Warn before navigating away from dirty forms; status-code-specific error toasts; SPA-mode niceties. Docs: [panel-configuration](https://filamentphp.com/docs/5.x/panel-configuration). *dashkit mapping:* Inertia `router.on('before')` guard on dirty form state; an Inertia error handler mapping to toasts.
 
-22. **Testing helpers.** Filament ships assertion helpers for forms/schemas, tables, actions, and notifications on top of Livewire's test utilities (Pest + PHPUnit). Docs: [testing/overview](https://filamentphp.com/docs/5.x/testing/overview). *dashkit mapping:* dashkit's schemas are plain JSON, so the equivalent is a set of Japa assertion helpers over `FormSchema`/`TableSchema`/`ActionResult` responses — arguably easier than Filament's, worth shipping early.
+22. **Testing helpers.** Shipped as `dashkit/testing`. See [Running the tests](testing.md#schema-and-action-assertions). Action outcomes are flash and redirect, not a JSON `ActionResult`.
 
 ### P3 — nice-to-have
 

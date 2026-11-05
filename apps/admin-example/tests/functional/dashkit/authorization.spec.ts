@@ -3,6 +3,7 @@ import vine from '@vinejs/vine'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { AuthorizationResponse, BasePolicy } from '@adonisjs/bouncer'
 import { ApiSource, action, column, defineResource, field, bouncerPolicy, type DataSource } from 'dashkit'
+import { assertActionAvailable, assertActionDisabled, assertActionFlash, assertActionRedirect } from 'dashkit/testing'
 import dashkit from 'dashkit/services/main'
 import Post from '#models/post'
 import User from '#models/user'
@@ -49,32 +50,28 @@ test.group('Dashkit authorization', (group) => {
     const denied = await client
       .post('/admin/posts/actions/delete')
       .withInertia()
-      .header('Referer', '/admin/posts')
+      .header('Referer', '/admin/posts?page=2')
       .withCsrfToken()
       .loginAs(admin)
       .json({ recordId: published.id, context: 'table' })
 
     denied.assertStatus(200)
-    assert.equal(
-      (denied.inertiaProps as { flash?: { error?: string } }).flash?.error,
-      'Only drafts can be deleted'
-    )
+    assertActionFlash(denied, { error: 'Only drafts can be deleted' })
+    assertActionRedirect(denied, { back: true })
     assert.isNotNull(await Post.find(published.id))
 
     const draft = await createPost('draft')
     const allowed = await client
       .post('/admin/posts/actions/delete')
       .withInertia()
-      .header('Referer', '/admin/posts')
+      .header('Referer', `/admin/posts/${draft.id}/edit`)
       .withCsrfToken()
       .loginAs(admin)
-      .json({ recordId: draft.id, context: 'table' })
+      .json({ recordId: draft.id, context: 'record' })
 
     allowed.assertStatus(200)
-    assert.equal(
-      (allowed.inertiaProps as { flash?: { success?: string } }).flash?.success,
-      'Post deleted'
-    )
+    assertActionFlash(allowed, { success: 'Post deleted' })
+    assertActionRedirect(allowed, '/admin/posts')
     assert.isNull(await Post.find(draft.id))
   })
 
@@ -171,17 +168,17 @@ test.group('Dashkit authorization', (group) => {
 
     const response = await client.get('/admin/posts').withInertia().loginAs(admin)
     response.assertStatus(200)
-    const rows = (response.inertiaProps.table as { rows: Array<Record<string, any>> }).rows
+    const table = response.inertiaProps.table
+    assertActionAvailable(table, 'delete', draft.id)
+    assertActionDisabled(table, 'delete', published.id, 'Only drafts can be deleted')
+    const rows = (table as { rows: Array<Record<string, any>> }).rows
     const draftRow = rows.find((row) => row.id === draft.id)!
     const publishedRow = rows.find((row) => row.id === published.id)!
 
     assert.isTrue(draftRow.abilities.view)
     assert.isTrue(draftRow.abilities.update)
     assert.isTrue(draftRow.abilities.delete)
-    assert.include(draftRow.actions, 'delete')
     assert.isFalse(publishedRow.abilities.delete)
-    assert.notInclude(publishedRow.actions, 'delete')
-    assert.deepEqual(publishedRow.disabledActions, { delete: 'Only drafts can be deleted' })
     assert.notProperty(draftRow, 'disabledActions')
     assert.notProperty(draftRow.values, 'abilities')
     assert.notProperty(publishedRow.values, 'actions')

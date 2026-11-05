@@ -1,5 +1,6 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
+import { assertRowsInclude } from 'dashkit/testing'
 import Post from '#models/post'
 import Comment from '#models/comment'
 import User from '#models/user'
@@ -93,10 +94,12 @@ test.group('Dashkit table column types', (group) => {
 
     const response = await client.get('/admin/products').withInertia().loginAs(admin)
     response.assertStatus(200)
-    const table = response.inertiaProps.table as {
-      columns: Array<Record<string, unknown>>
-      rows: Array<{ values: Record<string, unknown> }>
-    }
+    // The stub sends the decimal as a string, the same shape as pg/mysql.
+    // Formatting to $1,234.50 happens in the cell renderer, not in ApiSource.
+    assertRowsInclude(response.inertiaProps.table, [
+      { name: 'Keyboard', price: '1234.50', stock: 1234 },
+    ])
+    const table = response.inertiaProps.table as { columns: Array<Record<string, unknown>> }
     const byKey = Object.fromEntries(table.columns.map((column) => [column.key, column]))
 
     assert.equal(byKey.name.kind, 'text')
@@ -109,13 +112,6 @@ test.group('Dashkit table column types', (group) => {
     assert.deepEqual(byKey.stock.format, { decimals: 0 })
     assert.equal(byKey.createdAt.kind, 'datetime')
     assert.notProperty(byKey.createdAt, 'format')
-
-    const keyboard = table.rows.find((row) => row.values.name === 'Keyboard')
-    assert.exists(keyboard)
-    // The stub sends the decimal as a string, the same shape as pg/mysql.
-    // Formatting to $1,234.50 happens in the cell renderer, not in ApiSource.
-    assert.equal(keyboard!.values.price, '1234.50')
-    assert.equal(keyboard!.values.stock, 1234)
   })
 
   test('an existing badge column still has no format', async ({ client, assert }) => {

@@ -50,7 +50,7 @@ gate = "new-only"
 # First match wins. A file lands in exactly one zone (`requireAllFiles`).
 # dsl, compile, and http never import adapters. Only `index.ts` (public_api)
 # re-exports LucidSource and ApiSource. The one type-only exception is
-# client → contracts. See docs/architecture.md.
+# client → contracts and testing → contracts. See docs/architecture.md.
 [[boundaries.zones]]
 name = "public_api"
 patterns = [
@@ -112,6 +112,10 @@ name = "commands"
 patterns = ["packages/dashkit/src/commands/**"]
 
 [[boundaries.zones]]
+name = "testing"
+patterns = ["packages/dashkit/src/testing/**"]
+
+[[boundaries.zones]]
 name = "dsl"
 patterns = ["packages/dashkit/src/*.ts"]
 
@@ -167,6 +171,12 @@ allow = []
 from = "dsl"
 allow = ["contracts", "shared"]
 
+# Public test helpers. Types come from the schema contracts. No client, no adapters.
+[[boundaries.rules]]
+from = "testing"
+allow = []
+allowTypeOnly = ["contracts"]
+
 # fallow judges a named import through index.ts by the origin zone, not by
 # public_api. `allow = ["public_api"]` rejects `import { filter } from 'dashkit'`.
 # The list is every zone those public names originate in. client_ui is absent
@@ -185,6 +195,7 @@ allow = [
   "source_core",
   "http",
   "commands",
+  "testing",
 ]
 
 [[boundaries.rules]]

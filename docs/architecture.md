@@ -285,7 +285,7 @@ Oxlint enforces that rule. `useEffect` and `useLayoutEffect` are banned, includi
 
 ## Layers
 
-The package is one dependency graph, checked by `fallow architecture --boundaries`. First match wins, and `requireAllFiles` is on, so every source file is in exactly one zone. A zone may import itself. The only type-only exception is `client` → `contracts`.
+The package is one dependency graph, checked by `fallow architecture --boundaries`. First match wins, and `requireAllFiles` is on, so every source file is in exactly one zone. A zone may import itself. The type-only exceptions are `client` → `contracts` and `testing` → `contracts`.
 
 ```mermaid
 flowchart BT
@@ -311,11 +311,13 @@ flowchart BT
   client --> client_ui
   client --> shared
   client -.->|type only| contracts
+  testing -.->|type only| contracts
   public_api --> http
   public_api --> adapters
   public_api --> dsl
   public_api --> client
   admin_example --> public_api
+  admin_example --> testing
 ```
 
 `commands` and `api_example` import nothing outside themselves, so the diagram shows them with no arrows.
@@ -333,14 +335,15 @@ flowchart BT
 | `http` | Controllers, providers, services, uploads, `registry.ts` | `compile`, `dsl`, `contracts`, `source_core`, `shared`. Not `adapters` |
 | `commands` | `commands/**` | Nothing else |
 | `dsl` | Top-level `src/*.ts` | `contracts`, `shared` |
-| `admin_example` | `apps/admin-example/**` | The public entry. See the fallow note below |
+| `testing` | `src/testing/**` | Type-only `contracts`. The `dashkit/testing` export. Not imported by `client` |
+| `admin_example` | `apps/admin-example/**` | The public entry, including `dashkit/testing`. See the fallow note below |
 | `api_example` | `apps/api-example/**` | Nothing else. No cross-app imports |
 
 `dsl`, `compile`, and `http` do not import `LucidSource` or `ApiSource`. `@adonisjs/lucid` is imported only from `data_source/lucid_source.ts`. Filter callbacks do not mention it.
 
 `DataSource` takes the row type and a query type. `QueryOf<S>` reads the query type back out. `LucidQuery<M>` is `ModelQueryBuilderContract<M>`, exported next to `LucidSource`. `ApiFilterQuery` is the plain filter-params object ApiSource forwards. `defineResource` passes `FilterBuilder<QueryOf<S>>` into `filters`. Write `filters: (filter) => [...]` so the parameter shadows the import and `.query()` is typed with no annotation. The global `filter` export keeps `Q` at `unknown` for a filter declared outside the resource; pass `LucidQuery<typeof Model>` there. `.optionsQuery()` is the related model's query, not `QueryOf`, so it takes its own argument (`LucidQuery<typeof User>` for an author filter). A `.query()` type argument that is not the source's query is a type error. Never pass a type argument to `defineResource`. The row type comes from the source.
 
-fallow follows a named import through `index.ts` to the file that defines the name. `allow = ["public_api"]` would reject `import { filter } from 'dashkit'`, because `filter` is defined in `dsl`. `admin_example` therefore allows the zones those public names come from: `public_api`, `adapters`, `dsl`, `contracts`, `client`, `compile`, `shared`, `source_core`, `http`, and `commands`. `client_ui` is not one of them. A direct import of `client/ui` still fails the boundary gate. A `dashkit/src/*` import or a relative path into `packages/` is banned by oxlint, which is what catches a deep import fallow cannot tell apart from the public barrel. `api_example` allows nothing outside itself.
+fallow follows a named import through `index.ts` to the file that defines the name. `allow = ["public_api"]` would reject `import { filter } from 'dashkit'`, because `filter` is defined in `dsl`. `admin_example` therefore allows the zones those public names come from: `public_api`, `adapters`, `dsl`, `contracts`, `client`, `compile`, `shared`, `source_core`, `http`, `commands`, and `testing`. `client_ui` is not one of them. `client` does not allow `testing`, so the test helpers cannot be reached from `dashkit/client`. A direct import of `client/ui` still fails the boundary gate. A `dashkit/src/*` import or a relative path into `packages/` is banned by oxlint, which is what catches a deep import fallow cannot tell apart from the public barrel. `api_example` allows nothing outside itself.
 
 `fallow audit` fails a pull request only on findings that pull request introduces.
 
