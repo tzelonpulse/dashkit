@@ -209,6 +209,23 @@ test.group('prebuilt delete actions', () => {
     )
   })
 
+  test('a disabled delete button does not carry confirm copy', async ({ assert }) => {
+    const { resource } = makeResource({
+      actions: () => [actions.delete()],
+      authorize: () => ({ allowed: false, message: 'Only drafts can be deleted' }),
+    })
+    const schema = await buildForm(resource, {
+      operation: 'edit',
+      record: { id: 1, title: 'Hello' },
+      prefix: '/admin',
+      can: async () => false,
+      access: async () => ({ allowed: false, message: 'Only drafts can be deleted' }),
+    })
+
+    assert.notProperty(schema.meta.actions[0], 'confirm')
+    assert.equal(schema.meta.disabledActions?.delete, 'Only drafts can be deleted')
+  })
+
   test('record context redirects to the registry index and toasts the singular', async ({
     assert,
   }) => {
