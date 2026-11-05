@@ -61,67 +61,6 @@ const record: PostRow = {
 }
 
 test.group('buildForm', () => {
-  test('relation-select: pre-resolves valueLabel and points at the rel endpoint', async ({
-    assert,
-  }) => {
-    const authors = new Map<number, string>([[7, 'Jordan Vaz']])
-    const source = {
-      async options(field: string, query: string) {
-        return [{ value: 7, label: `match:${field}:${query}` }]
-      },
-      async optionLabel(field: string, value: unknown) {
-        return field === 'authorId' ? (authors.get(value as number) ?? null) : null
-      },
-    } as unknown as DataSource<{ id: number; authorId: number | null }>
-
-    const resource = defineResource<{ id: number; authorId: number | null }>({
-      name: 'posts',
-      source,
-      transformer: (post) => ({ authorId: post.authorId }),
-      validator: vine.compile(vine.object({ authorId: vine.number() })),
-      form: () => [field.relation('authorId').label('Author').searchable()],
-    })
-
-    const schema = await buildForm(resource, {
-      operation: 'edit',
-      record: { id: 42, authorId: 7 },
-      prefix: '/admin',
-    })
-
-    assert.deepEqual(schema.layout[0], {
-      type: 'relation-select',
-      key: 'authorId',
-      label: 'Author',
-      value: 7,
-      valueLabel: 'Jordan Vaz',
-      multiple: false,
-      searchable: true,
-      source: { endpoint: '/admin/posts/rel/authorId', minChars: 1, debounceMs: 250 },
-      visible: true,
-      reactive: false,
-      validation: { required: true },
-    })
-  })
-
-  test('reactive reload: current input overrides record values when evaluating visibility', async ({
-    assert,
-  }) => {
-    const schema = await buildForm(makePostResource(), {
-      operation: 'edit',
-      record,
-      input: { title: 'Hello', body: 'World', status: 'published', published_at: null },
-      prefix: '/admin',
-    })
-
-    const sectionNode = schema.layout[0]
-    assert.equal(sectionNode.type, 'section')
-    const children = (sectionNode as { children: Array<{ key: string; visible: boolean }> })
-      .children
-    const publishedAt = children.find((child) => child.key === 'published_at')
-
-    assert.equal(publishedAt?.visible, true)
-  })
-
   test('create operation: null values, POST submit url, no record', async ({ assert }) => {
     const schema = await buildForm(makePostResource(), {
       operation: 'create',

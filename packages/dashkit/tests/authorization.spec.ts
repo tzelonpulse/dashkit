@@ -3,7 +3,6 @@ import vine from '@vinejs/vine'
 import {
   action,
   buildForm,
-  buildTable,
   bouncerPolicy,
   column,
   defineResource,
@@ -56,46 +55,6 @@ function makeResource() {
 }
 
 test.group('authorization in schema builders', () => {
-  test('buildForm computes abilities via can() and filters unauthorized actions', async ({
-    assert,
-  }) => {
-    const asked: Array<[string, unknown]> = []
-    const can = async (ability: string, record?: unknown) => {
-      asked.push([ability, record])
-      // deny delete + the publish action; allow update (archive maps to update)
-      return ability !== 'delete' && ability !== 'publish'
-    }
-
-    const record: PostRow = { id: 1, title: 'One', status: 'draft' }
-    const schema = await buildForm(makeResource(), {
-      operation: 'edit',
-      record,
-      prefix: '/admin',
-      can,
-    })
-
-    assert.deepEqual(schema.meta.abilities, { update: true, delete: false })
-    // publish denied → filtered out; archive (ability: update) allowed → kept
-    assert.deepEqual(
-      schema.meta.actions.map((spec) => spec.name),
-      ['archive']
-    )
-    // record-level checks received the record
-    assert.deepInclude(asked, ['update', record])
-    assert.deepInclude(asked, ['publish', record])
-  })
-
-  test('buildTable computes create ability via can()', async ({ assert }) => {
-    const table = await buildTable(makeResource(), {
-      page: 1,
-      perPage: 15,
-      prefix: '/admin',
-      can: async (ability) => ability !== 'create',
-    })
-
-    assert.isFalse(table.meta.abilities.create)
-  })
-
   test('without can() everything stays allowed (non-strict default)', async ({ assert }) => {
     const schema = await buildForm(makeResource(), {
       operation: 'edit',

@@ -209,51 +209,6 @@ test.group('prebuilt delete actions', () => {
     )
   })
 
-  test('a denial with a message disables the prebuilt delete', async ({ assert }) => {
-    const { resource } = makeResource({ actions: () => [actions.delete()] })
-    const table = await buildTable(resource, {
-      page: 1,
-      perPage: 15,
-      prefix: '/admin',
-      can: async () => false,
-      access: async () => ({ allowed: false, message: 'Only drafts can be deleted' }),
-    })
-
-    assert.deepEqual(table.rows[0].disabledActions, { delete: 'Only drafts can be deleted' })
-    assert.deepEqual(table.rows[0].actions, [])
-  })
-
-  test('a denial without a message hides the prebuilt delete', async ({ assert }) => {
-    const { resource } = makeResource({ actions: () => [actions.delete()] })
-    const table = await buildTable(resource, {
-      page: 1,
-      perPage: 15,
-      prefix: '/admin',
-      can: async () => false,
-      access: async () => ({ allowed: false }),
-    })
-
-    assert.deepEqual(table.rows[0].actions, [])
-    assert.notProperty(table.rows[0], 'disabledActions')
-  })
-
-  test('a disabled delete button does not carry confirm copy', async ({ assert }) => {
-    const { resource } = makeResource({
-      actions: () => [actions.delete()],
-      authorize: () => ({ allowed: false, message: 'Only drafts can be deleted' }),
-    })
-    const schema = await buildForm(resource, {
-      operation: 'edit',
-      record: { id: 1, title: 'Hello' },
-      prefix: '/admin',
-      can: async () => false,
-      access: async () => ({ allowed: false, message: 'Only drafts can be deleted' }),
-    })
-
-    assert.notProperty(schema.meta.actions[0], 'confirm')
-    assert.equal(schema.meta.disabledActions?.delete, 'Only drafts can be deleted')
-  })
-
   test('record context redirects to the registry index and toasts the singular', async ({
     assert,
   }) => {

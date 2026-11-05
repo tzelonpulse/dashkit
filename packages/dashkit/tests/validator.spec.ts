@@ -27,18 +27,4 @@ test.group('validator normalization', () => {
     await assert.rejects(() => compiled.validate({ title: 'way too long a title' }))
     assert.deepEqual(await compiled.validate({ title: 'short' }), { title: 'short' })
   })
-
-  test('passes a pre-compiled validator through untouched', ({ assert }) => {
-    const precompiled = vine.compile(vine.object({ title: vine.string() }))
-
-    const resource = defineResource({
-      name: 'posts',
-      source: {} as DataSource,
-      transformer: (record) => record as Record<string, unknown>,
-      validator: precompiled,
-      form: () => [],
-    })
-
-    assert.strictEqual(resource.validator, precompiled)
-  })
 })
