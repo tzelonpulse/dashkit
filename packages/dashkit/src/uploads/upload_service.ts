@@ -9,6 +9,8 @@ export interface UploadServiceConfig {
   permanentDir: string
   /** Temp lifetime — an un-promoted upload always expires (§11.4) */
   ttlMs: number
+  /** Millisecond clock. Production uses Date.now; tests inject a frozen one. */
+  now?: () => number
 }
 
 export interface TempUploadInfo {
@@ -35,6 +37,8 @@ export interface StoredUpload {
  * database table, so the library needs no migration to ship.
  */
 export class UploadService {
+  private now = () => (this.config.now ?? Date.now)()
+
   constructor(private config: UploadServiceConfig) {}
 
   isTempToken(value: string): boolean {
@@ -58,7 +62,7 @@ export class UploadService {
       mime: meta.mime,
       size: meta.size,
       userId: meta.userId,
-      expiresAt: Date.now() + this.config.ttlMs,
+      expiresAt: this.now() + this.config.ttlMs,
       path: target,
     }
     await writeFile(this.metaPath(token), JSON.stringify(info))
@@ -121,7 +125,7 @@ export class UploadService {
       if (!entry.endsWith('.json')) continue
       const token = entry.slice(0, -'.json'.length)
       const info = await this.info(token)
-      if (!info || info.expiresAt > Date.now()) continue
+      if (!info || info.expiresAt > this.now()) continue
 
       await rm(info.path, { force: true })
       await rm(this.metaPath(token), { force: true })

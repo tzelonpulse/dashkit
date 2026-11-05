@@ -4,13 +4,14 @@ import { test } from '@japa/runner'
 import { UploadService } from '../src/index.ts'
 import { openUploadDir } from './upload_dir.ts'
 
-async function makeService(ttlMs = 60_000) {
+async function makeService(ttlMs = 60_000, now?: () => number) {
   const dir = await openUploadDir()
   return {
     service: new UploadService({
       tmpDir: join(dir.root, 'tmp'),
       permanentDir: join(dir.root, 'files'),
       ttlMs,
+      now,
     }),
     root: dir.root,
     [Symbol.asyncDispose]: () => dir[Symbol.asyncDispose](),
@@ -84,14 +85,16 @@ test.group('UploadService', () => {
   })
 
   test('pruneExpired deletes expired temp files, keeps fresh ones', async ({ assert }) => {
-    await using fixture = await makeService(50)
+    let t = 1_000
+    await using fixture = await makeService(50, () => t)
     const { service, root } = fixture
     await mkdir(join(root, 'incoming'), { recursive: true })
     const oldFile = join(root, 'incoming', 'old.jpg')
     await writeFile(oldFile, 'old')
     const expired = await service.store(oldFile, { name: 'old.jpg', mime: 'image/jpeg', size: 3 })
+    assert.equal((await service.info(expired.token))?.expiresAt, 1_050)
 
-    await new Promise((resolve) => setTimeout(resolve, 80))
+    t += 51
 
     const freshFile = join(root, 'incoming', 'fresh.jpg')
     await writeFile(freshFile, 'fresh')
@@ -100,12 +103,29 @@ test.group('UploadService', () => {
       mime: 'image/jpeg',
       size: 5,
     })
+    assert.equal((await service.info(fresh.token))?.expiresAt, 1_101)
 
     const pruned = await service.pruneExpired()
 
     assert.equal(pruned, 1)
     assert.isNull(await service.info(expired.token))
     assert.isNotNull(await service.info(fresh.token))
+  })
+
+  test('pruneExpired deletes a temp file when expiresAt equals now', async ({ assert }) => {
+    let t = 1_000
+    await using fixture = await makeService(50, () => t)
+    const { service, root } = fixture
+    await mkdir(join(root, 'incoming'), { recursive: true })
+    const file = join(root, 'incoming', 'edge.jpg')
+    await writeFile(file, 'edge')
+    const stored = await service.store(file, { name: 'edge.jpg', mime: 'image/jpeg', size: 4 })
+    assert.equal((await service.info(stored.token))?.expiresAt, 1_050)
+
+    t = 1_050
+
+    assert.equal(await service.pruneExpired(), 1)
+    assert.isNull(await service.info(stored.token))
   })
 
   test('remove deletes a permanent file by key', async ({ assert }) => {

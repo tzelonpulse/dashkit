@@ -5,6 +5,7 @@ import { DateTime } from 'luxon'
 import Comment from '#models/comment'
 import Post from '#models/post'
 import User from '#models/user'
+import { useTimeZone } from '#tests/helpers/timezone'
 
 async function createAdmin() {
   return User.create({
@@ -307,9 +308,8 @@ test.group('Dashkit table filters', (group) => {
       postOn('Later', DateTime.fromISO('2026-10-20T12:00:00', { zone })),
     ])
 
-    const previous = process.env.TZ
-    process.env.TZ = zone
-    try {
+    {
+      using _tz = useTimeZone(zone)
       const response = await client
         .get('/admin/posts')
         .qs({ filter: { publishedAt: { from: '2026-10-01' } } })
@@ -320,9 +320,6 @@ test.group('Dashkit table filters', (group) => {
         table.rows.map((row: { values: { title: string } }) => row.values.title).sort(),
         ['Later', 'Opening']
       )
-    } finally {
-      if (previous === undefined) delete process.env.TZ
-      else process.env.TZ = previous
     }
   })
 
@@ -334,9 +331,8 @@ test.group('Dashkit table filters', (group) => {
       postOn('Next morning', DateTime.fromISO('2026-10-16T00:30:00', { zone })),
     ])
 
-    const previous = process.env.TZ
-    process.env.TZ = zone
-    try {
+    {
+      using _tz = useTimeZone(zone)
       const response = await client
         .get('/admin/posts')
         .qs({ filter: { publishedAt: { until: '2026-10-15' } } })
@@ -347,9 +343,6 @@ test.group('Dashkit table filters', (group) => {
         table.rows.map((row: { values: { title: string } }) => row.values.title),
         ['Evening']
       )
-    } finally {
-      if (previous === undefined) delete process.env.TZ
-      else process.env.TZ = previous
     }
   })
 
@@ -363,9 +356,8 @@ test.group('Dashkit table filters', (group) => {
       postOn('Next morning', DateTime.fromISO('2026-10-16T00:30:00', { zone })),
     ])
 
-    const previous = process.env.TZ
-    process.env.TZ = zone
-    try {
+    {
+      using _tz = useTimeZone(zone)
       const response = await client
         .get('/admin/posts')
         .qs({ filter: { publishedAt: { from: '2026-10-01', until: '2026-10-15' } } })
@@ -393,9 +385,6 @@ test.group('Dashkit table filters', (group) => {
           },
         ]
       )
-    } finally {
-      if (previous === undefined) delete process.env.TZ
-      else process.env.TZ = previous
     }
   })
 
@@ -567,9 +556,8 @@ test.group('Dashkit table filters', (group) => {
 
   test('products ApiSource applies a half-open createdAt range', async ({ client, assert }) => {
     const admin = await createAdmin()
-    const previous = process.env.TZ
-    process.env.TZ = 'Asia/Jerusalem'
-    try {
+    {
+      using _tz = useTimeZone('Asia/Jerusalem')
       const response = await client
         .get('/admin/products')
         .qs({ perPage: 100, filter: { createdAt: { from: '2026-10-15', until: '2026-10-15' } } })
@@ -581,9 +569,6 @@ test.group('Dashkit table filters', (group) => {
         table.rows.map((row: { values: { name: string } }) => row.values.name),
         ['Keyboard']
       )
-    } finally {
-      if (previous === undefined) delete process.env.TZ
-      else process.env.TZ = previous
     }
   })
 

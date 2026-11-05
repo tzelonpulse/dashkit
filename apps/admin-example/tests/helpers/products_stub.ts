@@ -104,7 +104,11 @@ function createdAtInBounds(
  * In-process stand-in for apps/api-example. Speaks the ApiSource REST
  * contract at `/products` so admin-example tests do not need a second app.
  */
-export function startProductsStub(): Promise<{ url: string } & AsyncDisposable> {
+export function startProductsStub({
+  now = () => new Date(),
+}: {
+  now?: () => Date
+} = {}): Promise<{ url: string } & AsyncDisposable> {
   const rows = seedRows()
 
   const server: Server = createServer((req, res) => {
@@ -217,15 +221,15 @@ export function startProductsStub(): Promise<{ url: string } & AsyncDisposable> 
             stock: payload.stock ?? 0,
             featured: Boolean(payload.featured),
             brandId: payload.brandId ?? null,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
+            createdAt: now().toISOString(),
+            updatedAt: now().toISOString(),
           }
           rows.push(row)
           return json(201, row)
         }
         const row = rows.find((candidate) => candidate.id === Number(idMatch?.[1]))
         if (!row) return json(404, { message: 'Product not found' })
-        Object.assign(row, payload, { id: row.id, updatedAt: new Date().toISOString() })
+        Object.assign(row, payload, { id: row.id, updatedAt: now().toISOString() })
         return json(200, row)
       })
       return

@@ -60,7 +60,7 @@ Known breaks are listed in [#58](https://github.com/ShiftSec/dashkit/issues/58).
 4. **Fixed data.** Each test sets fixed records itself. Group hooks are only a global transaction or a truncate, as in `apps/admin-example/tests/functional/dashkit/posts.spec.ts`.
    Freeze the clock before reading it. Tests do not depend on order.
 5. **No sleeps.** Wait on `locator.waitFor()`, `waitForURL`, `waitForResponse`, or a condition poll. oxlint bans `waitForTimeout`.
-   A fixed `setTimeout` is a sleep.
+   A fixed `setTimeout` is a sleep. Time comes from an injected `now` or the TZ helper, never a sleep.
 6. **No unexpected console output.** `console.error` and `console.warn` fail the test unless that test calls `allowConsole(/pattern/)`.
    A browser page `console` error or `pageerror` fails it too. The pattern applies only to that test.
 7. **A regression test for every bug fix.** The test fails without the fix.

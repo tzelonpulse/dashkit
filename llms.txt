@@ -28,7 +28,7 @@ Same nine rules as [Running the tests](docs/testing.md#rules). Commands and the 
 2. **Behavior, not internals.** Assert on props, response JSON, DOM text, roles, and `toSQL()`. Call dashkit modules directly. Stub only `fetch`, the upstream API, and the clock. Prefer role and label locators.
 3. **No test-only code in `src`.** Helpers and fixtures live under tests.
 4. **Fixed data.** Each test sets fixed records itself. Group hooks are only a global transaction or a truncate. Freeze the clock before reading it.
-5. **No sleeps.** Wait on `locator.waitFor()`, `waitForURL`, `waitForResponse`, or a condition poll. oxlint bans `waitForTimeout`.
+5. **No sleeps.** Wait on `locator.waitFor()`, `waitForURL`, `waitForResponse`, or a condition poll. oxlint bans `waitForTimeout`. Time comes from an injected `now` or the TZ helper, never a sleep.
 6. **No unexpected console output.** `console.error` and `console.warn` fail the test unless that test calls `allowConsole(/pattern/)`. A browser page `console` error or `pageerror` fails it too.
 7. **A regression test for every bug fix.** The test fails without the fix. The PR names it, runs it on the parent commit, and pastes the failing output.
 8. **Cover each layer the change has.** Include unit, functional, browser, and type where the change has that surface. The PR lists the named tests.

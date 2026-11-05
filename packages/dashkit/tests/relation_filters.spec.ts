@@ -16,6 +16,7 @@ import {
   type FilterValue,
   type ListParams,
 } from '../src/index.ts'
+import { deferred } from './helpers/deferred.ts'
 
 const base = {
   name: 'posts',
@@ -83,6 +84,7 @@ test.group('resolveRelationFilters', () => {
   test('calls optionLabels once with every id and drops the ones it omits', async ({ assert }) => {
     const labelCalls: Array<{ values: string[]; scoped: boolean }> = []
     const received: ListParams[] = []
+    const bothStarted = deferred()
     let release!: () => void
     const gate = new Promise<void>((resolve) => {
       release = resolve
@@ -93,7 +95,7 @@ test.group('resolveRelationFilters', () => {
     const source = relationSource({
       supportsLookupCallbacks: true,
       async optionLabels(_field, values, opts) {
-        started += 1
+        if (++started === 2) bothStarted.resolve()
         events.push('labels-start')
         labelCalls.push({ values: [...values], scoped: Boolean(opts?.scope) })
         await gate
@@ -106,7 +108,7 @@ test.group('resolveRelationFilters', () => {
         return labels
       },
       async options() {
-        started += 1
+        if (++started === 2) bothStarted.resolve()
         events.push('preload-start')
         await gate
         events.push('preload-end')
@@ -138,7 +140,7 @@ test.group('resolveRelationFilters', () => {
       prefix: '/admin',
     })
 
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await bothStarted.promise
     assert.equal(started, 2)
     release()
 
@@ -159,7 +161,7 @@ test.group('resolveRelationFilters', () => {
     assert.isTrue(events.indexOf('list') > events.indexOf('preload-end'))
     assert.isTrue(events.indexOf('preload-start') < events.indexOf('labels-end'))
     assert.isTrue(events.indexOf('labels-start') < events.indexOf('preload-end'))
-  })
+  }).timeout(500)
 
   test('a source without optionLabels keeps the id and ships no label', async ({ assert }) => {
     const received: ListParams[] = []

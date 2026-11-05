@@ -18,6 +18,7 @@ import {
   type DataSource,
   type ListParams,
 } from '../src/index.ts'
+import { useTimeZone } from './helpers/timezone.ts'
 
 const statusOptions = [
   { value: 'draft', label: 'Draft' },
@@ -721,23 +722,17 @@ test.group('date range filters', () => {
   })
 
   test('the default query uses the column option and the app timezone', ({ assert }) => {
-    const previous = process.env.TZ
-    process.env.TZ = 'Asia/Jerusalem'
-    try {
-      const calls: Array<[string, string, string]> = []
-      const def = filter.dateRange('publishedAt', { column: 'published_at' })
-      def.queryFn?.(
-        { where: (column: string, operator: string, value: string) => calls.push([column, operator, value]) },
-        { from: '2026-01-15', until: '2026-01-15' }
-      )
-      assert.deepEqual(calls, [
-        ['published_at', '>=', '2026-01-15 00:00:00'],
-        ['published_at', '<', '2026-01-16 00:00:00'],
-      ])
-    } finally {
-      if (previous === undefined) delete process.env.TZ
-      else process.env.TZ = previous
-    }
+    using _tz = useTimeZone('Asia/Jerusalem')
+    const calls: Array<[string, string, string]> = []
+    const def = filter.dateRange('publishedAt', { column: 'published_at' })
+    def.queryFn?.(
+      { where: (column: string, operator: string, value: string) => calls.push([column, operator, value]) },
+      { from: '2026-01-15', until: '2026-01-15' }
+    )
+    assert.deepEqual(calls, [
+      ['published_at', '>=', '2026-01-15 00:00:00'],
+      ['published_at', '<', '2026-01-16 00:00:00'],
+    ])
   })
 
   test('chips name each bound and can be removed separately', ({ assert }) => {
