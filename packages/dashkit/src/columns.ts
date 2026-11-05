@@ -35,6 +35,18 @@ export type { IconName }
 
 const LUCIDE_ICON_NAMES: ReadonlySet<string> = new Set(iconNames)
 
+/**
+ * The one Lucide name check. `.icon()` and `defineResource` both call it,
+ * so there is a single `iconNames` set. `suffix` sits between the name and
+ * the period (` for value "public"`).
+ */
+export function assertIconName(name: string, where: string, suffix = ''): void {
+  if (LUCIDE_ICON_NAMES.has(name)) return
+  throw new Error(
+    `${where} has an unknown icon "${String(name)}"${suffix}. Use a Lucide icon name such as "globe".`
+  )
+}
+
 const COLUMN_COLOR_NAMES = [
   'gray',
   'primary',
@@ -151,11 +163,7 @@ export class ColumnDef {
 
   icon(options: { map: Record<string, IconName>; colors?: Record<string, ColumnColor> }): this {
     for (const [value, name] of Object.entries(options.map)) {
-      if (!LUCIDE_ICON_NAMES.has(name)) {
-        throw new Error(
-          `column("${this.key}").icon() has an unknown icon "${String(name)}" for value "${value}". Use a Lucide icon name such as "globe".`
-        )
-      }
+      assertIconName(name, `column("${this.key}").icon()`, ` for value "${value}"`)
     }
     assertColumnColors(this.key, 'icon', options.colors)
     this.spec = {

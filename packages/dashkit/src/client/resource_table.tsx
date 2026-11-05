@@ -3,7 +3,8 @@ import { useRef, useState } from 'react'
 import { ActionBar } from './actions/action_bar'
 import { ActionButton } from './actions/action_button'
 import { renderCell } from './cells/renderers'
-import { ActiveFilterChips, FilterControls } from './table_filters'
+import { TableEmptyState } from './table_empty_state'
+import { ActiveFilterChips, FilterControls, type FilterVisit } from './table_filters'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
 import { Input } from './ui/input'
@@ -82,8 +83,16 @@ function refetchTable(table: TableSchema): Promise<void> {
   })
 }
 
-function visitIndex(table: TableSchema, overrides: Record<string, unknown>) {
+function visitIndex(
+  table: TableSchema,
+  overrides: Record<string, unknown>,
+  options?: { search: boolean }
+) {
   const state = tableState(table, overrides)
+  // Inertia merges the query. Omitting `q` keeps the current search.
+  // `undefined` overwrites it, and stringify then drops the key. cleanQuery
+  // would delete that `undefined`, so set it after.
+  if (options?.search) state.q = undefined
 
   if (table.meta.embed) {
     // Only the child table. Replacing the whole page would rebuild the owner
@@ -164,6 +173,9 @@ export function ResourceTable({
   }
 
   const { page, lastPage, total } = table.pagination
+  const onApply: FilterVisit = (filters, options) => {
+    visitIndex(table, { filter: filters, page: 1 }, options)
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -186,20 +198,14 @@ export function ResourceTable({
             onChange={(event) => handleSearchChange(event.target.value)}
             className="max-w-xs"
           />
-          <FilterControls
-            table={table}
-            onApply={(filters) => visitIndex(table, { filter: filters, page: 1 })}
-          />
+          <FilterControls table={table} onApply={onApply} />
           {embedded && table.meta.abilities.create && (
             <Button asChild className="ml-auto">
               <Link href={table.meta.urls.create}>New</Link>
             </Button>
           )}
         </div>
-        <ActiveFilterChips
-          table={table}
-          onApply={(filters) => visitIndex(table, { filter: filters, page: 1 })}
-        />
+        <ActiveFilterChips table={table} onApply={onApply} />
       </div>
 
       {selected.length > 0 && (
@@ -217,83 +223,77 @@ export function ResourceTable({
       )}
 
       <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {selectable && (
-                <TableHead className="w-10">
-                  <Checkbox
-                    aria-label="Select all"
-                    checked={selected.length > 0 && selected.length === table.rows.length}
-                    onCheckedChange={(checked) => toggleAll(checked === true)}
-                  />
-                </TableHead>
-              )}
-              {table.columns.map((col) => (
-                <TableHead key={col.key}>
-                  <SortableHeader table={table} column={col} />
-                </TableHead>
-              ))}
-              <TableHead className="w-32 text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {table.rows.length === 0 && (
+        {table.meta.emptyState ? (
+          <TableEmptyState table={table} onApply={onApply} />
+        ) : (
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell
-                  colSpan={table.columns.length + (selectable ? 2 : 1)}
-                  className="h-24 text-center text-muted-foreground"
-                >
-                  No records.
-                </TableCell>
-              </TableRow>
-            )}
-            {table.rows.map((row) => (
-              <TableRow
-                key={String(row.id)}
-                data-state={selected.includes(row.id) ? 'selected' : undefined}
-              >
                 {selectable && (
-                  <TableCell>
+                  <TableHead className="w-10">
                     <Checkbox
-                      aria-label={`Select row ${row.id}`}
-                      checked={selected.includes(row.id)}
-                      onCheckedChange={(checked) => toggleRow(row.id, checked === true)}
+                      aria-label="Select all"
+                      checked={selected.length > 0 && selected.length === table.rows.length}
+                      onCheckedChange={(checked) => toggleAll(checked === true)}
                     />
-                  </TableCell>
+                  </TableHead>
                 )}
                 {table.columns.map((col) => (
-                  <TableCell key={col.key}>
-                    <CellValue column={col} value={row.values[col.key]} />
-                  </TableCell>
+                  <TableHead key={col.key}>
+                    <SortableHeader table={table} column={col} />
+                  </TableHead>
                 ))}
-                <TableCell className="text-right">
-                  <div className="flex justify-end gap-1">
-                    {row.abilities.view && (
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link href={`${table.meta.urls.index}/${row.id}`}>View</Link>
-                      </Button>
-                    )}
-                    {row.abilities.update && (
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link href={`${table.meta.urls.index}/${row.id}/edit`}>Edit</Link>
-                      </Button>
-                    )}
-                    <ActionBar
-                      actions={table.meta.actions.filter(
-                        (action) =>
-                          row.actions.includes(action.name) || row.disabledActions?.[action.name]
-                      )}
-                      disabledActions={row.disabledActions}
-                      recordId={row.id}
-                      onForbidden={() => refetchTable(table)}
-                    />
-                  </div>
-                </TableCell>
+                <TableHead className="w-32 text-right">Actions</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {table.rows.map((row) => (
+                <TableRow
+                  key={String(row.id)}
+                  data-state={selected.includes(row.id) ? 'selected' : undefined}
+                >
+                  {selectable && (
+                    <TableCell>
+                      <Checkbox
+                        aria-label={`Select row ${row.id}`}
+                        checked={selected.includes(row.id)}
+                        onCheckedChange={(checked) => toggleRow(row.id, checked === true)}
+                      />
+                    </TableCell>
+                  )}
+                  {table.columns.map((col) => (
+                    <TableCell key={col.key}>
+                      <CellValue column={col} value={row.values[col.key]} />
+                    </TableCell>
+                  ))}
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-1">
+                      {row.abilities.view && (
+                        <Button variant="ghost" size="sm" asChild>
+                          <Link href={`${table.meta.urls.index}/${row.id}`}>View</Link>
+                        </Button>
+                      )}
+                      {row.abilities.update && (
+                        <Button variant="ghost" size="sm" asChild>
+                          <Link href={`${table.meta.urls.index}/${row.id}/edit`}>Edit</Link>
+                        </Button>
+                      )}
+                      <ActionBar
+                        actions={table.meta.actions.filter(
+                          (action) =>
+                            row.actions.includes(action.name) || row.disabledActions?.[action.name]
+                        )}
+                        disabledActions={row.disabledActions}
+                        recordId={row.id}
+                        onForbidden={() => refetchTable(table)}
+                      />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </div>
 
       <div className="flex items-center justify-between text-sm text-muted-foreground">

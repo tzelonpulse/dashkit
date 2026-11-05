@@ -1,6 +1,6 @@
 import type { ActionDef } from './actions.ts'
 import type { AuthorizeHook } from './authorization.ts'
-import type { ColumnDef } from './columns.ts'
+import { assertIconName, type ColumnDef, type IconName } from './columns.ts'
 import type { DataSource, FilterValue, QueryOf } from './data_source/types.ts'
 import {
   assertResourceFilters,
@@ -14,6 +14,13 @@ import type { RelationDef } from './relations.ts'
 import type { IntrospectableValidator } from './schema/hints.ts'
 import { normalizeTransformer, type SerializeFn, type TransformerInput } from './transformer.ts'
 import { normalizeValidator } from './validator.ts'
+
+/** Copy for the unfiltered empty table. Filtered tables keep the generic heading. */
+export interface EmptyStateConfig {
+  heading?: string
+  description?: string
+  icon?: IconName
+}
 
 export interface NavConfig {
   /** Menu label; defaults to the humanized resource name */
@@ -43,6 +50,12 @@ export interface ResourceConfig<T, S extends DataSource<T> = DataSource<T>> {
   form: () => FormDef[]
   table?: () => ColumnDef[]
   /**
+   * Unfiltered empty-table copy. Relation tables use the child resource's
+   * config. Heading and description must be non-empty when set. `icon` is
+   * checked with the same Lucide list as `column().icon()`.
+   */
+  emptyState?: EmptyStateConfig
+  /**
    * `filter` is a builder whose `.query()` callback is `QueryOf<S>`.
    * Name the parameter `filter` so it shadows the `unknown` export.
    * `.optionsQuery()` is the related model's query and is not this `Q`.
@@ -69,6 +82,7 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   validator: IntrospectableValidator
   form: () => FormDef[]
   table?: () => ColumnDef[]
+  emptyState?: EmptyStateConfig
   filters?: () => Array<BaseFilter<any, any, any>>
   actions?: () => ActionDef<T>[]
   /** Child resources managed from this resource's edit and view pages */
@@ -76,6 +90,25 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   nav?: NavConfig
   authorize?: AuthorizeHook
   idKey: string
+}
+
+function assertEmptyState(name: string, emptyState: EmptyStateConfig | undefined): void {
+  if (!emptyState) return
+  assertEmptyStateCopy(name, 'heading', emptyState.heading)
+  assertEmptyStateCopy(name, 'description', emptyState.description)
+  if (emptyState.icon !== undefined) {
+    assertIconName(emptyState.icon, `defineResource("${name}").emptyState`)
+  }
+}
+
+function assertEmptyStateCopy(
+  name: string,
+  field: 'heading' | 'description',
+  value: string | undefined
+): void {
+  if (value === undefined) return
+  if (value.trim() !== '') return
+  throw new Error(`defineResource("${name}"): emptyState.${field} cannot be empty.`)
 }
 
 /** Row type of a source, read from `list()`. Not `any`. */
@@ -88,6 +121,8 @@ export function defineResource<T>(config: ResourceConfig<T, DataSource<T>>): Res
 export function defineResource<T, S extends DataSource<T>>(
   config: ResourceConfig<T, S>
 ): ResourceDefinition<T> {
+  assertEmptyState(config.name, config.emptyState)
+
   // `filters()` builds new definitions on every read. Stamp the relation
   // key type each time, and validate once up front. A throw leaves every
   // filter as the failing call left it — defineResource does not rewrite them.
@@ -108,6 +143,7 @@ export function defineResource<T, S extends DataSource<T>>(
     validator: normalizeValidator(config.validator),
     form: config.form,
     table: config.table,
+    emptyState: config.emptyState,
     filters,
     actions: config.actions,
     relations: config.relations,

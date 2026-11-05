@@ -39,7 +39,12 @@ export type {
 } from './authorization.ts'
 
 export { defineResource } from './define_resource.ts'
-export type { NavConfig, ResourceConfig, ResourceDefinition } from './define_resource.ts'
+export type {
+  EmptyStateConfig,
+  NavConfig,
+  ResourceConfig,
+  ResourceDefinition,
+} from './define_resource.ts'
 
 export { buildNav } from './schema/nav_builder.ts'
 export type { BuildNavOptions } from './schema/nav_builder.ts'
@@ -60,7 +65,7 @@ export type {
 export { buildForm } from './schema/builder.ts'
 export type { BuildFormOptions } from './schema/builder.ts'
 
-export { column, ColumnDef } from './columns.ts'
+export { assertIconName, column, ColumnDef } from './columns.ts'
 export type {
   BadgeColumnFormat,
   ColumnColor,
@@ -113,7 +118,14 @@ export type { BuildRelationsOptions } from './schema/relation_builder.ts'
 export type { RelationQuery, RelationSchema, RelationTab } from './schema/relation_types.ts'
 export { buildTable } from './schema/table_builder.ts'
 export type { BuildTableOptions } from './schema/table_builder.ts'
-export type { FilterIndicator, FilterSpec, TableColumn, TableRow, TableSchema } from './schema/table_types.ts'
+export type {
+  FilterIndicator,
+  FilterSpec,
+  TableColumn,
+  TableEmptyState,
+  TableRow,
+  TableSchema,
+} from './schema/table_types.ts'
 
 export type {
   ActionSpec,

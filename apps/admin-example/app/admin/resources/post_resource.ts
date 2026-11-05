@@ -105,6 +105,11 @@ export default defineResource({
     column('price').money('USD'),
     column('publishedAt').label('Published at').dateTime().sortable(),
   ],
+  emptyState: {
+    heading: 'No posts yet',
+    description: 'Write your first post to get started.',
+    icon: 'file-text',
+  },
   filters: (filter) => [
     filter.select('status').options(statusOptions).multiple(),
     filter

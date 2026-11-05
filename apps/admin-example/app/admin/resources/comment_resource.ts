@@ -56,6 +56,11 @@ export default defineResource({
     column('status').badge(),
     column('createdAt').label('Created').dateTime().sortable(),
   ],
+  emptyState: {
+    heading: 'No comments yet',
+    description: 'Be the first to comment.',
+    icon: 'message-square',
+  },
   filters: () => [
     filter.select('status').options(statusOptions).multiple(),
     filter.relation('authorId').label('Commenter').searchable().emptyOption('No account'),

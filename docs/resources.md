@@ -40,6 +40,11 @@ export default defineResource({
 
   form: () => [ /* see forms.md */ ],
   table: () => [ /* see tables.md */ ],
+  emptyState: {
+    heading: 'No posts yet',
+    description: 'Write your first post to get started.',
+    icon: 'file-text',
+  },
   filters: (filter) => [ /* see tables.md#filters */ ],
   actions: () => [ /* see actions.md */ ],
   // child tables on the edit and view pages — see below

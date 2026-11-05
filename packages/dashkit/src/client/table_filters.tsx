@@ -68,12 +68,26 @@ function clearedPatch(spec: FilterSpec): Record<string, FilterValue | null> {
   return { [spec.key]: null }
 }
 
-function applyFilters(
-  table: TableSchema,
-  onApply: (filters: Record<string, SerializedFilter>) => void
-) {
-  return (patch: Record<string, FilterValue | null> | 'reset') => {
-    onApply(buildFilterQuery(table.filters, patch))
+/**
+ * `{ search: true }` is only for a reset, and only Clear filters passes it.
+ * Reset filters omits it, so `q` stays. The visit that honors the flag
+ * lives in ResourceTable.
+ */
+export type FilterResetOptions = { search: boolean }
+
+export type FilterVisit = (
+  filters: Record<string, SerializedFilter>,
+  options?: FilterResetOptions
+) => void
+
+/**
+ * The one apply path. `'reset'` clears every filter key. Pass
+ * `{ search: true }` with that reset to also drop `q`. Anything else
+ * ignores the second argument.
+ */
+export function applyFilters(table: TableSchema, onApply: FilterVisit) {
+  return (patch: Record<string, FilterValue | null> | 'reset', options?: FilterResetOptions) => {
+    onApply(buildFilterQuery(table.filters, patch), patch === 'reset' ? options : undefined)
   }
 }
 
@@ -83,7 +97,7 @@ export function FilterControls({
   onApply,
 }: {
   table: TableSchema
-  onApply: (filters: Record<string, SerializedFilter>) => void
+  onApply: FilterVisit
 }) {
   const apply = applyFilters(table, onApply)
   if (table.meta.filters.length === 0) return null
@@ -99,14 +113,15 @@ export function FilterControls({
 /**
  * Chips come from the server. A cleared key (`''`) has no chip. Removing a
  * chip clears that filter, or one field when the chip names `removeField`.
- * Reset drops every filter param, including a chip that cannot be removed.
+ * Reset drops every filter param, including a chip that cannot be removed,
+ * and leaves the search (`q`) in place.
  */
 export function ActiveFilterChips({
   table,
   onApply,
 }: {
   table: TableSchema
-  onApply: (filters: Record<string, SerializedFilter>) => void
+  onApply: FilterVisit
 }) {
   const apply = applyFilters(table, onApply)
   const chips = table.filterIndicators

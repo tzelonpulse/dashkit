@@ -10,7 +10,8 @@ import { resolveActionAccess, type ActionAccessContext } from './action_access.t
 import { buildActionSpec } from './builder.ts'
 import { buildFilterIndicators } from '../filter_indicators.ts'
 import { EMPTY_RELATION_TOKEN, parseFilterInput, resolveRelationFilters, toFilterSpec } from '../filters.ts'
-import type { TableColumn, TableRow, TableSchema } from './table_types.ts'
+import { resolveEmptyState } from './empty_state.ts'
+import type { FilterIndicator, TableColumn, TableRow, TableSchema } from './table_types.ts'
 import type { ActionSpec } from './types.ts'
 
 export interface BuildTableOptions {
@@ -86,11 +87,12 @@ export async function buildTable<T>(
   )
 
   const base = `${trimTrailingSlash(prefix)}/${resource.name}`
+  const echoedSearch = search ?? null
   const result = await (options.source ?? resource.source).list({
     page,
     perPage,
     ...(sort && { sort }),
-    ...(search && { search }),
+    ...(echoedSearch && { search: echoedSearch }),
     ...(Object.keys(parsed.values).length > 0 && { filters: parsed.values }),
     ...(parsed.filterQueries && { filterQueries: parsed.filterQueries }),
   })
@@ -144,7 +146,7 @@ export async function buildTable<T>(
       lastPage: Math.max(1, Math.ceil(result.total / result.perPage)),
     },
     sort,
-    search: search ?? null,
+    search: echoedSearch,
     filters: parsed.echo,
     filterIndicators,
     meta: {
@@ -165,8 +167,19 @@ export async function buildTable<T>(
         })
       ),
       ...(options.embed && { embed: options.embed }),
+      ...emptyStateMeta(resource, result.total, echoedSearch, filterIndicators),
     },
   }
+}
+
+function emptyStateMeta<T>(
+  resource: ResourceDefinition<T>,
+  total: number,
+  search: string | null,
+  indicators: FilterIndicator[]
+) {
+  const emptyState = resolveEmptyState(resource, total, search, indicators)
+  return emptyState ? { emptyState } : {}
 }
 
 function toTableColumn(def: ColumnDef): TableColumn {

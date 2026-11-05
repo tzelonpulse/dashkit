@@ -17,6 +17,18 @@ export interface FilterIndicator {
   removable: boolean
 }
 
+/**
+ * Resolved on the server, and only when `pagination.total === 0`.
+ * `description` and `icon` are the resource's copy, and only for `empty`.
+ * The client draws this object and does not choose a variant.
+ */
+export interface TableEmptyState {
+  variant: 'empty' | 'filtered'
+  heading: string
+  description?: string
+  icon?: IconName
+}
+
 export type ColumnKind =
   | 'text'
   | 'badge'
@@ -197,6 +209,11 @@ export interface TableSchema {
     /** Actions operating on the row selection */
     bulkActions: ActionSpec[]
     filters: FilterSpec[]
+    /**
+     * Present only when `pagination.total === 0`. Omitted when rows exist,
+     * including a page past the last row (empty `rows`, `total` above zero).
+     */
+    emptyState?: TableEmptyState
     /**
      * Present when this table is embedded on an owner page. Visits go to
      * `url` with the table state nested under `query` (?rel[page]=…).

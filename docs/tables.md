@@ -178,7 +178,7 @@ Filament 5 has no filter generator, so there is no `make:dashkit:filter` command
 
 Applied values travel as `?filter[status][]=draft&filter[status][]=published` and `?filter[featured]=true` (bracket notation — namespaced so filter keys can't collide with `page` / `sort` / `q`). One parser, `parseFilterInput`, serves the index and embedded relation tables. It keeps only declared keys, accepts a string, an array, or an index-object, and coerces per type. A ternary maps `'true'` and `'false'` to a boolean and drops anything else.
 
-**Absent vs cleared.** No `filter[key]` in the URL means the default applies, and its chip shows. `filter[key]=` (present but empty) means the user cleared it, so the default stays off. The echo uses `''` for that key so the next visit can send it again. Removing a chip for a filter that has a default writes the empty value. **Reset filters** removes every `filter[...]` param, which brings the defaults back.
+**Absent vs cleared.** No `filter[key]` in the URL means the default applies, and its chip shows. `filter[key]=` (present but empty) means the user cleared it, so the default stays off. The echo uses `''` for that key so the next visit can send it again. Removing a chip for a filter that has a default writes the empty value. **Reset filters** removes every `filter[...]` param, which brings the defaults back, and leaves `q` in place.
 
 Changing a filter returns to page 1. The same helper builds the query for the index and for relation tables (namespaced under `rel`).
 
@@ -189,6 +189,30 @@ Chip text is computed on the server by `buildFilterIndicators` and sent as `Tabl
 `.indicator('Overdue')` replaces that generated label on any filter, including select and ternary. `.indicateUsing((data, indicate) => …)` builds the chips from the filter's value. It may return a string, one `Indicator`, an array of those (falsy entries are dropped), or `null`. `indicate('Price ≥ 10').removeField('min')` clears only that field. `.removable(false)` hides the remove button. Reset still clears it. A `removeField` that is not one of the filter's fields throws when the table is built. A throw inside `indicateUsing` is not caught.
 
 The typed `indicate` is the second argument. Its `removeField` only accepts keys of that filter's data. The exported `indicator()` helper is untyped.
+
+## Empty state
+
+```ts
+emptyState: {
+  heading: 'No posts yet',
+  description: 'Write your first post to get started.',
+  icon: 'file-text',
+},
+```
+
+`emptyState` sits on the resource, next to `table`. All three fields are optional. An empty heading or description throws when the resource is defined. `icon` is any Lucide icon name, checked with the same `assertIconName` list as `column().icon()`, and it throws with the same wording. Relation tables use the child resource's `emptyState`.
+
+The server sends `meta.emptyState` only when `pagination.total === 0`. It is omitted when the table has rows, and also when the page is empty only because `page` is past the last row (`total` stays above zero). The payload is the resolved copy, not the raw config:
+
+| `total === 0` and… | `variant` | heading |
+|---|---|---|
+| no search, and no removable chip | `empty` | configured heading, or `No ${label}` |
+| search, and no removable chip | `filtered` | `No ${label} match your search` |
+| at least one removable chip | `filtered` | `No ${label} match your filters` |
+
+`label` is the nav item's label: `nav.label`, or `humanize(name)` when the resource does not set one, then lowercased. `blog_posts` with no nav label is `No blog posts`. A nav label `Stories` is `No stories` and is not humanized again. A default filter that shows a removable chip (`Visibility: Public`) counts as filtered, so Clear filters has something to clear. A `.removable(false)` chip does not. A configured heading, description, and icon replace the `empty` copy only. The `filtered` heading stays generic, and it carries neither the description nor the icon.
+
+The `empty` variant shows New when `meta.abilities.create` is true. A read-only relation table (the view page) already has that flag false, so it shows no New. The link is `meta.urls.create`, which for an embedded table is the relation collection's create URL. The `filtered` variant shows Clear filters and not New. Clear filters and the toolbar's Reset filters both call `apply('reset')`, and ResourceTable is the only visit. Reset leaves `q`. Clear passes `{ search: true }`, so it also drops `q`. On an embedded table that visit reloads only the relations prop and replaces the `rel[...]` query. There is no second reset path and no extra query.
 
 ## Checkbox filters
 

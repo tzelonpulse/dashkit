@@ -111,6 +111,19 @@ A single select still echoes a `string`. `.multiple()` echoes a `string[]`. A te
 
 `TableSchema.filterIndicators` is the chip list. `buildFilterIndicators` produces it from the parsed filters after `resolveRelationFilters`, with no extra query. The client renders those labels and does not build chip text.
 
+`meta.emptyState` is present only when `pagination.total === 0`. A page past the last row (`rows` empty, `total` above zero) is not an empty table, so the key is omitted. The object is already resolved — the client does not pick a variant or fill in copy:
+
+```ts
+meta.emptyState?: {
+  variant: 'empty' | 'filtered'
+  heading: string
+  description?: string
+  icon?: IconName
+}
+```
+
+`variant: 'filtered'` means `search` is non-empty, or at least one chip has `removable: true`. A default that produces a removable chip counts. A `.removable(false)` chip does not, because the user cannot clear it. The `empty` heading is the resource's `emptyState.heading`, or `No ${label}` when that is unset. `label` is the nav label (`nav.label`, or `humanize(name)` when that is unset), lowercased, so `blog_posts` reads `No blog posts` and a nav label `Stories` reads `No stories`. `description` and `icon` are copied from the resource only for the `empty` variant. The `filtered` heading is `No ${label} match your filters`, or `No ${label} match your search` when search is the only thing that counts, with no configured description or icon. Relation tables call `buildTable` on the child, so they use the child's `emptyState`. There is no extra query.
+
 `selectedLabels` is filled by `DataSource.optionLabels`, one lookup per relation filter, before `list()`. A returned `Map` means the source checked existence, and ids missing from it are removed from the echo. `null` means the source cannot resolve labels: the ids stay, and the client uses the label from the option that was picked, then the raw id. `.preload()` adds `options` from one capped `options()` call, run in the same `Promise.all` as the label lookup. The filter route slices that page to 20 even when the source does not.
 
 `DataSource.supportsLookupCallbacks` is the capability flag for `.optionsQuery()` and `.optionLabel()`. LucidSource sets it. ApiSource leaves it unset. `DataSource.requiresFilterQuery` is the flag for the `where(key, value)` fallback. LucidSource sets it, so a `form()` or `checkbox()` filter with no `.query()` throws from `defineResource`. `dateRange` brings its own query. ApiSource leaves the flag unset and forwards the value. ScopedSource passes the inner source's value through, along with `hasRelation`, `relationKeyType`, `options`, `optionLabels`, `reservedFilterKeys`, and `requiresFilterQuery`. `defineResource` reads the flags. It does not check the source's class.
@@ -221,7 +234,8 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `schema/builder.ts` | `buildForm` + ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
 | `schema/action_access.ts` | `resolveActionAccess` (hidden, then allowed, then disabled) and the per-request `(ability, recordKey)` memo of `AccessResult` |
 | `filters.ts` | `filter.select` / `filter.ternary` / `filter.relation` / `filter.checkbox` / `filter.form` / `filter.dateRange`, `parseFilterInput` (one parser for index and relation tables), `resolveRelationFilters` (one batched label lookup per relation filter, before `list()`), `buildFilterIndicators` |
-| `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, per-row abilities and actions) |
+| `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, per-row abilities and actions, `meta.emptyState` when `total === 0`) |
+| `schema/empty_state.ts` | `resolveEmptyState` — variant, heading, description, and icon from `total`, search, and removable chips |
 | `schema/relation_builder.ts` | `buildRelations` — owner page tabs + a scoped child `TableSchema` |
 | `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete; passes `options` and `optionLabels` through |
 | `schema/nav_builder.ts` | `buildNav` (labels, groups, sort, badges) |
