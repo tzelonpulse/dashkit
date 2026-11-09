@@ -25,6 +25,7 @@ entry = [
   "apps/*/adonisrc.ts",
   "packages/dashkit/tests/**",
   "packages/dashkit/bin/**",
+  "scripts/**",
 ]
 
 [rules]
@@ -181,10 +182,10 @@ allow = []
 allowTypeOnly = ["contracts"]
 
 # fallow judges a named import through index.ts by the origin zone, not by
-# public_api. `allow = ["public_api"]` rejects `import { filter } from 'dashkit'`.
-# The list is every zone those public names originate in. client_ui is absent
-# on purpose: nothing re-exports it, so a direct UI import is still a violation.
-# Deep `dashkit/src/*` imports are oxlint's ban. See docs/lint.md.
+# public_api. `allow = ["public_api"]` rejects `import { filter } from '@shiftsec/dashkit'`.
+# The list is every zone those public names originate in. `@shiftsec/dashkit/client/ui`
+# re-exports client_ui, and fallow attributes that import to the defining file,
+# so client_ui is allowed. A deep `@shiftsec/dashkit/src/*` import is still oxlint's ban.
 [[boundaries.rules]]
 from = "admin_example"
 allow = [
@@ -193,6 +194,7 @@ allow = [
   "dsl",
   "contracts",
   "client",
+  "client_ui",
   "compile",
   "shared",
   "source_core",
@@ -210,4 +212,5 @@ requireAllFiles = true
 allowUnmatched = [
   "packages/dashkit/tests/**",
   "packages/dashkit/bin/**",
+  "scripts/**",
 ]

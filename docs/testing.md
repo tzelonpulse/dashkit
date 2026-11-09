@@ -2,7 +2,7 @@
 
 ## Run
 
-Node.js 24 and pnpm 10. `pnpm install --frozen-lockfile` compiles `packages/dashkit` (`prepare`). Browser tests need Chromium. The admin app validates `APP_KEY`, so copy `.env.example` and generate a key before `node ace test`. Nothing needs `node ace serve`.
+Node.js 24 and pnpm 10. `pnpm install --frozen-lockfile` runs the workspace `prepare` script, which compiles `packages/dashkit` with `tsc` (server `dist/` and client `dist/client`). The published package does not build on install: `prepack` builds it before `pnpm pack` or publish. Browser tests need Chromium. The admin app validates `APP_KEY`, so copy `.env.example` and generate a key before `node ace test`. Nothing needs `node ace serve`.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -12,15 +12,16 @@ cd apps/admin-example && cp .env.example .env && node ace generate:key
 
 | Layer | Whole suite | One file |
 |---|---|---|
-| Unit | `pnpm --filter dashkit test` | `pnpm --filter dashkit test -- --files <f>` |
+| Unit | `pnpm --filter @shiftsec/dashkit test` | `pnpm --filter @shiftsec/dashkit test -- --files <f>` |
 | API example | `pnpm --filter api-example test` | the same command |
 | Functional | `cd apps/admin-example && node ace test` | `node ace test --files <f>` from `apps/admin-example` |
 | Browser | the same `node ace test` | `node ace test --files <f>` from `apps/admin-example` |
 | Type | `pnpm --filter admin-example typecheck` | the same command compiles `tests/types/` |
+| Pack | `pnpm pack:smoke` | `pnpm pack`, then a clean install of the tarball |
 
 `<f>` is the test file path inside that package, for example `tests/filters.spec.ts` or `tests/functional/dashkit/posts.spec.ts`. `pnpm test` at the repo root runs the dashkit unit suite, `pnpm --filter api-example test`, and then `node ace test`.
 
-GitHub Actions runs those suites on pull requests and on pushes to `master`. `apps/admin-example/tmp/.gitkeep` stays committed so SQLite has a directory.
+GitHub Actions runs those suites, and `pnpm pack:smoke`, on pull requests and on pushes to `master`. `apps/admin-example/tmp/.gitkeep` stays committed so SQLite has a directory.
 
 `node ace` from the repo root is the wrong folder. Ace lives in `apps/admin-example`.
 
@@ -57,7 +58,7 @@ Known breaks are listed in [#58](https://github.com/ShiftSec/dashkit/issues/58).
    Stub only `fetch`, the upstream API, and the clock. Prefer role and label locators over CSS selectors.
 3. **No test-only code in `src`.** Helpers and fixtures live under `tests/`.
    A file under `src/` that exists only so a test can import it does not belong there.
-   `dashkit/testing` is the exception that is not one: it is public API for consumer apps, built from `src/testing` and exported as `dashkit/testing`.
+   `@shiftsec/dashkit/testing` is the exception that is not one: it is public API for consumer apps, built from `src/testing` and exported as `@shiftsec/dashkit/testing`.
 4. **Fixed data.** Each test sets fixed records itself. Group hooks are only a global transaction or a truncate, as in `apps/admin-example/tests/functional/dashkit/posts.spec.ts`.
    Freeze the clock before reading it. Tests do not depend on order.
 5. **No sleeps.** Wait on `locator.waitFor()`, `waitForURL`, `waitForResponse`, or a condition poll. oxlint bans `waitForTimeout`.
@@ -73,7 +74,7 @@ Known breaks are listed in [#58](https://github.com/ShiftSec/dashkit/issues/58).
 
 ## Schema and action assertions
 
-Import them from `dashkit/testing`. They throw `AssertionError` from `node:assert` with `expected` and `actual` set, so Japa prints the diff. The package does not depend on `@japa/*` or `@adonisjs/*`. The helpers read the schema fields in [Architecture](architecture.md) (`columns`, `rows`, `values`, `meta.actions`, `meta.bulkActions`, `meta.disabledActions`, `layout`) and nothing else.
+Import them from `@shiftsec/dashkit/testing`. They throw `AssertionError` from `node:assert` with `expected` and `actual` set, so Japa prints the diff. The package does not depend on `@japa/*` or `@adonisjs/*`. The helpers read the schema fields in [Architecture](architecture.md) (`columns`, `rows`, `values`, `meta.actions`, `meta.bulkActions`, `meta.disabledActions`, `layout`) and nothing else.
 
 `id` on a row partial selects `row.id` and is not compared to a cell. A string id and a number id match when their text is the same, so Lucid and ApiSource rows use one helper. A missing row fails with `no row with id 7 (rows: 1, 2, 3)`.
 
@@ -88,7 +89,7 @@ import {
   assertFormHasField,
   assertRowsInclude,
   assertTableHasColumns,
-} from 'dashkit/testing'
+} from '@shiftsec/dashkit/testing'
 
 const table = response.inertiaProps.table
 assertTableHasColumns(table, ['title', 'status'])

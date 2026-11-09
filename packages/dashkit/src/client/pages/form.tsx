@@ -1,13 +1,13 @@
 import { Link, router, useForm } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import { ActionBar } from '../actions/action_bar'
-import { AdminShell } from '../admin_shell'
-import { RelationManagers } from '../relation_managers'
-import { Button } from '../ui/button'
-import { cn } from '../lib/utils'
-import { NodeResolver, collectValues } from '../resolver'
-import { humanizeTitle } from '../title'
-import type { FormSchema, NavSchema, RelationSchema } from '../types'
+import { ActionBar } from '../actions/action_bar.js'
+import { AdminShell } from '../admin_shell.js'
+import { RelationManagers } from '../relation_managers.js'
+import { Button } from '../ui/button.js'
+import { cn } from '../lib/utils.js'
+import { NodeResolver, collectValues } from '../resolver.js'
+import { humanizeTitle } from '../title.js'
+import type { FormSchema, NavSchema, RelationSchema } from '../types.js'
 
 interface ResourceFormPageProps {
   schema: FormSchema

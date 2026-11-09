@@ -3,12 +3,12 @@ import type { JsonObject, JsonValue } from '../shared/json.ts'
 export type { JsonObject, JsonValue }
 
 /**
- * Public module `dashkit/types` (`package.json` exports `./types`).
+ * Public module `@shiftsec/dashkit/types` (`package.json` exports `./types`).
  * One interface types the server factory and the client component, so the
  * props shape cannot drift. Consumers augment this specifier, not a file path.
  *
  * ```ts
- * declare module 'dashkit/types' {
+ * declare module '@shiftsec/dashkit/types' {
  *   interface CustomFields { color: { swatches: string[] } }
  *   interface CustomColumns { 'score-icon': Record<string, never> }
  *   interface CustomEntries { 'pillar-summary': Record<string, never> }

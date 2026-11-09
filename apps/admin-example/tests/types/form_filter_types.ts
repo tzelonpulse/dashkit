@@ -1,7 +1,7 @@
 import Post from '#models/post'
 import User from '#models/user'
 import vine from '@vinejs/vine'
-import { ApiSource, LucidSource, defineResource, field, type LucidQuery, type QueryOf } from 'dashkit'
+import { ApiSource, LucidSource, defineResource, field, type LucidQuery, type QueryOf } from '@shiftsec/dashkit'
 
 /**
  * `any` is assignable both ways, so a plain annotation cannot see it.

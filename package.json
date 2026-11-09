@@ -23,16 +23,19 @@
     }
   },
   "scripts": {
-    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true; pnpm --filter @shiftsec/dashkit build",
     "dev": "pnpm --filter admin-example dev",
-    "build": "pnpm --filter dashkit build && pnpm --filter admin-example build",
-    "test": "pnpm --filter dashkit test && pnpm --filter api-example test && pnpm --filter admin-example test",
+    "build": "pnpm --filter @shiftsec/dashkit build && pnpm --filter admin-example build",
+    "test": "pnpm --filter @shiftsec/dashkit test && pnpm --filter api-example test && pnpm --filter admin-example test",
     "typecheck": "pnpm --recursive typecheck",
     "lint": "oxlint --type-aware --deny-warnings",
     "fallow": "fallow audit --base origin/master",
-    "check": "pnpm lint && pnpm fallow && pnpm typecheck"
+    "check": "pnpm lint && pnpm fallow && pnpm typecheck",
+    "check:specifiers": "node scripts/check-specifiers.mjs",
+    "pack:smoke": "node scripts/pack-smoke.mjs"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.0.3",
     "eslint": "^10.4.0",
     "fallow": "3.38.1",
     "oxlint": "1.90.0",

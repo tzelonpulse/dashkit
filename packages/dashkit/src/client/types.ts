@@ -1,8 +1,8 @@
 import type { ComponentType, ReactNode } from 'react'
 // Type-only imports from the server half — erased at compile time, so no
 // server code ever reaches the browser bundle.
-import type { NavItem, NavSchema } from '../schema/nav_types'
-import type { FieldNode, LayoutNode, PageSchema, SchemaNode } from '../schema/types'
+import type { NavItem, NavSchema } from '../schema/nav_types.js'
+import type { FieldNode, LayoutNode, PageSchema, SchemaNode } from '../schema/types.js'
 
 export type {
   ActionSpec,
@@ -28,11 +28,11 @@ export type {
   SelectNode,
   TextNode,
   TextareaNode,
-} from '../schema/types'
+} from '../schema/types.js'
 
-export type { FilterIndicator, FilterSpec, TableColumn, TableRow, TableSchema } from '../schema/table_types'
-export type { FilterValue } from '../data_source/types'
-export type { RelationSchema, RelationTab } from '../schema/relation_types'
+export type { FilterIndicator, FilterSpec, TableColumn, TableRow, TableSchema } from '../schema/table_types.js'
+export type { FilterValue } from '../data_source/types.js'
+export type { RelationSchema, RelationTab } from '../schema/relation_types.js'
 export type { NavItem, NavSchema }
 export type { PageSchema }
 

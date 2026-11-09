@@ -50,32 +50,25 @@ Full guides live in [`docs/`](docs/README.md) — getting started, resources, fo
 
 ## Using dashkit in another project
 
-Installable directly from this repo (pnpm; the subdirectory install needs pnpm):
+`@shiftsec/dashkit` is published to GitHub Packages. Nothing builds at install time. Add this `.npmrc` (a classic PAT with `read:packages` locally, or `GITHUB_TOKEN` in GitHub Actions):
+
+```
+@shiftsec:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+```
 
 ```bash
-pnpm add "git+ssh://git@github.com/ShiftSec/dashkit.git#path:packages/dashkit"
+pnpm add @shiftsec/dashkit@^0.1.0
 ```
 
-pnpm 10 gates install-time build scripts — allow dashkit's build in your
-`pnpm-workspace.yaml` (dist compiles on install via `prepare`):
-
-```yaml
-onlyBuiltDependencies:
-  - dashkit
-```
-
-Pin to a branch/tag/commit with the usual git-dep syntax:
-
-```bash
-pnpm add "git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0&path:packages/dashkit"
-```
+A consumer repo's `GITHUB_TOKEN` can read the package only after an admin grants that repo access. See [Releasing](docs/releasing.md). Stay on `0.x`: a minor bump may break. See [Upgrading](docs/releasing.md#upgrading).
 
 ### Wiring it into an AdonisJS v7 + Inertia (React) app
 
 1. **Provider + commands** — `adonisrc.ts`:
    ```ts
-   providers: [/* … */, () => import('dashkit/provider')],
-   commands: [/* … */, () => import('dashkit/commands')],
+   providers: [/* … */, () => import('@shiftsec/dashkit/provider')],
+   commands: [/* … */, () => import('@shiftsec/dashkit/commands')],
    ```
 2. **Routes** — `start/routes.ts` (prefix, brand and middleware are yours):
    ```ts
@@ -83,15 +76,15 @@ pnpm add "git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0&path:packages/das
    ```
 3. **Register resources** — preload file `start/dashkit.ts` (add to `adonisrc.ts` preloads):
    ```ts
-   import dashkit from 'dashkit/services/main'
+   import dashkit from '@shiftsec/dashkit/services/main'
    import PostResource from '#admin/resources/post_resource'
    dashkit.register([PostResource])
    ```
 4. **CSS** — in your Tailwind v4 entry:
    ```css
    @import 'tailwindcss';
-   @import 'dashkit/theme.css';
-   @source '../../node_modules/dashkit/src/client';
+   @import '@shiftsec/dashkit/theme.css';
+   @source '../../node_modules/@shiftsec/dashkit/dist/client';
    ```
    Theming = overriding the CSS variables from `theme.css` (shadcn tokens).
    ⚠️ Don't ship global bare-element styles (`button { … }`, `input { … }`) — scope them;
@@ -99,7 +92,7 @@ pnpm add "git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0&path:packages/das
 5. **Pages** — compose dashkit's page map into your Inertia resolver (`inertia/app.tsx` + `ssr.tsx`);
    a local page with the same name overrides dashkit's:
    ```tsx
-   import { dashkitPages } from 'dashkit/client'
+   import { dashkitPages } from '@shiftsec/dashkit/client'
 
    resolve: (name) =>
      resolvePageComponent<ResolvedComponent>(
@@ -108,7 +101,7 @@ pnpm add "git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0&path:packages/das
        Layout
      ),
    ```
-6. **Vite** — dashkit is served as source; force one React across the boundary:
+6. **Vite** — the client is prebuilt, and React is still a peer. Force one React across the boundary:
    ```ts
    resolve: { dedupe: ['react', 'react-dom', '@inertiajs/react'] }
    ```
@@ -132,7 +125,7 @@ See `docs/filament-gap-analysis.md` for the roadmap vs Filament.
 
 ```bash
 pnpm install
-pnpm --filter dashkit test                # library unit tests (38)
+pnpm --filter @shiftsec/dashkit test                # library unit tests (38)
 cd apps/admin-example
 node ace tuyau:generate                   # registry; no .env required (build does this too)
 cp .env.example .env && node ace generate:key

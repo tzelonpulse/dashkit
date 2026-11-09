@@ -16,7 +16,7 @@ import {
   relation,
   repeater,
   section,
-} from 'dashkit'
+} from '@shiftsec/dashkit'
 
 const statusOptions = [
   { value: 'draft', label: 'Draft' },

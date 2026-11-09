@@ -1,6 +1,6 @@
 @import 'tailwindcss';
-@import 'dashkit/theme.css';
-@source '../../node_modules/dashkit/src/client';
+@import '@shiftsec/dashkit/theme.css';
+@source '../../node_modules/@shiftsec/dashkit/dist/client';
 
 /*
  * Starter (marketing + auth) styles.

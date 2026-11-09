@@ -2,7 +2,7 @@ import vine from '@vinejs/vine'
 import Comment from '#models/comment'
 import Post from '#models/post'
 import User from '#models/user'
-import { LucidSource, action, actions, column, defineResource, field, filter, section } from 'dashkit'
+import { LucidSource, action, actions, column, defineResource, field, filter, section } from '@shiftsec/dashkit'
 
 const statusOptions = [
   { value: 'pending', label: 'Pending' },

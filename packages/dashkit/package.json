@@ -1,43 +1,74 @@
 {
-  "name": "dashkit",
-  "version": "0.1.0",
+  "name": "@shiftsec/dashkit",
+  "version": "0.0.0",
   "description": "Filament-inspired fullstack admin panel toolkit for AdonisJS + Inertia + React",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/ShiftSec/dashkit.git",
+    "url": "git+https://github.com/ShiftSec/dashkit.git",
     "directory": "packages/dashkit"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
   },
   "engines": {
     "node": ">=24.0.0"
   },
   "imports": {
-    "#shared/*": "./src/shared/*.ts"
+    "#shared/*": {
+      "source": "./src/shared/*.ts",
+      "default": "./dist/shared/*.js"
+    }
   },
   "exports": {
-    ".": "./dist/index.js",
-    "./testing": "./dist/testing/index.js",
-    "./provider": "./dist/providers/dashkit_provider.js",
-    "./services/main": "./dist/services/main.js",
-    "./types": "./src/schema/custom_types.ts",
-    "./client": "./src/client/index.ts",
-    "./theme.css": "./src/client/theme.css",
-    "./commands": "./dist/commands/main.js"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./provider": {
+      "types": "./dist/providers/dashkit_provider.d.ts",
+      "default": "./dist/providers/dashkit_provider.js"
+    },
+    "./services/main": {
+      "types": "./dist/services/main.d.ts",
+      "default": "./dist/services/main.js"
+    },
+    "./types": {
+      "types": "./dist/schema/custom_types.d.ts",
+      "default": "./dist/schema/custom_types.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "default": "./dist/client/index.js"
+    },
+    "./client/ui": {
+      "types": "./dist/client/ui/index.d.ts",
+      "default": "./dist/client/ui/index.js"
+    },
+    "./theme.css": "./dist/theme.css",
+    "./commands": {
+      "types": "./dist/commands/main.d.ts",
+      "default": "./dist/commands/main.js"
+    }
   },
   "files": [
-    "dist",
-    "src/client",
-    "src/schema/custom_types.ts",
-    "src/shared/json.ts"
+    "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "prepare": "tsc -p tsconfig.build.json",
-    "dev": "tsc -p tsconfig.build.json --watch",
-    "test": "node --import=@poppinss/ts-exec bin/test.ts",
+    "build": "tsc -p tsconfig.client.build.json && tsc -p tsconfig.build.json && cp src/client/theme.css dist/theme.css",
+    "prepack": "pnpm run build",
+    "dev": "tsc -p tsconfig.build.json --watch & tsc -p tsconfig.client.build.json --watch & wait",
+    "test": "node --conditions=source --import=@poppinss/ts-exec bin/test.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json",
-    "lint": "oxlint --type-aware --deny-warnings ."
+    "lint": "oxlint --type-aware --deny-warnings .",
+    "publint": "publint run --strict",
+    "attw": "attw --pack . --profile esm-only --exclude-entrypoints ./theme.css --format ascii"
   },
   "peerDependencies": {
     "@adonisjs/core": "^7.0.0",
@@ -56,6 +87,7 @@
   "devDependencies": {
     "@adonisjs/core": "^7.6.0",
     "@adonisjs/lucid": "^22.4.2",
+    "@arethetypeswrong/cli": "^0.18.5",
     "@inertiajs/react": "3.6.1",
     "@japa/assert": "^4.2.0",
     "@japa/runner": "^5.3.0",
@@ -65,6 +97,7 @@
     "@types/react": "^19.2.15",
     "@vinejs/vine": "^4.4.0",
     "luxon": "^3.7.2",
+    "publint": "^0.3.25",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "typescript": "~6.0.3"

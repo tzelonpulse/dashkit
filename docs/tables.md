@@ -5,7 +5,7 @@ The resource's `table: () => ColumnDef[]` declares the index page. The server co
 ## Columns
 
 ```ts
-import { column } from 'dashkit'
+import { column } from '@shiftsec/dashkit'
 
 table: () => [
   column('title').sortable(),
@@ -99,7 +99,7 @@ Only columns whose kind is `image` are rewritten, and the key list is computed o
 Filters are declared inline on the resource. Filament 5 has no `make:filament-filter` command (filters live in the table definition; the v5 file-generation list has no filter class generator), so dashkit has no `make:dashkit:filter` command either.
 
 ```ts
-import { LucidQuery } from 'dashkit'
+import { LucidQuery } from '@shiftsec/dashkit'
 
 // Never write defineResource<Post>. The row type comes from the source.
 // The parameter shadows the `filter` import. Its `.query()` callback is the

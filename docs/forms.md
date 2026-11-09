@@ -5,7 +5,7 @@ The resource's `form: () => FormDef[]` declares the create/edit/view UI. The ser
 ## Field types
 
 ```ts
-import { field, repeater, section } from 'dashkit'
+import { field, repeater, section } from '@shiftsec/dashkit'
 ```
 
 | Factory | Renders as | Value | Extra chainables |
@@ -89,7 +89,7 @@ The same definition renders the `GET /:resource/:id` page as formatted read-only
 
 ## Custom fields and view entries
 
-`field.custom('color', 'brandColor', props)` is `type: 'custom'`. The component name is not a built-in type. Props are plain JSON under `props`. Declare them with `declare module 'dashkit/types'`. On the view page the matching entry is `entries.color`. `entry.custom('pillar-summary', 'pillars')` is view-only and can sit in a section. `.state(fn)` replaces the view value with plain JSON from the raw record. Create and edit keep the serialized value. See [Custom components](custom-components.md).
+`field.custom('color', 'brandColor', props)` is `type: 'custom'`. The component name is not a built-in type. Props are plain JSON under `props`. Declare them with `declare module '@shiftsec/dashkit/types'`. On the view page the matching entry is `entries.color`. `entry.custom('pillar-summary', 'pillars')` is view-only and can sit in a section. `.state(fn)` replaces the view value with plain JSON from the raw record. Create and edit keep the serialized value. See [Custom components](custom-components.md).
 
 ## Nullable checkbox and toggle
 

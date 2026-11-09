@@ -6,7 +6,7 @@ import type {
   CustomEntryProps,
   CustomFieldProps,
   CustomFields,
-} from 'dashkit/types'
+} from '@shiftsec/dashkit/types'
 import { registerComponents, resolveComponent } from '#shared/component_registry'
 
 /**

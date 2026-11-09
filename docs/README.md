@@ -6,7 +6,8 @@ The one idea everything follows from: **a Resource is data, not code.** You decl
 
 ## Guides
 
-- [Getting started](getting-started.md) — install from git, wire the provider/routes/CSS/pages, scaffold your first resource.
+- [Getting started](getting-started.md) — install `@shiftsec/dashkit` from GitHub Packages, wire the provider/routes/CSS/pages, scaffold your first resource.
+- [Releasing](releasing.md) — Changesets, the version PR, and the manual package-access checklist.
 - [Resources](resources.md) — `defineResource` anatomy: source, transformer, validator, nav, authorize, and how the seven CRUD pages derive from it.
 - [Forms & fields](forms.md) — the 12 field types, section layout, server-side `visibleWhen`, reactive round-trips, and derived validation hints.
 - [Tables](tables.md) — columns, sorting, search, filters, pagination, and row selection; all server-driven and URL-addressable.
@@ -19,7 +20,7 @@ The one idea everything follows from: **a Resource is data, not code.** You decl
 - [File uploads](uploads.md) — the upload-first/token/promote lifecycle that keeps file fields JSON-safe.
 - [Architecture](architecture.md) — **read this to understand how the library works**: schema contracts, the request/render flow, every HTTP endpoint, the client registries, and extension points.
 - [Running the tests](testing.md) — commands per layer, how to choose a layer, and the nine ground rules.
-- [Development](development.md) — why `@poppinss/utils` is pinned to 7.1.2.
+- [Development](development.md) — the `@poppinss/utils` pin, and the dev watch for the server and client builds.
 - [Lint and codebase health](lint.md) — `pnpm lint`, `pnpm fallow`, `pnpm check`, the effect ban, and boundary zones.
 
 ## Reference
@@ -30,7 +31,7 @@ The one idea everything follows from: **a Resource is data, not code.** You decl
 
 ## Orientation for agents
 
-- The library lives in `packages/dashkit` — server half in `src/`, client half in `src/client/` (uncompiled TSX, compiled by the consumer's Vite/Tailwind).
+- The library lives in `packages/dashkit` — server half in `src/`, client half prebuilt from `src/client/` into `dist/client`. Tailwind scans `dist/client`.
 - `apps/admin-example` is the reference consumer: `app/admin/resources/*.ts` are complete, working resource definitions exercising every feature; its `tests/functional/dashkit/` and `tests/browser/` suites are executable specifications of behavior.
 - `apps/api-example` is the remote REST service behind the `ApiSource` demo resource.
 - Contracts are TypeScript-first: `packages/dashkit/src/schema/types.ts` (FormSchema/nodes), `schema/table_types.ts` (TableSchema), `schema/nav_types.ts`, `actions.ts`, `data_source/types.ts`. When docs and types disagree, the types win.

@@ -1,7 +1,7 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
-import { filter, parseFilterInput } from 'dashkit'
+import { filter, parseFilterInput } from '@shiftsec/dashkit'
 import Comment from '#models/comment'
 import Post from '#models/post'
 import User from '#models/user'

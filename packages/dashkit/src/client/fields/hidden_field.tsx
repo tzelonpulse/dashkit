@@ -1,4 +1,4 @@
-import type { FieldProps } from '../types'
+import type { FieldProps } from '../types.js'
 
 /**
  * Renders nothing — the value is already in form state via collectValues

@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { Label } from '../ui/label'
-import type { FieldNode } from '../types'
+import { Label } from '../ui/label.js'
+import type { FieldNode } from '../types.js'
 
 interface FieldShellProps {
   node: FieldNode

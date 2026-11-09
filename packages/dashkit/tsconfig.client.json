@@ -11,7 +11,11 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
     "forceConsistentCasingInFileNames": true,
-    "noEmit": true
+    "customConditions": ["source"],
+    "noEmit": true,
+    "paths": {
+      "@shiftsec/dashkit/types": ["./src/schema/custom_types.ts"]
+    }
   },
   "include": ["src/client/**/*.ts", "src/client/**/*.tsx", "src/schema/**/*.ts"]
 }

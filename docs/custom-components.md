@@ -4,8 +4,10 @@ Built-in field types and column kinds stay a closed union. An app adds a compone
 
 `registerDashkit` runs once in the Inertia entry, before `createInertiaApp`. It fills one map per kind. `NodeResolver` and the table look components up with `resolveField`, `resolveEntry`, and `resolveCell`. Nothing else reads the maps. Registering the same component again is a no-op. A different component under the same name throws. An unknown name renders the existing "Unknown node type" box, using the component name.
 
+Custom components can use the vendored shadcn primitives from `@shiftsec/dashkit/client/ui` (`Tooltip`, `Badge`, `Button`, and the rest of that barrel). Importing them keeps one copy of the styles Tailwind already scans in `dist/client`.
+
 ```tsx
-import { registerDashkit } from 'dashkit/client'
+import { registerDashkit } from '@shiftsec/dashkit/client'
 
 registerDashkit({
   fields: { color: ColorField },
@@ -16,12 +18,12 @@ registerDashkit({
 
 ## One props type
 
-The shared declaration is the `dashkit/types` subpath (`package.json` `exports["./types"]`). `field.custom`, `column().custom`, and the component props types (`CustomFieldProps`, `CustomCellProps`, `CustomEntryProps`) all read it. Augment that module. Do not augment a deep file path. A later rename of the package to `@shiftsec/dashkit` is a string swap: `dashkit/types` becomes `@shiftsec/dashkit/types`.
+The shared declaration is the `@shiftsec/dashkit/types` subpath (`package.json` `exports["./types"]`). `field.custom`, `column().custom`, and the component props types (`CustomFieldProps`, `CustomCellProps`, `CustomEntryProps`) all read it. Augment that module. Do not augment a deep file path. The augmentation specifier is `@shiftsec/dashkit/types`.
 
 ```ts
-import type { CustomFieldProps } from 'dashkit/types'
+import type { CustomFieldProps } from '@shiftsec/dashkit/types'
 
-declare module 'dashkit/types' {
+declare module '@shiftsec/dashkit/types' {
   interface CustomFields {
     color: { swatches: readonly string[] }
   }

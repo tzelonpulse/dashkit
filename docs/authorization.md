@@ -27,7 +27,7 @@ authorize: ({ ability }) => ability !== 'create',
 ## Bouncer in one line
 
 ```ts
-import { bouncerPolicy } from 'dashkit'
+import { bouncerPolicy } from '@shiftsec/dashkit'
 import PostPolicy from '#policies/post_policy'
 
 authorize: bouncerPolicy(PostPolicy),

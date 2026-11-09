@@ -1,9 +1,9 @@
 import { Link, usePage } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import { Badge } from './ui/badge'
-import { TooltipProvider } from './ui/tooltip'
-import { cn } from './lib/utils'
-import type { NavItem, NavSchema } from './types'
+import { Badge } from './ui/badge.js'
+import { TooltipProvider } from './ui/tooltip.js'
+import { cn } from './lib/utils.js'
+import type { NavItem, NavSchema } from './types.js'
 
 interface AdminShellProps {
   nav?: NavSchema

@@ -11,7 +11,7 @@ import PostPolicy from '#policies/post_policy'
 import PostTransformer from '#transformers/post_transformer'
 import {
   LucidSource, action, bouncerPolicy, column, defineResource, field, filter, relation, section,
-} from 'dashkit'
+} from '@shiftsec/dashkit'
 
 export default defineResource({
   // URL slug + registry key: /admin/posts, registry.get('posts')
@@ -110,7 +110,7 @@ export default class PostTransformer extends BaseTransformer<Post> {
 A HasMany child can be managed without leaving the owner. `relations()` names a **registered** resource and the foreign key that points back at the owner:
 
 ```ts
-import { relation } from 'dashkit'
+import { relation } from '@shiftsec/dashkit'
 
 relations: () => [relation.hasMany('comments', 'postId').label('Comments')],
 ```

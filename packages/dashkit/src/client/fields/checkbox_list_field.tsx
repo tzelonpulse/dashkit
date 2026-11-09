@@ -1,7 +1,7 @@
-import { Checkbox } from '../ui/checkbox'
-import { Label } from '../ui/label'
-import type { CheckboxListNode, FieldProps, OptionSpec } from '../types'
-import { FieldShell } from './field_shell'
+import { Checkbox } from '../ui/checkbox.js'
+import { Label } from '../ui/label.js'
+import type { CheckboxListNode, FieldProps, OptionSpec } from '../types.js'
+import { FieldShell } from './field_shell.js'
 
 export function CheckboxListField({ node, value, error, disabled, onChange }: FieldProps) {
   const options = (node as CheckboxListNode).options ?? []

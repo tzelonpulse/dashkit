@@ -6,7 +6,7 @@ import type {
   CustomComponentName,
   CustomEntries,
   CustomFields,
-} from 'dashkit/types'
+} from '@shiftsec/dashkit/types'
 import type { OptionSpec } from './schema/types.ts'
 
 export type GetFn = (key: string) => unknown

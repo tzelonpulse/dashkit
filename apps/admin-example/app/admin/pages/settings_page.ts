@@ -1,5 +1,5 @@
 import SettingsPolicy from '#policies/settings_policy'
-import { bouncerPolicy, definePage } from 'dashkit'
+import { bouncerPolicy, definePage } from '@shiftsec/dashkit'
 
 export default definePage({
   slug: 'settings',

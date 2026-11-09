@@ -1,9 +1,9 @@
 import { Link } from '@inertiajs/react'
 import { DynamicIcon } from 'lucide-react/dynamic.js'
 import { useId } from 'react'
-import { applyFilters, type FilterVisit } from './table_filters'
-import { Button } from './ui/button'
-import type { TableSchema } from './types'
+import { applyFilters, type FilterVisit } from './table_filters.js'
+import { Button } from './ui/button.js'
+import type { TableSchema } from './types.js'
 
 /** Holds the icon's box while its chunk is still loading. Same idea as an icon cell. */
 function EmptyIconSlot() {

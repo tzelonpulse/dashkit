@@ -4,8 +4,8 @@ import { allowConsole } from '#tests/helpers/console_guard'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import ace from '@adonisjs/core/services/ace'
-import { definePage } from 'dashkit'
-import dashkit from 'dashkit/services/main'
+import { definePage } from '@shiftsec/dashkit'
+import dashkit from '@shiftsec/dashkit/services/main'
 import User from '#models/user'
 
 async function createUser(email: string, fullName: string) {

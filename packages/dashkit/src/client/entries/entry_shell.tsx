@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import type { FieldNode } from '../types'
+import type { FieldNode } from '../types.js'
 
 interface EntryShellProps {
   node: FieldNode

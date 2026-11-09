@@ -1,6 +1,6 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
-import { assertRowsInclude } from 'dashkit/testing'
+import { assertRowsInclude } from '@shiftsec/dashkit/testing'
 import Post from '#models/post'
 import Comment from '#models/comment'
 import User from '#models/user'

@@ -1,4 +1,4 @@
-import type { CustomEntryProps } from 'dashkit/types'
+import type { CustomEntryProps } from '@shiftsec/dashkit/types'
 
 interface Pillar {
   name: string

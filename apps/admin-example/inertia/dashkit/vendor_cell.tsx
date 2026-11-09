@@ -1,4 +1,4 @@
-import type { CustomCellProps } from 'dashkit/types'
+import type { CustomCellProps } from '@shiftsec/dashkit/types'
 
 export function VendorCell({ value }: CustomCellProps<'vendor'>) {
   const record =

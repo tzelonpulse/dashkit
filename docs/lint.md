@@ -5,7 +5,7 @@ This page and `llms.txt` are the instructions for these checks. The pre-push hoo
 | Command | What it does |
 |---|---|
 | `pnpm lint` | oxlint across the repo, type-aware, warnings denied |
-| `pnpm --filter dashkit lint` | the same, limited to `packages/dashkit` |
+| `pnpm --filter @shiftsec/dashkit lint` | the same, limited to `packages/dashkit` |
 | `pnpm --filter admin-example lint` | the same, limited to `apps/admin-example` |
 | `pnpm --filter api-example lint` | the same, limited to `apps/api-example` |
 | `pnpm fallow` | `fallow audit --base origin/master`. Fails only on findings this branch introduces |
@@ -40,7 +40,7 @@ Type-aware rules, run with `--type-aware`:
 Imports:
 
 - `import/no-duplicates` and `import/no-self-import` are errors. `import/no-cycle` is off. fallow owns cycles.
-- Example apps cannot import `dashkit/src/*` or any specifier that reaches `packages/`.
+- Example apps cannot import `@shiftsec/dashkit/src/*` or any specifier that reaches `packages/`.
 - `packages/dashkit/src/client/**` cannot import `@adonisjs/*`, `@vinejs/*`, or `knex`.
 - Test files cannot import `sinon`, `testdouble`, `esmock`, or `proxyquire`. The message points at the products stub.
 
@@ -70,16 +70,16 @@ Zones, first match wins. `requireAllFiles` is on. The diagram and the full impor
 8. `compile` — the rest of `schema/**`. `dsl`, `contracts`, `source_core`, `shared`.
 9. `http` — controllers, providers, services, uploads, `registry.ts`. `compile`, `dsl`, `contracts`, `source_core`, `shared`. Not `adapters`.
 10. `commands` — `commands/**`. Nothing else.
-11. `testing` — `packages/dashkit/src/testing/**`. Type-only `contracts`. This is the `dashkit/testing` export. Oxlint rejects a runtime import from `@japa/` or `@adonisjs/` (a `import type` is allowed). `client` cannot import it.
+11. `testing` — `packages/dashkit/src/testing/**`. Type-only `contracts`. This is the `@shiftsec/dashkit/testing` export. Oxlint rejects a runtime import from `@japa/` or `@adonisjs/` (a `import type` is allowed). `client` cannot import it.
 12. `dsl` — top-level `src/*.ts`. `contracts` and `shared`.
 13. `admin_example` — `apps/admin-example/**`.
 14. `api_example` — `apps/api-example/**`. Nothing else, including the other app.
 
 `dsl`, `compile`, and `http` do not import `LucidSource` or `ApiSource`. The `allowTypeOnly` entries are `client` → `contracts` and `testing` → `contracts`.
 
-fallow attributes a named import through `index.ts` to the file that defines the name, not to `public_api`. `admin_example` therefore allows `public_api`, `adapters`, `dsl`, `contracts`, `client`, `compile`, `shared`, `source_core`, `http`, `commands`, and `testing`. `client_ui` is not on that list. oxlint still rejects `dashkit/src/*` and a relative path into `packages/` from an app or a test.
+fallow attributes a named import through `index.ts` to the file that defines the name, not to `public_api`. `admin_example` therefore allows `public_api`, `adapters`, `dsl`, `contracts`, `client`, `client_ui`, `compile`, `shared`, `source_core`, `http`, `commands`, and `testing`. `client_ui` is on that list because `@shiftsec/dashkit/client/ui` re-exports it. oxlint still rejects `@shiftsec/dashkit/src/*` and a relative path into `packages/` from an app or a test.
 
-Adding a file: put it in the directory for its zone. A new package export goes on the `public_api` list, above the broader pattern, or the first match will file it somewhere else. A new top-level `src/*.ts` file is `dsl`. A new `schema/*_types.ts` file is `contracts`; a new builder under `schema/` is `compile`. `requireAllFiles` fails when a source file matches no zone. Tests and `packages/dashkit/bin` stay in `allowUnmatched`.
+Adding a file: put it in the directory for its zone. A new package export goes on the `public_api` list, above the broader pattern, or the first match will file it somewhere else. A new top-level `src/*.ts` file is `dsl`. A new `schema/*_types.ts` file is `contracts`; a new builder under `schema/` is `compile`. `requireAllFiles` fails when a source file matches no zone. Tests, `packages/dashkit/bin`, and `scripts/` stay in `allowUnmatched`.
 
 The `dsl` glob warns that `*` does not match `/`. That is the point: nested files belong to earlier zones. Do not widen it to `**`.
 

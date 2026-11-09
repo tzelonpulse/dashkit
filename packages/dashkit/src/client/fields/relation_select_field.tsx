@@ -1,16 +1,16 @@
 import { ChevronDownIcon } from 'lucide-react'
-import { Button } from '../ui/button'
+import { Button } from '../ui/button.js'
 import {
   Command,
   CommandEmpty,
   CommandInput,
   CommandItem,
   CommandList,
-} from '../ui/command'
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
-import { useRelationOptions } from '../relation_search'
-import type { FieldProps, RelationSelectNode } from '../types'
-import { FieldShell } from './field_shell'
+} from '../ui/command.js'
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover.js'
+import { useRelationOptions } from '../relation_search.js'
+import type { FieldProps, RelationSelectNode } from '../types.js'
+import { FieldShell } from './field_shell.js'
 
 export function RelationSelectField({ node, value, error, disabled, onChange }: FieldProps) {
   const relationNode = node as RelationSelectNode

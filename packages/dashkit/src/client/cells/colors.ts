@@ -1,4 +1,4 @@
-import type { ColumnColorName } from '../../schema/table_types.ts'
+import type { ColumnColorName } from '../../schema/table_types.js'
 
 /**
  * The one map from a column color name to a Badge variant.

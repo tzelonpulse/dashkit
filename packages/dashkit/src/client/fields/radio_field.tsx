@@ -1,7 +1,7 @@
-import { Label } from '../ui/label'
-import { RadioGroup, RadioGroupItem } from '../ui/radio-group'
-import type { FieldProps, RadioNode } from '../types'
-import { FieldShell } from './field_shell'
+import { Label } from '../ui/label.js'
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group.js'
+import type { FieldProps, RadioNode } from '../types.js'
+import { FieldShell } from './field_shell.js'
 
 export function RadioField({ node, value, error, disabled, onChange }: FieldProps) {
   const options = (node as RadioNode).options ?? []

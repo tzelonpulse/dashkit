@@ -5,7 +5,7 @@ A resource is data: one declarative file, one generic React resolver. A custom p
 ## Define
 
 ```ts
-import { bouncerPolicy, definePage } from 'dashkit'
+import { bouncerPolicy, definePage } from '@shiftsec/dashkit'
 import SettingsPolicy from '#policies/settings_policy'
 
 export default definePage({
@@ -22,7 +22,7 @@ export default definePage({
 ```
 
 ```tsx
-import { PanelPage, type PageProps } from 'dashkit/client'
+import { PanelPage, type PageProps } from '@shiftsec/dashkit/client'
 
 export default function Settings({ page, nav, siteName }: PageProps<{ siteName: string }>) {
   return (

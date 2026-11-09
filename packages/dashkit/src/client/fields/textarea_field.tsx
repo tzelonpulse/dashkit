@@ -1,6 +1,6 @@
-import { Textarea } from '../ui/textarea'
-import type { FieldProps } from '../types'
-import { FieldShell } from './field_shell'
+import { Textarea } from '../ui/textarea.js'
+import type { FieldProps } from '../types.js'
+import { FieldShell } from './field_shell.js'
 
 export function TextareaField({ node, value, error, disabled, onChange }: FieldProps) {
   return (

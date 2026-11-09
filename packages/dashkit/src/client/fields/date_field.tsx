@@ -1,6 +1,6 @@
-import { Input } from '../ui/input'
-import type { DateNode, FieldProps } from '../types'
-import { FieldShell } from './field_shell'
+import { Input } from '../ui/input.js'
+import type { DateNode, FieldProps } from '../types.js'
+import { FieldShell } from './field_shell.js'
 
 function toInputValue(value: unknown, time: boolean): string {
   if (typeof value !== 'string' || value === '') return ''

@@ -300,7 +300,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `authorization.ts` | `AuthorizeHook`, `AccessResult`, `CanFn`, `AccessFn`, `bouncerPolicy`, ability types |
 | `commands/` | `make:dashkit:resource`, `make:dashkit:page`, `make:dashkit:relation-manager`, `make:dashkit:field`, `make:dashkit:column`, `make:dashkit:entry` |
 
-## Client pieces (`packages/dashkit/src/client`) — uncompiled TSX
+## Client pieces (`packages/dashkit/src/client`) — prebuilt with `tsc` into `dist/client`
 
 | Module | Role |
 |---|---|
@@ -314,7 +314,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `ui/` | vendored shadcn primitives (dashkit-owned; consumers never run shadcn) |
 | `theme.css` | shadcn design tokens — the consumer's theming surface |
 
-The consumer's Vite/Tailwind compiles all of this via `@source`; there is no dashkit CSS build.
+`tsc` emits `dist/client` (JavaScript and `.d.ts`) and the build copies `theme.css` to `dist/theme.css`. Tailwind scans `node_modules/@shiftsec/dashkit/dist/client` via `@source`. There is no CSS build and no bundler. Vite still dedupes React.
 
 ### Client state
 
@@ -374,21 +374,21 @@ flowchart BT
 | `http` | Controllers, providers, services, uploads, `registry.ts` | `compile`, `dsl`, `contracts`, `source_core`, `shared`. Not `adapters` |
 | `commands` | `commands/**` | Nothing else |
 | `dsl` | Top-level `src/*.ts` | `contracts`, `shared` |
-| `testing` | `src/testing/**` | Type-only `contracts`. The `dashkit/testing` export. Not imported by `client` |
-| `admin_example` | `apps/admin-example/**` | The public entry, including `dashkit/testing`. See the fallow note below |
+| `testing` | `src/testing/**` | Type-only `contracts`. The `@shiftsec/dashkit/testing` export. Not imported by `client` |
+| `admin_example` | `apps/admin-example/**` | The public entry, including `@shiftsec/dashkit/testing` and `@shiftsec/dashkit/client/ui`. See the fallow note below |
 | `api_example` | `apps/api-example/**` | Nothing else. No cross-app imports |
 
 `dsl`, `compile`, and `http` do not import `LucidSource` or `ApiSource`. `@adonisjs/lucid` is imported only from `data_source/lucid_source.ts`. Filter callbacks do not mention it.
 
 `DataSource` takes the row type and a query type. `QueryOf<S>` reads the query type back out. `LucidQuery<M>` is `ModelQueryBuilderContract<M>`, exported next to `LucidSource`. `ApiFilterQuery` is the plain filter-params object ApiSource forwards. `defineResource` passes `FilterBuilder<QueryOf<S>>` into `filters`. Write `filters: (filter) => [...]` so the parameter shadows the import and `.query()` is typed with no annotation. The global `filter` export keeps `Q` at `unknown` for a filter declared outside the resource; pass `LucidQuery<typeof Model>` there. `.optionsQuery()` is the related model's query, not `QueryOf`, so it takes its own argument (`LucidQuery<typeof User>` for an author filter). A `.query()` type argument that is not the source's query is a type error. Never pass a type argument to `defineResource`. The row type comes from the source.
 
-fallow follows a named import through `index.ts` to the file that defines the name. `allow = ["public_api"]` would reject `import { filter } from 'dashkit'`, because `filter` is defined in `dsl`. `admin_example` therefore allows the zones those public names come from: `public_api`, `adapters`, `dsl`, `contracts`, `client`, `compile`, `shared`, `source_core`, `http`, `commands`, and `testing`. `client_ui` is not one of them. `client` does not allow `testing`, so the test helpers cannot be reached from `dashkit/client`. A direct import of `client/ui` still fails the boundary gate. A `dashkit/src/*` import or a relative path into `packages/` is banned by oxlint, which is what catches a deep import fallow cannot tell apart from the public barrel. `api_example` allows nothing outside itself.
+fallow follows a named import through `index.ts` to the file that defines the name. `allow = ["public_api"]` would reject `import { filter } from '@shiftsec/dashkit'`, because `filter` is defined in `dsl`. `admin_example` therefore allows the zones those public names come from: `public_api`, `adapters`, `dsl`, `contracts`, `client`, `client_ui`, `compile`, `shared`, `source_core`, `http`, `commands`, and `testing`. `@shiftsec/dashkit/client/ui` re-exports the shadcn primitives, and fallow attributes that import to the file that defines the component, so `client_ui` is on the list. `client` does not allow `testing`, so the test helpers cannot be reached from `@shiftsec/dashkit/client`. A `@shiftsec/dashkit/src/*` import or a relative path into `packages/` is banned by oxlint, which is what catches a deep import fallow cannot tell apart from the public barrel. `api_example` allows nothing outside itself.
 
 `fallow audit` fails a pull request only on findings that pull request introduces.
 
 ## Extension points
 
-- **Custom field, column, or entry**: augment the `dashkit/types` export (`declare module 'dashkit/types'`), register the component with `registerDashkit` before `createInertiaApp`, and reference it with `field.custom` / `column().custom` / `entry.custom`. Built-in unions stay closed (`type: 'custom'`, `kind: 'custom'`). See [Custom components](custom-components.md).
+- **Custom field, column, or entry**: augment the `@shiftsec/dashkit/types` export (`declare module '@shiftsec/dashkit/types'`), register the component with `registerDashkit` before `createInertiaApp`, and reference it with `field.custom` / `column().custom` / `entry.custom`. Built-in unions stay closed (`type: 'custom'`, `kind: 'custom'`). See [Custom components](custom-components.md).
 - **New built-in field type**: add the node interface + `FieldType` member + `field.x()` factory (server; the generic builder handles value/options/hints/visibility automatically) → input component in `FIELD_REGISTRY` → entry in `DISPLAY_REGISTRY`.
 - **New built-in column kind**: extend `ColumnKind`, the `TableColumn` union, and `cellRenderers` in `client/cells/renderers.tsx`. `ResourceTable` only looks the renderer up.
 - **Relation manager**: `relations: () => [relation.hasMany('comments', 'postId')]` on the owner, or `relation.belongsToMany('tags', { resource, recordTitle, pivot? })`. The child must already be a registered resource. BelongsToMany needs `source.manyToMany()`.

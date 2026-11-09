@@ -1,7 +1,7 @@
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
-import { NodeResolver } from '../resolver'
-import type { DisplayProps, RepeaterNode } from '../types'
-import { EmptyValue, EntryShell } from './entry_shell'
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/card.js'
+import { NodeResolver } from '../resolver.js'
+import type { DisplayProps, RepeaterNode } from '../types.js'
+import { EmptyValue, EntryShell } from './entry_shell.js'
 
 type Row = Record<string, unknown>
 

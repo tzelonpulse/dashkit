@@ -2,7 +2,7 @@
  * Dashkit theme — shadcn design tokens for Tailwind v4.
  * Consumers import this after tailwindcss in their CSS entry:
  *   @import 'tailwindcss';
- *   @import 'dashkit/theme.css';
+ *   @import '@shiftsec/dashkit/theme.css';
  * Override any token in :root to retheme every dashkit component.
  */
 

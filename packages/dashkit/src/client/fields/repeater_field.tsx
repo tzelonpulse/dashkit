@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Button } from '../ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
-import { NodeResolver } from '../resolver'
-import type { FieldProps, RepeaterNode, SchemaNode } from '../types'
+import { Button } from '../ui/button.js'
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/card.js'
+import { NodeResolver } from '../resolver.js'
+import type { FieldProps, RepeaterNode, SchemaNode } from '../types.js'
 
 type Row = Record<string, unknown>
 

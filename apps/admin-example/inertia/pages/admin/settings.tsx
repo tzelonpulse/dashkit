@@ -1,4 +1,4 @@
-import { PanelPage, type PageProps } from 'dashkit/client'
+import { PanelPage, type PageProps } from '@shiftsec/dashkit/client'
 
 export default function Settings({ page, nav, siteName }: PageProps<{ siteName: string }>) {
   return (

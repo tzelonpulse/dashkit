@@ -1,5 +1,9 @@
 ## Summary
 
+## Changeset
+
+- [ ] User-facing package changes include a changeset (`pnpm changeset`). An internal or docs-only change says so here.
+
 ## Test plan
 
 - [ ] Layers: the lightest layer that can falsify the behavior. Browser tests cover a critical journey, not an edge case or copy text. Type fixtures use `AssertExact` and a `@ts-expect-error` when a public generic changes.

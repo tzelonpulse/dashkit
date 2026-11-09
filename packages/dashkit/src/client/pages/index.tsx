@@ -1,6 +1,6 @@
-import { AdminShell } from '../admin_shell'
-import { ResourceTable } from '../resource_table'
-import type { NavSchema, TableSchema } from '../types'
+import { AdminShell } from '../admin_shell.js'
+import { ResourceTable } from '../resource_table.js'
+import type { NavSchema, TableSchema } from '../types.js'
 
 interface ResourceIndexPageProps {
   table: TableSchema

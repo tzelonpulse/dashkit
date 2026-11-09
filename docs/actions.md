@@ -5,7 +5,7 @@ Fields edit a record; **actions run behavior** — delete, approve, notify, kick
 ## The DSL
 
 ```ts
-import { action, field } from 'dashkit'
+import { action, field } from '@shiftsec/dashkit'
 
 actions: () => [
   // confirm-style
@@ -96,7 +96,7 @@ The server authorizes the record first, then Vine validates. A validation failur
 | `ctx.cancel()` | Flash `error` and redirect back. `after` does not run. |
 | Unknown action name | `404`. |
 
-Tests assert that outcome with `assertActionFlash` and `assertActionRedirect` from `dashkit/testing`. There is no JSON `toast` or `refresh` body to assert. See [Running the tests](testing.md#schema-and-action-assertions).
+Tests assert that outcome with `assertActionFlash` and `assertActionRedirect` from `@shiftsec/dashkit/testing`. There is no JSON `toast` or `refresh` body to assert. See [Running the tests](testing.md#schema-and-action-assertions).
 
 There is no JSON `ActionResult` on the wire and no `X-Inertia` branch in the handler. The layout reads `flash.success` and `flash.error` and shows the toast. A table row does not carry the filled nodes. `GET :prefix/:resource/actions/:name/form?recordId=` stays JSON `{ form: SchemaNode[] }`, the same nodes the record page embeds. An unknown action or record is 404. An action with no `.form()`, or a bulk action, is 400. A denied or disabled record is 403, including a disabled action's policy message. The route is registered beside the POST action route and before `/:resource/:id`, so a record id cannot capture `actions`. The client never builds the URL: the spec's `formUrl` is the path.
 
@@ -136,7 +136,7 @@ The client posts `recordIds: [...]`. The server loads each record and runs the a
 `actions.delete()` and `actions.bulkDelete()` are factories. Each returns an ordinary `ActionDef` with the handler already set, so the access check and the `ActionSpec` path do not grow a new kind. There is no schema change. Both call `source.delete(id)` only, which is the same method on LucidSource, ApiSource, and ScopedSource.
 
 ```ts
-import { actions } from 'dashkit'
+import { actions } from '@shiftsec/dashkit'
 
 actions: () => [
   actions.delete<Post>(),

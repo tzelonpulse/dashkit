@@ -4,18 +4,22 @@ Prerequisites: an **AdonisJS v7** app with **Inertia (React)** — specifically 
 
 ## 1. Install
 
-Dashkit installs straight from the repo (pnpm — subdirectory git installs are a pnpm feature):
+`@shiftsec/dashkit` is on GitHub Packages (`npm.pkg.github.com`). The tarball is already built. `pnpm add` does not compile it, and it does not belong in `onlyBuiltDependencies`.
+
+`.npmrc` next to the app (or the workspace root):
+
+```
+@shiftsec:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+```
+
+Locally, `GITHUB_TOKEN` is a classic personal access token with `read:packages`. In GitHub Actions, it is the workflow `GITHUB_TOKEN` with `packages: read`. That token can install the package only after an admin grants the consumer repository access under the package's **Manage Actions access**. `ShiftSec/shift-platform` is the first consumer. The steps are in [Releasing](releasing.md#manual-post-publish-checklist).
 
 ```bash
-pnpm add "git+ssh://git@github.com/ShiftSec/dashkit.git#path:packages/dashkit"
+pnpm add @shiftsec/dashkit@^0.1.0
 ```
 
-pnpm 10 gates install-time builds; allow dashkit's (its `dist/` compiles on install) in `pnpm-workspace.yaml`:
-
-```yaml
-onlyBuiltDependencies:
-  - dashkit
-```
+The package stays on `0.x` until the API is stable. A minor bump may break. See [Upgrading](releasing.md#upgrading).
 
 ## 2. Register the provider and commands
 
@@ -23,11 +27,11 @@ onlyBuiltDependencies:
 // adonisrc.ts
 providers: [
   // …existing providers
-  () => import('dashkit/provider'),
+  () => import('@shiftsec/dashkit/provider'),
 ],
 commands: [
   // …existing commands
-  () => import('dashkit/commands'),
+  () => import('@shiftsec/dashkit/commands'),
 ],
 ```
 
@@ -48,7 +52,7 @@ This mounts every route dashkit needs (CRUD pages, relation options, actions, up
 
 ```ts
 // start/dashkit.ts  — add to adonisrc.ts `preloads`
-import dashkit from 'dashkit/services/main'
+import dashkit from '@shiftsec/dashkit/services/main'
 import PostResource from '#admin/resources/post_resource'
 
 dashkit.register([PostResource])
@@ -62,12 +66,12 @@ Convention: resource definitions live in `app/admin/resources/`. Add the import 
 
 ## 5. CSS
 
-Dashkit ships uncompiled shadcn TSX; **your** Tailwind compiles it. In your CSS entry:
+Dashkit ships the client as prebuilt JavaScript. **Your** Tailwind scans it. In your CSS entry:
 
 ```css
 @import 'tailwindcss';
-@import 'dashkit/theme.css';                       /* shadcn design tokens */
-@source '../../node_modules/dashkit/src/client';   /* scan dashkit's classes */
+@import '@shiftsec/dashkit/theme.css';                       /* shadcn design tokens */
+@source '../../node_modules/@shiftsec/dashkit/dist/client';   /* scan the prebuilt client */
 ```
 
 Theme by overriding the CSS variables from `theme.css` (`--primary`, `--radius`, …).
@@ -79,7 +83,7 @@ Theme by overriding the CSS variables from `theme.css` (`--primary`, `--radius`,
 Dashkit renders two Inertia components: `dashkit/form` and `dashkit/index`. Compose its page map into your resolver — in both `inertia/app.tsx` and `inertia/ssr.tsx`:
 
 ```tsx
-import { dashkitPages } from 'dashkit/client'
+import { dashkitPages } from '@shiftsec/dashkit/client'
 
 resolve: (name) =>
   resolvePageComponent<ResolvedComponent>(
@@ -93,7 +97,7 @@ Creating a local `pages/dashkit/form.tsx` overrides dashkit's page entirely.
 
 ## 7. Vite
 
-Dashkit is a linked/git package with its own `node_modules`; force a single React instance:
+React, React DOM, and `@inertiajs/react` are peers. Force a single instance:
 
 ```ts
 // vite.config.ts

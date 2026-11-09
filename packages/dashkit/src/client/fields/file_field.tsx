@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Button } from '../ui/button'
-import { Input } from '../ui/input'
-import type { FieldProps, FileNode } from '../types'
-import { FieldShell } from './field_shell'
+import { Button } from '../ui/button.js'
+import { Input } from '../ui/input.js'
+import type { FieldProps, FileNode } from '../types.js'
+import { FieldShell } from './field_shell.js'
 
 function xsrfToken(): string {
   const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/)

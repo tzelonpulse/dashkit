@@ -1,5 +1,5 @@
 import vine from '@vinejs/vine'
-import { ApiSource, column, defineResource, field, filter, section } from 'dashkit'
+import { ApiSource, column, defineResource, field, filter, section } from '@shiftsec/dashkit'
 
 const categoryOptions = [
   { value: 'electronics', label: 'Electronics' },

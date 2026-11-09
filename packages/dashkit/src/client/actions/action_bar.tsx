@@ -1,5 +1,5 @@
-import type { ActionSpec } from '../types'
-import { ActionButton } from './action_button'
+import type { ActionSpec } from '../types.js'
+import { ActionButton } from './action_button.js'
 
 interface ActionBarProps {
   actions: ActionSpec[]

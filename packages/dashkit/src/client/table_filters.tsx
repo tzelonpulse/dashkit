@@ -1,25 +1,25 @@
 import { X } from 'lucide-react'
-import { FilterFormControl } from './form_filter'
-import { Badge } from './ui/badge'
-import { Button } from './ui/button'
-import { Checkbox } from './ui/checkbox'
-import { Switch } from './ui/switch'
-import { Input } from './ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { FilterFormControl } from './form_filter.js'
+import { Badge } from './ui/badge.js'
+import { Button } from './ui/button.js'
+import { Checkbox } from './ui/checkbox.js'
+import { Switch } from './ui/switch.js'
+import { Input } from './ui/input.js'
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from './ui/select'
+} from './ui/select.js'
 import {
   RELATION_EMPTY_TOKEN,
   relationChoiceLabel,
   useRelationOptions,
   type ListedOption,
-} from './relation_search'
-import type { FilterIndicator, FilterSpec, FilterValue, TableSchema } from './types'
+} from './relation_search.js'
+import type { FilterIndicator, FilterSpec, FilterValue, TableSchema } from './types.js'
 
 const ALL_SENTINEL = '__all__'
 

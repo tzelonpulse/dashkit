@@ -1,7 +1,7 @@
 import { Check, Minus, X } from 'lucide-react'
 import { booleanStateLabel, readBooleanState } from '#shared/column_format'
-import { Badge } from '../ui/badge'
-import { columnColorClassName, hexTextStyle, isNamedColumnColor } from '../cells/colors'
+import { Badge } from '../ui/badge.js'
+import { columnColorClassName, hexTextStyle, isNamedColumnColor } from '../cells/colors.js'
 import type {
   CheckboxListNode,
   DisplayProps,
@@ -9,8 +9,8 @@ import type {
   OptionSpec,
   RelationSelectNode,
   SelectNode,
-} from '../types'
-import { EmptyValue, EntryShell } from './entry_shell'
+} from '../types.js'
+import { EmptyValue, EntryShell } from './entry_shell.js'
 
 function isEmpty(value: unknown): boolean {
   return value === null || value === undefined || value === ''

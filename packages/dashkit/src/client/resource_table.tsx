@@ -1,13 +1,13 @@
 import { Link, router } from '@inertiajs/react'
 import { useRef, useState } from 'react'
-import { ActionBar } from './actions/action_bar'
-import { ActionButton } from './actions/action_button'
-import { renderCell } from './cells/renderers'
-import { TableEmptyState } from './table_empty_state'
-import { ActiveFilterChips, FilterControls, type FilterVisit } from './table_filters'
-import { Button } from './ui/button'
-import { Checkbox } from './ui/checkbox'
-import { Input } from './ui/input'
+import { ActionBar } from './actions/action_bar.js'
+import { ActionButton } from './actions/action_button.js'
+import { renderCell } from './cells/renderers.js'
+import { TableEmptyState } from './table_empty_state.js'
+import { ActiveFilterChips, FilterControls, type FilterVisit } from './table_filters.js'
+import { Button } from './ui/button.js'
+import { Checkbox } from './ui/checkbox.js'
+import { Input } from './ui/input.js'
 import {
   Table,
   TableBody,
@@ -15,9 +15,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from './ui/table'
-import { humanizeTitle } from './title'
-import type { TableColumn, TableRow as TableRowData, TableSchema } from './types'
+} from './ui/table.js'
+import { humanizeTitle } from './title.js'
+import type { TableColumn, TableRow as TableRowData, TableSchema } from './types.js'
 
 function cleanQuery(query: Record<string, unknown>) {
   for (const [key, value] of Object.entries(query)) {

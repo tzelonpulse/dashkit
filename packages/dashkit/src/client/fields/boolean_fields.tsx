@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react'
 import { booleanStateLabel } from '#shared/column_format'
-import { Checkbox } from '../ui/checkbox'
-import { Label } from '../ui/label'
-import { Switch } from '../ui/switch'
-import type { CheckboxNode, FieldNode, FieldProps, ToggleNode } from '../types'
+import { Checkbox } from '../ui/checkbox.js'
+import { Label } from '../ui/label.js'
+import { Switch } from '../ui/switch.js'
+import type { CheckboxNode, FieldNode, FieldProps, ToggleNode } from '../types.js'
 
 function spanStyle(node: FieldNode): CSSProperties | undefined {
   if (node.span === undefined) return undefined

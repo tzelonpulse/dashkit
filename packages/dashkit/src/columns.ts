@@ -25,7 +25,7 @@ import type {
   ComponentPropsOf,
   CustomColumns,
   CustomComponentName,
-} from 'dashkit/types'
+} from '@shiftsec/dashkit/types'
 
 export type {
   BadgeColumnFormat,

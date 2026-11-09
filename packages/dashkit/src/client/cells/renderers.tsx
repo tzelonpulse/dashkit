@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Check, Minus, X } from 'lucide-react'
 import { DynamicIcon } from 'lucide-react/dynamic.js'
-import type { ColumnKind } from '../../schema/table_types.ts'
+import type { ColumnKind } from '../../schema/table_types.js'
 import {
   booleanStateLabel,
   formatMoneyValue,
@@ -9,11 +9,11 @@ import {
   readBooleanState,
   type BooleanStateColors,
 } from '#shared/column_format'
-import { resolveCell } from '../custom_registry'
-import { UnknownNode } from '../unknown_node'
-import { Badge } from '../ui/badge'
-import type { TableColumn, TableRow } from '../types'
-import { iconCellContent } from './icon_cell'
+import { resolveCell } from '../custom_registry.js'
+import { UnknownNode } from '../unknown_node.js'
+import { Badge } from '../ui/badge.js'
+import type { TableColumn, TableRow } from '../types.js'
+import { iconCellContent } from './icon_cell.js'
 import {
   columnColorBadgeVariant,
   columnColorClassName,
@@ -21,7 +21,7 @@ import {
   hexTextStyle,
   isNamedColumnColor,
   UNMAPPED_BADGE_VARIANT,
-} from './colors'
+} from './colors.js'
 
 export type CellRow = Pick<TableRow, 'id' | 'abilities' | 'actions'>
 

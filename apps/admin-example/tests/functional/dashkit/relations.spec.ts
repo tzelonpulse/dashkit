@@ -3,7 +3,7 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import Comment from '#models/comment'
 import Post from '#models/post'
 import User from '#models/user'
-import dashkit from 'dashkit/services/main'
+import dashkit from '@shiftsec/dashkit/services/main'
 
 async function createAdmin() {
   return User.create({

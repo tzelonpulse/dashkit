@@ -31,6 +31,8 @@ jobs:
         working-directory: apps/admin-example
         run: node ace tuyau:generate
       - run: pnpm lint
+      - name: Reject leftover dashkit import specifiers
+        run: node scripts/check-specifiers.mjs
       - uses: fallow-rs/fallow@a6956af63dd896d6106a7d28361585e0ff1c250b # v3.39.0
         with:
           command: audit
@@ -52,10 +54,10 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      # `prepare` builds packages/dashkit (tsc) during install
+      # The workspace `prepare` script builds packages/dashkit (tsc) during install.
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter dashkit typecheck
-      - run: pnpm --filter dashkit test
+      - run: pnpm --filter @shiftsec/dashkit typecheck
+      - run: pnpm --filter @shiftsec/dashkit test
       - name: api-example date range
         run: pnpm --filter api-example test
 
@@ -100,3 +102,22 @@ jobs:
         env:
           NODE_ENV: test
         run: node ace test
+
+  pack:
+    name: tarball smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: 10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Pack, install, and load the tarball
+        run: node scripts/pack-smoke.mjs

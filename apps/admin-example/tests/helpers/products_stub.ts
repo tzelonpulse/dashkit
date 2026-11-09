@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http'
 import { DateTime } from 'luxon'
-import { dateRangeBounds } from 'dashkit'
+import { dateRangeBounds } from '@shiftsec/dashkit'
 
 /**
  * Same catalog the api-example seeder ships. The products browser test

@@ -12,7 +12,7 @@ function stubFor(relationName: string, titleColumn: string, attach: boolean): st
     : ''
   const actionImport = attach ? 'actions, ' : ''
 
-  return `import { ${actionImport}relation } from 'dashkit'
+  return `import { ${actionImport}relation } from '@shiftsec/dashkit'
 
 export default relation.belongsToMany('${relationName}', {
   resource: '${relationName}',

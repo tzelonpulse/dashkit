@@ -1,7 +1,7 @@
 import { router, useForm, useHttp } from '@inertiajs/react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { beginOpen, closeOpen, initialOpenForm, isCurrentOpen, type OpenForm } from './lazy_form'
+import { beginOpen, closeOpen, initialOpenForm, isCurrentOpen, type OpenForm } from './lazy_form.js'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,9 +12,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '../ui/alert-dialog'
-import { Button } from '../ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
+} from '../ui/alert-dialog.js'
+import { Button } from '../ui/button.js'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip.js'
 import {
   Dialog,
   DialogContent,
@@ -22,9 +22,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '../ui/dialog'
-import { NodeResolver } from '../resolver'
-import type { ActionSpec, SchemaNode } from '../types'
+} from '../ui/dialog.js'
+import { NodeResolver } from '../resolver.js'
+import type { ActionSpec, SchemaNode } from '../types.js'
 
 interface ActionButtonProps {
   action: ActionSpec

@@ -36,14 +36,14 @@ function stubBody(kind: Kind): string {
 
 function stubSource(kind: Kind, component: string, exportName: string): string {
   const props = kind === 'field' ? '{ value, onChange }' : '{ value }'
-  return `import type { ${PROPS[kind]} } from 'dashkit/types'
+  return `import type { ${PROPS[kind]} } from '@shiftsec/dashkit/types'
 
 export function ${exportName}(${props}: ${PROPS[kind]}<'${component}'>) {
 ${stubBody(kind)}
 }
 
 /*
-declare module 'dashkit/types' {
+declare module '@shiftsec/dashkit/types' {
   interface ${BAG[kind]} {
     '${component}': {}
   }

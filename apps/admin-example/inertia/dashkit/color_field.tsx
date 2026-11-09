@@ -1,4 +1,4 @@
-import type { CustomFieldProps } from 'dashkit/types'
+import type { CustomFieldProps } from '@shiftsec/dashkit/types'
 
 export function ColorField({ label, value, props, error, disabled, onChange }: CustomFieldProps<'color'>) {
   const selected = typeof value === 'string' ? value : ''

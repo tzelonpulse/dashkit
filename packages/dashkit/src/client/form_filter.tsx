@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
-import { NodeResolver } from './resolver'
-import { Button } from './ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
-import type { FieldNode, FilterSpec, FilterValue, TableSchema } from './types'
+import { NodeResolver } from './resolver.js'
+import { Button } from './ui/button.js'
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js'
+import type { FieldNode, FilterSpec, FilterValue, TableSchema } from './types.js'
 
 type FormSpec = Extract<FilterSpec, { type: 'form' | 'dateRange' }>
 

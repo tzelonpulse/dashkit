@@ -1,8 +1,8 @@
 import { router } from '@inertiajs/react'
-import { Badge } from './ui/badge'
-import { ResourceTable } from './resource_table'
-import { cn } from './lib/utils'
-import type { RelationSchema } from './types'
+import { Badge } from './ui/badge.js'
+import { ResourceTable } from './resource_table.js'
+import { cn } from './lib/utils.js'
+import type { RelationSchema } from './types.js'
 
 /**
  * Tabs plus the active child table. Switching tabs reloads the relations

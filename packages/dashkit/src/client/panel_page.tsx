@@ -1,7 +1,7 @@
 import { Head } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import { AdminShell } from './admin_shell'
-import type { NavSchema, PageSchema } from './types'
+import { AdminShell } from './admin_shell.js'
+import type { NavSchema, PageSchema } from './types.js'
 
 interface PanelPageProps {
   page: PageSchema

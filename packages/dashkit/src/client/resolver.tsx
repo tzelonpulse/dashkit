@@ -9,24 +9,24 @@ import {
   SelectEntry,
   TextEntry,
   TextareaEntry,
-} from './entries/entries'
-import { RepeaterEntry } from './entries/repeater_entry'
-import { CheckboxField, ToggleField } from './fields/boolean_fields'
-import { CheckboxListField } from './fields/checkbox_list_field'
-import { DatetimeField } from './fields/datetime_field'
-import { FileField } from './fields/file_field'
-import { HiddenField } from './fields/hidden_field'
-import { RadioField } from './fields/radio_field'
-import { RelationSelectField } from './fields/relation_select_field'
-import { RepeaterField } from './fields/repeater_field'
-import { SelectField } from './fields/select_field'
-import { DateField } from './fields/date_field'
-import { NumberField } from './fields/number_field'
-import { TextField } from './fields/text_field'
-import { TextareaField } from './fields/textarea_field'
-import { resolveEntry, resolveField } from './custom_registry'
-import { SectionLayout } from './layouts/section_layout'
-import { UnknownNode } from './unknown_node'
+} from './entries/entries.js'
+import { RepeaterEntry } from './entries/repeater_entry.js'
+import { CheckboxField, ToggleField } from './fields/boolean_fields.js'
+import { CheckboxListField } from './fields/checkbox_list_field.js'
+import { DatetimeField } from './fields/datetime_field.js'
+import { FileField } from './fields/file_field.js'
+import { HiddenField } from './fields/hidden_field.js'
+import { RadioField } from './fields/radio_field.js'
+import { RelationSelectField } from './fields/relation_select_field.js'
+import { RepeaterField } from './fields/repeater_field.js'
+import { SelectField } from './fields/select_field.js'
+import { DateField } from './fields/date_field.js'
+import { NumberField } from './fields/number_field.js'
+import { TextField } from './fields/text_field.js'
+import { TextareaField } from './fields/textarea_field.js'
+import { resolveEntry, resolveField } from './custom_registry.js'
+import { SectionLayout } from './layouts/section_layout.js'
+import { UnknownNode } from './unknown_node.js'
 import type {
   CustomFieldNode,
   DisplayRegistry,
@@ -35,7 +35,7 @@ import type {
   LayoutRegistry,
   NodeResolverProps,
   SchemaNode,
-} from './types'
+} from './types.js'
 
 /**
  * The whole client contract: one entry per field type, one per layout type.

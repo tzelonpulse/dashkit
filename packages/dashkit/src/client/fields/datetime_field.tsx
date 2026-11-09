@@ -1,6 +1,6 @@
-import { Input } from '../ui/input'
-import type { FieldProps } from '../types'
-import { FieldShell } from './field_shell'
+import { Input } from '../ui/input.js'
+import type { FieldProps } from '../types.js'
+import { FieldShell } from './field_shell.js'
 
 /**
  * ISO-ish string → the "YYYY-MM-DDTHH:mm" shape datetime-local expects.
