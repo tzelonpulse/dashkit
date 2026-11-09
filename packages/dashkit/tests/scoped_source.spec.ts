@@ -207,4 +207,62 @@ test.group('ScopedSource', () => {
     assert.equal(total, 3)
     assert.deepEqual(seen[0]?.filters, { status: 'pending', postId: 7 })
   })
+
+  test('aggregate keeps the owner filter and does not add a page or a sort', async ({ assert }) => {
+    const seen: Array<Record<string, unknown>> = []
+    const inner: DataSource<Row> = {
+      async list(params) {
+        return { rows: [], total: 0, page: params.page, perPage: params.perPage }
+      },
+      async find() {
+        return null
+      },
+      async create() {
+        throw new Error('unused')
+      },
+      async update() {
+        throw new Error('unused')
+      },
+      async delete() {},
+      async aggregate(params) {
+        seen.push(params)
+        return { a0: 4 }
+      },
+    }
+
+    const values = await new ScopedSource(inner, 'postId', 7).aggregate!({
+      search: 'alp',
+      filters: { status: 'published' },
+      aggregates: [{ alias: 'a0', fn: 'sum', column: 'price' }],
+    })
+
+    assert.deepEqual(values, { a0: 4 })
+    assert.deepEqual(seen, [
+      {
+        search: 'alp',
+        filters: { status: 'published', postId: 7 },
+        aggregates: [{ alias: 'a0', fn: 'sum', column: 'price' }],
+      },
+    ])
+  })
+
+  test('a scoped source omits aggregate when the inner source has none', ({ assert }) => {
+    const inner: DataSource<Row> = {
+      async list(params) {
+        return { rows: [], total: 0, page: params.page, perPage: params.perPage }
+      },
+      async find() {
+        return null
+      },
+      async create() {
+        throw new Error('unused')
+      },
+      async update() {
+        throw new Error('unused')
+      },
+      async delete() {},
+    }
+
+    assert.isUndefined(new ScopedSource(inner, 'postId', 7).aggregate)
+  })
 })

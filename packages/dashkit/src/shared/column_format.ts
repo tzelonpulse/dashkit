@@ -168,6 +168,43 @@ export function formatNumberValue(value: unknown, format: NumberColumnFormat): s
   return columnNumberFormat(format.locale, numberFormatOptions(format)).format(numeric)
 }
 
+/**
+ * Sum and average use the column formatter, so money keeps its currency.
+ * Count is a plain integer, even on a money column. Null is an em dash.
+ * `kind` narrows the column the same way `TableColumn` does: money and
+ * number keep their format types, and the other kinds do not.
+ */
+export function formatSummaryValue(
+  kind: 'sum' | 'avg' | 'count',
+  value: number | null,
+  column:
+    | { kind: 'money'; format: MoneyColumnFormat }
+    | { kind: 'number'; format: NumberColumnFormat }
+    | {
+        kind: 'text' | 'datetime' | 'boolean' | 'badge' | 'icon' | 'image' | 'custom'
+        format?: BooleanStateLabels & {
+          locale?: string
+          colors?: object
+          map?: object
+          size?: number
+          rounded?: boolean
+        }
+      }
+): string {
+  if (value === null) return '—'
+  if (kind === 'count') return formatNumberValue(value, { decimals: 0, locale: summaryLocale(column) })
+  if (column.kind === 'money') return formatMoneyValue(value, column.format)
+  if (column.kind === 'number') return formatNumberValue(value, column.format)
+  return formatNumberValue(value, {})
+}
+
+function summaryLocale(
+  column: Parameters<typeof formatSummaryValue>[2]
+): string | undefined {
+  if (column.kind === 'money' || column.kind === 'number') return column.format.locale
+  return column.format?.locale
+}
+
 export function formatMoneyValue(value: unknown, format: MoneyColumnFormat): string {
   const numeric = coerceNumber(value)
   if (numeric === null) return String(value)

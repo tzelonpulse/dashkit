@@ -30,7 +30,14 @@ export type {
   TextareaNode,
 } from '../schema/types.js'
 
-export type { FilterIndicator, FilterSpec, TableColumn, TableRow, TableSchema } from '../schema/table_types.js'
+export type {
+  ColumnSummary,
+  FilterIndicator,
+  FilterSpec,
+  TableColumn,
+  TableRow,
+  TableSchema,
+} from '../schema/table_types.js'
 export type { FilterValue } from '../data_source/types.js'
 export type { RelationSchema, RelationTab } from '../schema/relation_types.js'
 export type { NavItem, NavSchema }

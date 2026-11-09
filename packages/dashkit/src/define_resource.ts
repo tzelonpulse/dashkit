@@ -12,6 +12,7 @@ import {
 import type { FormDef } from './fields.ts'
 import type { RelationDef } from './relations.ts'
 import type { IntrospectableValidator } from './schema/hints.ts'
+import { assertColumnSummaries } from './summaries.ts'
 import { normalizeTransformer, type SerializeFn, type TransformerInput } from './transformer.ts'
 import { normalizeValidator } from './validator.ts'
 
@@ -168,6 +169,11 @@ export function defineResource<T, S extends DataSource<T>>(
     : undefined
   assertResourceFilters(filters?.() ?? [], config.source)
   assertRelations(config.name, config.source, config.relations)
+  assertColumnSummaries(
+    config.name,
+    config.table?.() ?? [],
+    config.source.columnName?.bind(config.source)
+  )
 
   return {
     kind: 'resource',

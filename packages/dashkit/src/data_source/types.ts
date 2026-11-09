@@ -30,6 +30,16 @@ export interface ListParams {
   search?: string
 }
 
+export type AggregateFn = 'sum' | 'avg' | 'count'
+
+/**
+ * Same constraints as `list`, with no page, perPage, or sort. Aliases are
+ * generated (`a0`, `a1`, ...) and never come from user input.
+ */
+export type AggregateParams = Pick<ListParams, 'filters' | 'filterQueries' | 'search'> & {
+  aggregates: Array<{ alias: string; fn: AggregateFn; column: string }>
+}
+
 export interface Page<T> {
   rows: T[]
   /** Total across the WHOLE source, not just this page */
@@ -178,6 +188,20 @@ export interface DataSource<T = Record<string, unknown>, TQuery = unknown> {
    * Lucid runs `count('* as total')`. Absent sources fall back to `list`.
    */
   count?(params: ListParams): Promise<number>
+  /**
+   * One query for every summary, over the same constraints as `list`,
+   * with no page or sort. LucidSource implements it. ApiSource does not.
+   * A missing method leaves `summaries` off the table. A thrown error fails
+   * the request the same way a failing `list` does.
+   */
+  aggregate?(params: AggregateParams): Promise<Record<string, number | null>>
+  /**
+   * Database column for a model attribute. LucidSource throws when the
+   * model has no such column. `defineResource` calls it for each summarized
+   * column, so an unknown column fails when the resource is defined.
+   * ApiSource omits it.
+   */
+  columnName?(attribute: string): string
   /**
    * Many-to-many on this source, keyed by the owner model's relation name.
    * Sources that cannot do it omit the method, or throw a clear error.

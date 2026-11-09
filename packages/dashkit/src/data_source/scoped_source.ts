@@ -1,4 +1,11 @@
-import type { DataSource, ListParams, Page, RelationLookupOptions, RelationOption } from './types.ts'
+import type {
+  AggregateParams,
+  DataSource,
+  ListParams,
+  Page,
+  RelationLookupOptions,
+  RelationOption,
+} from './types.ts'
 
 /**
  * Pins a DataSource to one owner. Every read and write carries the foreign
@@ -9,12 +16,22 @@ import type { DataSource, ListParams, Page, RelationLookupOptions, RelationOptio
 export class ScopedSource<T, TQuery = unknown> implements DataSource<T, TQuery> {
   /** Type carrier for `QueryOf`. Not set at runtime. */
   declare readonly query?: TQuery
+  /**
+   * Set only when the inner source implements `aggregate`. An ApiSource
+   * child then still has no capability, so the table omits summaries.
+   */
+  aggregate?: (params: AggregateParams) => Promise<Record<string, number | null>>
 
   constructor(
     private inner: DataSource<T, TQuery>,
     private foreignKey: string,
     private ownerId: string | number
-  ) {}
+  ) {
+    if (inner.aggregate) {
+      const aggregate = inner.aggregate.bind(inner)
+      this.aggregate = (params) => aggregate(this.withOwnerScope(params))
+    }
+  }
 
   list(params: ListParams): Promise<Page<T>> {
     return this.inner.list(this.scopedParams(params))
@@ -92,12 +109,22 @@ export class ScopedSource<T, TQuery = unknown> implements DataSource<T, TQuery> 
   }
 
   private scopedParams(params: ListParams): ListParams {
-    // The foreign key is a plain value. Drop a callback on that key so a
-    // child filter cannot replace the owner scope.
+    return this.withOwnerScope(params)
+  }
+
+  /**
+   * The foreign key is a plain filter. A callback on that key is dropped so
+   * a child filter cannot replace the owner scope. `list` and `count` pass
+   * the full list params. `aggregate` passes only search, filters, and the
+   * aggregates, with no page or sort.
+   */
+  private withOwnerScope<T extends Pick<ListParams, 'filters' | 'filterQueries' | 'search'>>(
+    params: T
+  ): T {
     const filterQueries = params.filterQueries ? { ...params.filterQueries } : undefined
     if (filterQueries) delete filterQueries[this.foreignKey]
 
-    const next: ListParams = {
+    const next: T = {
       ...params,
       filters: { ...params.filters, [this.foreignKey]: this.ownerId },
     }

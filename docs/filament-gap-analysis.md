@@ -21,7 +21,7 @@
 | Table filters | Checkbox, select, ternary, trashed, query-builder, custom form ([Filters](https://filamentphp.com/docs/5.x/tables/filters/overview)) | **Partial** — select, multi-select, ternary, `.query()`, `.default()`, chips, and reset. Not checkbox, trashed (#12), query-builder, layouts, or session persistence |
 | Bulk actions / record selection | Full suite incl. chunking, per-record auth ([Table actions](https://filamentphp.com/docs/5.x/tables/actions)) | **Missing** |
 | Row grouping | [Grouping](https://filamentphp.com/docs/5.x/tables/grouping) | **Missing** |
-| Column summaries | Sum/avg/count/range/custom ([Summaries](https://filamentphp.com/docs/5.x/tables/summaries)) | **Missing** |
+| Column summaries | Sum/avg/count/range/custom ([Summaries](https://filamentphp.com/docs/5.x/tables/summaries)) | **Partial** — filtered `sum` / `avg` / `count` on LucidSource. ApiSource, page totals, range, and per-group summaries are not in yet |
 | Column toggling / reordering / sticky header | [Columns overview](https://filamentphp.com/docs/5.x/tables/columns/overview), [Table overview](https://filamentphp.com/docs/5.x/tables/overview) | **Missing** |
 | Record actions (plain / confirm / modal-form) | [Actions](https://filamentphp.com/docs/5.x/actions/overview) | **Has** (incl. JSON `ActionResult`: toast/refresh/redirect/download) |
 | Action grouping, keybindings, rate limiting | [Actions overview](https://filamentphp.com/docs/5.x/actions/overview) | **Missing** |

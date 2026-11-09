@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react'
 import { useRef, useState } from 'react'
+import { formatSummaryValue } from '#shared/column_format'
 import { ActionBar } from './actions/action_bar.js'
 import { ActionButton } from './actions/action_button.js'
 import { useColumnVisibility } from './column_visibility.js'
@@ -14,12 +15,13 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
 } from './ui/table.js'
 import { humanizeTitle } from './title.js'
-import type { TableColumn, TableRow as TableRowData, TableSchema } from './types.js'
+import type { ColumnSummary, TableColumn, TableRow as TableRowData, TableSchema } from './types.js'
 
 function columnShown(column: TableColumn, visibility: Record<string, boolean>): boolean {
   return !column.toggleable || visibility[column.key] === true
@@ -112,6 +114,73 @@ function visitIndex(
 
 function CellValue({ column, row }: { column: TableColumn; row: TableRowData }) {
   return renderCell(column, row.values[column.key], row)
+}
+
+function SummaryCell({ column, items }: { column: TableColumn; items: ColumnSummary[] | undefined }) {
+  if (!items || items.length === 0) return null
+  return (
+    <div className="flex flex-col gap-1">
+      {items.map((item) => (
+        <div key={item.kind}>
+          <div className="text-xs font-normal text-muted-foreground">{item.label}</div>
+          <div>{formatSummaryValue(item.kind, item.value, column)}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function visibleSummaries(columns: TableColumn[], summaries: TableSchema['summaries']): boolean {
+  if (!summaries) return false
+  return columns.some((column) => (summaries[column.key]?.length ?? 0) > 0)
+}
+
+function SummaryFooter({
+  table,
+  columns,
+  selectable,
+}: {
+  table: TableSchema
+  columns: TableColumn[]
+  selectable: boolean
+}) {
+  if (!visibleSummaries(columns, table.summaries)) return null
+  return (
+    <TableFooter>
+      <TableRow>
+        {selectable && <TableCell />}
+        {columns.map((column) => (
+          <TableCell key={column.key}>
+            <SummaryCell column={column} items={table.summaries?.[column.key]} />
+          </TableCell>
+        ))}
+        <TableCell />
+      </TableRow>
+    </TableFooter>
+  )
+}
+
+/** Shown under the empty state, where the table footer is not on screen. */
+function SummaryStrip({ table, columns }: { table: TableSchema; columns: TableColumn[] }) {
+  if (!visibleSummaries(columns, table.summaries)) return null
+  return (
+    <div
+      role="region"
+      aria-label="Column summaries"
+      className="flex flex-wrap gap-6 border-t px-3 py-3 text-sm"
+    >
+      {columns.map((column) => {
+        const items = table.summaries?.[column.key]
+        if (!items || items.length === 0) return null
+        return (
+          <div key={column.key}>
+            <div className="text-xs text-muted-foreground">{column.label}</div>
+            <SummaryCell column={column} items={items} />
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 function SortableHeader({ table, column }: { table: TableSchema; column: TableColumn }) {
@@ -268,7 +337,10 @@ export function ResourceTable({
 
       <div className="rounded-md border">
         {table.meta.emptyState ? (
-          <TableEmptyState table={table} onApply={onApply} />
+          <>
+            <TableEmptyState table={table} onApply={onApply} />
+            <SummaryStrip table={table} columns={columns} />
+          </>
         ) : (
           <Table>
             <TableHeader>
@@ -338,6 +410,7 @@ export function ResourceTable({
                 </TableRow>
               ))}
             </TableBody>
+            <SummaryFooter table={table} columns={columns} selectable={selectable} />
           </Table>
         )}
       </div>

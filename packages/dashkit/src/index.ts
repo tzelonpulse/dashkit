@@ -5,6 +5,8 @@ export { DashkitRegistry } from './registry.ts'
 export type { DashkitRouterOptions } from './providers/dashkit_provider.ts'
 
 export type {
+  AggregateFn,
+  AggregateParams,
   DataSource,
   FilterValue,
   ListParams,
@@ -83,6 +85,7 @@ export { buildForm } from './schema/builder.ts'
 export type { BuildFormOptions } from './schema/builder.ts'
 
 export { assertIconName, column, ColumnDef } from './columns.ts'
+export { avg, count, sum, Summarizer } from './summaries.ts'
 export type {
   BadgeColumnFormat,
   ColumnColor,
@@ -138,6 +141,7 @@ export type { RelationQuery, RelationSchema, RelationTab } from './schema/relati
 export { buildTable } from './schema/table_builder.ts'
 export type { BuildTableOptions } from './schema/table_builder.ts'
 export type {
+  ColumnSummary,
   FilterIndicator,
   FilterSpec,
   TableColumn,

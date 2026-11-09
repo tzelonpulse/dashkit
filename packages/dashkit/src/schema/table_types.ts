@@ -1,5 +1,5 @@
 import type { IconName } from 'lucide-react/dynamic.js'
-import type { FilterValue, RelationOption } from '../data_source/types.ts'
+import type { AggregateFn, FilterValue, RelationOption } from '../data_source/types.ts'
 import type {
   BooleanStateColors,
   BooleanStateLabels,
@@ -173,6 +173,13 @@ export interface RowAbilities {
   delete: boolean
 }
 
+/** One summary under a column. `value` is null for an empty sum or average. */
+export interface ColumnSummary {
+  kind: AggregateFn
+  label: string
+  value: number | null
+}
+
 export interface TableRow {
   /** The record identifier (resource.idKey), regardless of transformer output */
   id: string | number
@@ -194,6 +201,12 @@ export interface TableSchema {
   resource: string
   columns: TableColumn[]
   rows: TableRow[]
+  /**
+   * Present when the resource declared summarizers and the source implements
+   * `aggregate`. Keyed by column. Omitted for ApiSource. Values cover the
+   * filtered query, not the current page and not a group.
+   */
+  summaries?: Record<string, ColumnSummary[]>
   pagination: {
     page: number
     perPage: number

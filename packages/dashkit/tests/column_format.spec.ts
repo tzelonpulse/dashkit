@@ -7,6 +7,7 @@ import {
   DEFAULT_COLUMN_LOCALE,
   formatMoneyValue,
   formatNumberValue,
+  formatSummaryValue,
   numberFormatCacheSize,
   resolveColumnLocale,
 } from '../src/shared/column_format.ts'
@@ -51,6 +52,21 @@ test.group('cell value coercion', () => {
 
     formatMoneyValue(1, { currency: 'EUR', locale: 'de-DE' })
     assert.equal(numberFormatCacheSize(), before + 2)
+  })
+
+  test('a summary uses the column formatter, count stays an integer, and null is an em dash', ({
+    assert,
+  }) => {
+    const money = { kind: 'money' as const, format: { currency: 'USD' } }
+    const stock = { kind: 'number' as const, format: { decimals: 0 } }
+
+    assert.equal(formatSummaryValue('sum', 1234.5, money), '$1,234.50')
+    assert.equal(formatSummaryValue('avg', 15, money), '$15.00')
+    assert.equal(formatSummaryValue('count', 1234, money), '1,234')
+    assert.equal(formatSummaryValue('sum', 1234, stock), '1,234')
+    assert.equal(formatSummaryValue('sum', null, money), '—')
+    assert.equal(formatSummaryValue('avg', null, stock), '—')
+    assert.equal(formatSummaryValue('count', 0, money), '0')
   })
 
   test('booleans accept true/false, 1/0, and their strings', ({ assert }) => {

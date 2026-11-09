@@ -104,6 +104,24 @@ The choice lives in `localStorage` under `dashkit:<panelPrefix>:<resourceSlug>:c
 
 `useColumnVisibility` is the only reader. It uses `useSyncExternalStore`. The server snapshot is the defaults, so a hydrated render does not read storage and then disagree with the HTML.
 
+## Column summaries
+
+```ts
+column('title').sortable().summarize([count().label('Posts')]),
+column('price').money('USD').summarize([sum(), avg()]),
+column('stock').number({ decimals: 0 }).summarize([sum()]),
+```
+
+`.summarize()` takes `sum()`, `avg()`, and `count()`. Each one accepts `.label()`. The labels are `Sum`, `Average`, and `Count` when you omit `.label()`.
+
+`defineResource` throws in three cases. `sum()` or `avg()` on a column that is not `.number()` or `.money()`. Two summarizers of the same kind on one column. `.summarize()` on a `.state()` column, because that value is not a source column.
+
+LucidSource runs one aggregate query for the whole set, with the same search, filters, and owner scope as the list. It is not limited to the current page. `count()` is `COUNT(column)`, so nulls in that column are skipped. It is not a count of every row. Postgres returns `sum` and `avg` as strings, and the source converts every result with `Number`. Integers above 2^53 are not exact after that conversion. An empty set is `null` for sum and average, and `0` for count. The client formats sum and average with that column's formatter, so a money column keeps its currency, and formats count as a plain integer. `null` is an em dash.
+
+`TableSchema.summaries` is left off when the source has no `aggregate`. ApiSource does not implement it yet, so those columns show no summary row and raise no error.
+
+Per-page summaries and per-group summaries are out of scope. Filament also offers a page total and a range ([summaries](https://filamentphp.com/docs/5.x/tables/summaries)). This slice is the filtered total only.
+
 ## Sort, search, pagination
 
 - Header click toggles `?sort=title&dir=asc|desc`. Only keys declared `.sortable()` are accepted (query params are user input).

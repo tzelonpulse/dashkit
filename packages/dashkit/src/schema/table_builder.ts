@@ -2,7 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import type { ActionDef } from '../actions.ts'
 import type { AccessFn, CanFn } from '../authorization.ts'
 import type { ColumnDef } from '../columns.ts'
-import type { DataSource } from '../data_source/types.ts'
+import type { DataSource, ListParams } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { humanize } from '../fields.ts'
 import { resolveFileUrl } from '../files.ts'
@@ -10,8 +10,9 @@ import { resolveActionAccess, type ActionAccessContext } from './action_access.t
 import { buildActionSpec } from './builder.ts'
 import { buildFilterIndicators } from '../filter_indicators.ts'
 import { EMPTY_RELATION_TOKEN, parseFilterInput, resolveRelationFilters, toFilterSpec } from '../filters.ts'
+import { planAggregates, type PlannedAggregate } from '../summaries.ts'
 import { resolveEmptyState } from './empty_state.ts'
-import type { FilterIndicator, TableColumn, TableRow, TableSchema } from './table_types.ts'
+import type { ColumnSummary, FilterIndicator, TableColumn, TableRow, TableSchema } from './table_types.ts'
 import type { ActionSpec } from './types.ts'
 
 export interface BuildTableOptions<T = any> {
@@ -103,13 +104,13 @@ export async function buildTable<T>(
   const base = `${trimTrailingSlash(prefix)}/${resource.name}`
   const actionBase = options.actionBase ?? base
   const echoedSearch = search ?? null
-  const result = await (options.source ?? resource.source).list({
+  const { result, summaries } = await loadPage(options.source ?? resource.source, columnDefs, {
     page,
     perPage,
-    ...(listSort && { sort: listSort }),
-    ...(echoedSearch && { search: echoedSearch }),
-    ...(Object.keys(parsed.values).length > 0 && { filters: parsed.values }),
-    ...(parsed.filterQueries && { filterQueries: parsed.filterQueries }),
+    sort: listSort,
+    search: echoedSearch,
+    filters: parsed.values,
+    filterQueries: parsed.filterQueries,
   })
 
   const urls = options.urls ?? { index: base, create: `${base}/create` }
@@ -153,6 +154,7 @@ export async function buildTable<T>(
     resource: resource.name,
     columns,
     rows,
+    ...summaryField(summaries),
     pagination: {
       page: result.page,
       perPage: result.perPage,
@@ -186,6 +188,75 @@ export async function buildTable<T>(
       ...emptyStateMeta(resource, result.total, echoedSearch, filterIndicators),
     },
   }
+}
+
+function summaryField(
+  summaries: Record<string, ColumnSummary[]> | undefined
+): { summaries: Record<string, ColumnSummary[]> } | Record<string, never> {
+  return summaries ? { summaries } : {}
+}
+
+async function loadPage<T>(
+  source: DataSource<T>,
+  columnDefs: ColumnDef[],
+  input: {
+    page: number
+    perPage: number
+    sort: { key: string; dir: 'asc' | 'desc' } | null
+    search: string | null
+    filters?: Record<string, unknown>
+    filterQueries?: ListParams['filterQueries']
+  }
+) {
+  const listParams = {
+    page: input.page,
+    perPage: input.perPage,
+    ...(input.sort && { sort: input.sort }),
+    ...(input.search && { search: input.search }),
+    ...(input.filters && Object.keys(input.filters).length > 0 && { filters: input.filters }),
+    ...(input.filterQueries && { filterQueries: input.filterQueries }),
+  }
+  const planned = planAggregates(columnDefs)
+  // list (page + total) and aggregate start together. No aggregate call
+  // when the resource has no summaries or the source has no capability.
+  const [result, aggregateValues] = await Promise.all([
+    source.list(listParams),
+    aggregatePromise(source, planned, listParams),
+  ])
+  return { result, summaries: summariesFor(planned, aggregateValues) }
+}
+
+function aggregatePromise<T>(
+  source: DataSource<T>,
+  planned: PlannedAggregate[],
+  list: {
+    search?: string
+    filters?: Record<string, unknown>
+    filterQueries?: ListParams['filterQueries']
+  }
+): Promise<Record<string, number | null> | undefined> {
+  if (planned.length === 0 || !source.aggregate) return Promise.resolve(undefined)
+  return source.aggregate({
+    aggregates: planned.map(({ alias, fn, column }) => ({ alias, fn, column })),
+    ...(list.search ? { search: list.search } : {}),
+    ...(list.filters ? { filters: list.filters } : {}),
+    ...(list.filterQueries ? { filterQueries: list.filterQueries } : {}),
+  })
+}
+
+function summariesFor(
+  planned: PlannedAggregate[],
+  values: Record<string, number | null> | undefined
+): Record<string, ColumnSummary[]> | undefined {
+  if (!values) return undefined
+  const summaries: Record<string, ColumnSummary[]> = {}
+  for (const item of planned) {
+    const list = summaries[item.column] ?? []
+    const value = values[item.alias]
+    list.push({ kind: item.fn, label: item.label, value: value === undefined ? null : value })
+    summaries[item.column] = list
+  }
+  return summaries
 }
 
 function emptyStateMeta<T>(

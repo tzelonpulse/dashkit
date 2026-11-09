@@ -3,6 +3,8 @@ import type { ManyToManyRelationContract } from '@adonisjs/lucid/types/relations
 import { DateTime } from 'luxon'
 import {
   RELATION_OPTIONS_LIMIT,
+  type AggregateFn,
+  type AggregateParams,
   type DataSource,
   type FilterValue,
   type ListParams,
@@ -135,6 +137,42 @@ export class LucidSource<M extends LucidModel>
   }
 
   /**
+   * One select for every summary, on the same `prepare` query as `list`
+   * and `count` (search, filters, filter callbacks, model scopes).
+   * Postgres returns `sum` and `avg` as strings. `Number` coerces them.
+   * An empty set is null for sum and avg, and 0 for count.
+   */
+  async aggregate(params: AggregateParams): Promise<Record<string, number | null>> {
+    const query = this.prepare(params).clearSelect().clearOrder()
+    for (const aggregate of params.aggregates) {
+      const column = this.columnName(aggregate.column)
+      applyAggregate(query, aggregate.fn, column, aggregate.alias)
+    }
+    const [row] = await query
+    const extras = row?.$extras ?? {}
+    const values: Record<string, number | null> = {}
+    for (const aggregate of params.aggregates) {
+      values[aggregate.alias] = readAggregate(extras[aggregate.alias], aggregate.fn)
+    }
+    return values
+  }
+
+  /**
+   * Model attribute to database column. Throws when the model has no such
+   * column, including at `defineResource`, before a request.
+   */
+  columnName(attribute: string): string {
+    if (!this.model.$hasColumn(attribute)) {
+      throw new Error(`LucidSource: "${this.model.name}" has no column "${attribute}".`)
+    }
+    const column = this.model.$getColumn(attribute)
+    if (!column) {
+      throw new Error(`LucidSource: "${this.model.name}" has no column "${attribute}".`)
+    }
+    return column.columnName
+  }
+
+  /**
    * Many-to-many through `owner.related(name)`. Throws unless the model
    * relation is `manyToMany` and every pivot field is a pivot column.
    */
@@ -142,7 +180,8 @@ export class LucidSource<M extends LucidModel>
     return new LucidManyToMany(this.model, relation, options)
   }
 
-  private prepare(params: ListParams) {
+  /** Search, filters, and filter callbacks. `list`, `count`, and `aggregate` share it. */
+  private prepare(params: Pick<ListParams, 'filters' | 'filterQueries' | 'search'>) {
     const query = this.model.query()
     applySearch(query, params.search, this.searchColumns)
     applyFilters(query, params.filters, params.filterQueries)
@@ -255,6 +294,31 @@ export class LucidSource<M extends LucidModel>
     }
     return relation
   }
+}
+
+function applyAggregate(
+  query: { sum(column: string, alias: string): unknown; avg(column: string, alias: string): unknown; count(column: string, alias: string): unknown },
+  fn: AggregateFn,
+  column: string,
+  alias: string
+): void {
+  if (fn === 'sum') query.sum(column, alias)
+  else if (fn === 'avg') query.avg(column, alias)
+  else query.count(column, alias)
+}
+
+/**
+ * Drivers differ. Postgres returns `sum` and `avg` as numeric strings.
+ * better-sqlite3 returns numbers. `Number` covers both. Null stays null
+ * for sum and avg. Count of an empty set is 0.
+ */
+export function readAggregate(value: unknown, fn: AggregateFn): number | null {
+  if (value === null || value === undefined) return fn === 'count' ? 0 : null
+  const numeric = Number(value)
+  if (!Number.isFinite(numeric)) {
+    throw new Error(`LucidSource: ${fn} returned ${JSON.stringify(value)}, which is not a number.`)
+  }
+  return numeric
 }
 
 function coerceIds(ids: string[]): Array<string | number> {

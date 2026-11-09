@@ -88,6 +88,14 @@ type TableColumn =
 
 `.toggleable()` is the only writer of `toggleable`. `hiddenByDefault: false` is the value when the call omits the option, and the property is absent when the column never called it. The server still sends the column and its cells. The client hides a toggleable column when its resolved visibility is `false`. Row actions and the bulk checkbox are not columns.
 
+`TableSchema.summaries` is optional:
+
+```ts
+summaries?: Record<columnKey, Array<{ kind: 'sum' | 'avg' | 'count'; label: string; value: number | null }>>
+```
+
+It is present only when the resource called `.summarize()` and the source implements `aggregate`. The values are the filtered query, not the current page. `null` is an empty sum or average. The client renders that as an em dash, formats sum and average with the column's formatter (money keeps its currency), and formats count as a plain integer. `count` is `COUNT(column)` and skips nulls. `Number()` is not exact above 2^53. ApiSource has no `aggregate` yet, so the key is omitted and there is no summary row. Per-page summaries and per-group summaries are not in this schema.
+
 Visibility is not in the URL. `useColumnVisibility` (`client/column_visibility.ts`) reads `localStorage` key `dashkit:<panelPrefix>:<resourceSlug>:columns`, an explicit `{ [columnKey]: boolean }` map (`true` shows the column). A missing key is shown unless `hiddenByDefault` is true, so a column that gains the flag later stays hidden until the user shows it. Unknown keys and keys for columns that are not toggleable are dropped. Unparseable JSON, or JSON that is not a map of booleans, falls back to the defaults and does not throw. The hook uses `useSyncExternalStore`. Its server snapshot is those defaults, so hydration does not read storage. `<panelPrefix>` is `TableSchema.meta.prefix`, the mount prefix already passed to `buildTable` (`/admin`, or `/` when the panel is mounted at the root). Embedded tables carry the same prefix, so they share the index key even though their `urls.index` is a nested path.
 
 `kind: 'custom'` is the only open member. `component` is a name the app registered. `props` is plain JSON, sent once on the column. A `.state()` callback replaces `row.values[key]` for that column after `source.list` and is not copied onto the column. The callback is synchronous. `.sortable()` on a `.state()` column requires the source key; the schema still echoes the column key.

@@ -21,6 +21,7 @@ import {
   numberFormatOptions,
 } from './shared/column_format.ts'
 import { assertJsonObject, syncJsonFunction, type JsonObject } from './shared/json.ts'
+import type { Summarizer } from './summaries.ts'
 import type {
   ComponentPropsOf,
   CustomColumns,
@@ -131,6 +132,8 @@ export class ColumnDef {
    * `toggleable`, because that is the method.
    */
   toggleableSpec?: { hiddenByDefault: boolean }
+  /** Set by `.summarize()`. Not copied onto the column. */
+  summarizers?: Summarizer[]
 
   constructor(readonly key: string) {}
 
@@ -281,6 +284,16 @@ export class ColumnDef {
 
   dateTime(): this {
     this.spec = { kind: 'datetime' }
+    return this
+  }
+
+  /**
+   * Summaries over the filtered query, not the current page. `sum` and
+   * `avg` require `.number()` or `.money()`. Two summarizers of the same
+   * kind throw from `defineResource`. A `.state()` column throws too.
+   */
+  summarize(summarizers: Summarizer[]): this {
+    this.summarizers = summarizers
     return this
   }
 
