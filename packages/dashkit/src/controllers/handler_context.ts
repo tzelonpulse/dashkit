@@ -1,7 +1,7 @@
 import { createError } from '@adonisjs/core/exceptions'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { AccessFn, AccessResult, CanFn, ResourceAbility } from '../authorization.ts'
-import { panelPath, type PageDefinition } from '../define_page.ts'
+import { panelPath, panelRoot, type PageDefinition } from '../define_page.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { abilityMemo, memoizeAccess } from '../schema/action_access.ts'
 import { FieldDef, RepeaterDef, humanize, type FormDef } from '../fields.ts'
@@ -167,8 +167,12 @@ export async function navProps(registry: DashkitRegistry, ctx: HttpContext) {
     })
   }
 
+  const dashboard = registry.registeredDashboard()
   return {
-    nav: await buildNav(entries, { brand: registry.brand }),
+    nav: await buildNav(entries, {
+      brand: registry.brand,
+      ...(dashboard ? { dashboardUrl: panelRoot(registry.prefix) } : {}),
+    }),
   }
 }
 

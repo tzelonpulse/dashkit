@@ -8,6 +8,7 @@
 |
 */
 
+import { demoWidgets } from '#admin/dashboard'
 import SettingsPage from '#admin/pages/settings_page'
 import CommentResource from '#admin/resources/comment_resource'
 import PostResource from '#admin/resources/post_resource'
@@ -24,3 +25,5 @@ dashkit.register([
   VendorResource,
   SettingsPage,
 ])
+
+dashkit.dashboard(demoWidgets)

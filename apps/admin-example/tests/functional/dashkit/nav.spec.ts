@@ -50,7 +50,7 @@ test.group('Dashkit navigation', (group) => {
     // sorted: Content group (posts sort 1, comments sort 2) before Catalog
     assert.deepEqual(
       nav.items.map((item: any) => item.label),
-      ['Posts', 'Comments', 'Products', 'Tags', 'Vendors', 'Settings']
+      ['Dashboard', 'Posts', 'Comments', 'Products', 'Tags', 'Vendors', 'Settings']
     )
 
     // form pages carry it too

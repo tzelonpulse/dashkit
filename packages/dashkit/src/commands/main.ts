@@ -9,6 +9,7 @@ import MakeDashkitField from './make_field.ts'
 import MakeDashkitPage from './make_page.ts'
 import MakeDashkitRelationManager from './make_relation_manager.ts'
 import MakeDashkitResource from './make_resource.ts'
+import MakeDashkitWidget from './make_widget.ts'
 
 const commands = [
   MakeDashkitResource,
@@ -17,6 +18,7 @@ const commands = [
   MakeDashkitField,
   MakeDashkitColumn,
   MakeDashkitEntry,
+  MakeDashkitWidget,
 ]
 
 export async function getMetaData() {

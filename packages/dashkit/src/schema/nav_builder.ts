@@ -11,6 +11,8 @@ export interface NavEntry {
 
 export interface BuildNavOptions {
   brand: string
+  /** When set, a Dashboard item is pinned first and matches only this URL. */
+  dashboardUrl?: string
 }
 
 export async function buildNav(entries: NavEntry[], options: BuildNavOptions): Promise<NavSchema> {
@@ -33,6 +35,10 @@ export async function buildNav(entries: NavEntry[], options: BuildNavOptions): P
       }
     })
   )
+
+  if (options.dashboardUrl) {
+    items.unshift({ label: 'Dashboard', url: options.dashboardUrl, exact: true })
+  }
 
   return { brand: options.brand, items }
 }

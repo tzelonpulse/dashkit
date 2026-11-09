@@ -116,6 +116,8 @@ This scaffolds `app/admin/resources/post_resource.ts` with the full skeleton (so
 
 A page that is not a resource (settings, a report) is `node ace make:dashkit:page Settings`. See [Custom pages](pages.md).
 
+The panel root is a dashboard of stat cards: `node ace make:dashkit:widget DraftPosts`, then `dashkit.dashboard([...])`. `GET /admin` renders it. See [Dashboards](dashboard.md).
+
 ## Toasts (optional but expected)
 
 Dashkit flashes `"Post saved"`-style messages through the session (`success` key). If your Inertia middleware shares flash messages and your layout renders them (the Adonis starter does both, via sonner), save/create/delete toasts work out of the box. Without sessions, dashkit degrades silently.

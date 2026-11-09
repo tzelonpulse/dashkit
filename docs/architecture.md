@@ -204,6 +204,8 @@ meta.emptyState?: {
 
 Attached to every full page render. Resources that fail `viewAny`, and pages that fail `access`, are left out. Items from both kinds share one list, sorted by `nav.sort` and then `registrationIndex`.
 
+When a dashboard is registered, `buildNav` pins a Dashboard item first, with `exact: true` and the panel prefix as `url`. It is not part of that sort. The client highlights `exact` only when the path equals `url`, so `/admin` does not stay active on `/admin/posts`. No Dashboard item is built when no dashboard is registered.
+
 ### PageSchema
 
 A custom page is app React. Dashkit renders the app's Inertia component with `{ page, nav, ...loaderProps }`. `PageSchema` is plain JSON:
@@ -220,11 +222,37 @@ interface PageSchema {
 
 `GET :prefix/:slug` is the existing index route. `handleIndex` resolves `registry.page(slug)` before the resource lookup. No new route is registered. A path under that slug (`/create`, `/:id`) still goes through the resource handlers. The shared lookup checks `registry.has()` and throws Adonis's not-found exception, so a page slug and an unknown resource name are both a 404 with the same body. See [Custom pages](pages.md).
 
+### DashboardSchema
+
+`GET :prefix` renders `dashkit/dashboard` when `dashkit.dashboard()` was called. The prop is `dashboard`. Widgets are a closed union on `kind`. `stat` is the only member. The error is a `state`, not a second kind.
+
+```ts
+type WidgetKind = 'stat'
+type WidgetState =
+  | { status: 'ok'; value: number | string }
+  | { status: 'error' }
+interface StatWidget {
+  kind: 'stat'
+  key: string
+  label: string
+  description?: string
+  url?: string
+  state: WidgetState
+}
+interface DashboardSchema {
+  widgets: StatWidget[]
+  empty?: string // "Nothing is available yet." when the user can see no nav entries
+}
+```
+
+`value` is a finite number or a string. A numeric string is how a Postgres count arrives (`$extras.total`). The client formats numbers with `formatNumberValue` and `DEFAULT_COLUMN_LOCALE`. An unsafe `url` is rejected when `.url()` is called, and the client will not put any other scheme on an `href`. `{ status: 'error' }` carries no message. See [Dashboards](dashboard.md).
+
 ## HTTP endpoints
 
 All mounted by `router.dashkit({ prefix, brand, middleware })` — one macro, resource-agnostic handlers resolving via `registry.get(params.resource)`. `GET :prefix/:resource` checks a page first:
 
 ```
+GET    :prefix                           dashboard, else first visible nav item, else an empty dashboard
 GET    :prefix/:resource                 index    (ability: viewAny)
 GET    :prefix/:resource/create          create form      (create)
 POST   :prefix/:resource                 store            (create)
@@ -277,7 +305,8 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 |---|---|
 | `define_resource.ts` | config → normalized `ResourceDefinition` (transformer + validator normalized once). `kind: 'resource'` |
 | `define_page.ts` | `definePage` → `PageDefinition` (`kind: 'page'`). `url()` reads the registry prefix when called |
-| `registry.ts` | resources and pages in separate maps; one registration counter; holds `prefix`/`brand` |
+| `widgets.ts` | `stat()` → `StatWidgetDef` (`kind: 'stat'`). URL check, key, visible, timeout |
+| `registry.ts` | resources and pages in separate maps; one dashboard; one registration counter; holds `prefix`/`brand` |
 | `providers/dashkit_provider.ts` | container bindings (`dashkit.registry`, `dashkit.uploads`) + the `router.dashkit` macro |
 | `schema/builder.ts` | `buildForm`, `buildActionForm`, ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
 | `schema/action_access.ts` | `resolveActionAccess` (hidden, then allowed, then disabled) and the per-request `(ability, recordKey)` memo of `AccessResult` |
@@ -289,16 +318,18 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `schema/relation_builder.ts` | `buildRelations` — owner page tabs + a scoped child `TableSchema`. Badges call `count()` |
 | `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete/count; passes `options` and `optionLabels` through |
 | `data_source/pivot_scoped_source.ts` | many-to-many list/find/count via the owner capability. create/update/delete throw |
-| `schema/nav_builder.ts` | `buildNav` from a merged `NavEntry[]` (labels, groups, sort, badges) |
+| `schema/nav_builder.ts` | `buildNav` from a merged `NavEntry[]` (labels, groups, sort, badges). Pins Dashboard first when `dashboardUrl` is set |
+| `schema/dashboard_builder.ts` | `resolveDashboard` — visible checks first, then `Promise.allSettled` with a per-widget timeout |
 | `schema/hints.ts` | Vine `toJSONSchema()` → advisory field hints (incl. array items for repeaters) |
 | `controllers/handlers.ts` | the seven CRUD handlers + rel/action/action-form/upload handlers. `handleIndex` delegates to a page when the slug matches one |
 | `controllers/page_handlers.ts` | `handlePage` — authorize `access`, then the loader, then Inertia |
+| `controllers/dashboard_handlers.ts` | `handleDashboard` — `dashkit/dashboard`, redirect to the first visible nav item, or an empty dashboard when the user can see none |
 | `controllers/handler_context.ts` | shared authorization gate, nav, flash, file promotion. `pageAccessFor` shares the per-request memo |
 | `controllers/relation_handlers.ts` | HasMany managers: open the owner, render or save the child |
 | `data_source/` | the contract + `LucidSource` + `ApiSource` |
 | `uploads/upload_service.ts` | token/temp/promote/TTL machinery (fs + sidecar JSON, no DB) |
 | `authorization.ts` | `AuthorizeHook`, `AccessResult`, `CanFn`, `AccessFn`, `bouncerPolicy`, ability types |
-| `commands/` | `make:dashkit:resource`, `make:dashkit:page`, `make:dashkit:relation-manager`, `make:dashkit:field`, `make:dashkit:column`, `make:dashkit:entry` |
+| `commands/` | `make:dashkit:resource`, `make:dashkit:page`, `make:dashkit:widget`, `make:dashkit:relation-manager`, `make:dashkit:field`, `make:dashkit:column`, `make:dashkit:entry` |
 
 ## Client pieces (`packages/dashkit/src/client`) — prebuilt with `tsc` into `dist/client`
 
@@ -308,6 +339,8 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `pages/form.tsx` / `pages/index.tsx` | the two generic Inertia pages (form + infolist branch; table + filters + selection) |
 | `panel_page.tsx` | `PanelPage` — `AdminShell`, `<Head title>`, heading, subheading. The app supplies the body |
 | `pages.ts` | `dashkitPages` map for the consumer's Inertia resolver (local page with same name overrides) |
+| `pages/dashboard.tsx` | the generic dashboard. Looks up `widgetRenderers` and does not branch on app code |
+| `widgets/renderers.tsx` | `widgetRenderers: { [K in WidgetKind]: WidgetRenderer<K> }` with an exhaustive `never` default |
 | `fields/` `entries/` | one input component and one display entry per field type |
 | `actions/` | ActionBar + ActionButton (confirm dialog / form modal / plain; `useHttp` submit; body includes `context: 'record' \| 'table'`; ActionResult interpretation). A table passes its own refresh so an embedded relation table reloads only itself |
 | `admin_shell.tsx` | sidebar chrome from NavSchema |
@@ -391,6 +424,7 @@ fallow follows a named import through `index.ts` to the file that defines the na
 - **Custom field, column, or entry**: augment the `@shiftsec/dashkit/types` export (`declare module '@shiftsec/dashkit/types'`), register the component with `registerDashkit` before `createInertiaApp`, and reference it with `field.custom` / `column().custom` / `entry.custom`. Built-in unions stay closed (`type: 'custom'`, `kind: 'custom'`). See [Custom components](custom-components.md).
 - **New built-in field type**: add the node interface + `FieldType` member + `field.x()` factory (server; the generic builder handles value/options/hints/visibility automatically) → input component in `FIELD_REGISTRY` → entry in `DISPLAY_REGISTRY`.
 - **New built-in column kind**: extend `ColumnKind`, the `TableColumn` union, and `cellRenderers` in `client/cells/renderers.tsx`. `ResourceTable` only looks the renderer up.
+- **New built-in widget kind**: extend `WidgetKind`, the `WidgetSchema` union, and `widgetRenderers` in `client/widgets/renderers.tsx`. The dashboard page only looks the renderer up. A missing entry fails typecheck.
 - **Relation manager**: `relations: () => [relation.hasMany('comments', 'postId')]` on the owner, or `relation.belongsToMany('tags', { resource, recordTitle, pivot? })`. The child must already be a registered resource. BelongsToMany needs `source.manyToMany()`.
 - **New data source**: implement `DataSource` — nothing else changes.
 - **Custom pages**: `definePage` plus an app Inertia component. Dashkit owns the route, the nav entry, authorization, and `PanelPage`. See [Custom pages](pages.md).

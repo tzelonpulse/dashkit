@@ -1,5 +1,6 @@
 import type { ResourceDefinition } from './define_resource.ts'
 import { bindPage, type PageDefinition } from './define_page.ts'
+import { assertUniqueWidgetKeys, type WidgetDef } from './widgets.ts'
 
 const RESERVED_SLUGS = new Set(['uploads', 'files'])
 
@@ -10,6 +11,7 @@ function taken(kind: 'resource' | 'page', name: string): string {
 export class DashkitRegistry {
   #resources = new Map<string, ResourceDefinition<any>>()
   #pages = new Map<string, PageDefinition>()
+  #dashboard: { widgets: readonly WidgetDef[] } | undefined
   #order = 0
 
   /** URL prefix dashkit routes are mounted under; set by router.dashkit() */
@@ -84,5 +86,30 @@ export class DashkitRegistry {
 
   pages(): PageDefinition[] {
     return [...this.#pages.values()]
+  }
+
+  /**
+   * The one panel dashboard. A second call throws. It does not take a
+   * registration index: the nav item is pinned, not sorted.
+   */
+  dashboard(widgets: readonly WidgetDef[]): void {
+    if (this.#dashboard) {
+      throw new Error('Dashkit: a dashboard is already registered.')
+    }
+    assertUniqueWidgetKeys(widgets)
+    this.#dashboard = { widgets: [...widgets] }
+  }
+
+  /** `undefined` when `dashboard()` has not been called. */
+  registeredDashboard(): { widgets: readonly WidgetDef[] } | undefined {
+    return this.#dashboard
+  }
+
+  /**
+   * Drops the registered dashboard so a later `dashboard()` can replace it,
+   * and so `GET :prefix` falls back to the first visible nav item.
+   */
+  clearDashboard(): void {
+    this.#dashboard = undefined
   }
 }

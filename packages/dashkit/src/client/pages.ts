@@ -18,4 +18,6 @@ export const dashkitPages: Record<string, () => Promise<ResolvedComponent>> = {
     import('./pages/form.js') as unknown as Promise<ResolvedComponent>,
   'dashkit/index': () =>
     import('./pages/index.js') as unknown as Promise<ResolvedComponent>,
+  'dashkit/dashboard': () =>
+    import('./pages/dashboard.js') as unknown as Promise<ResolvedComponent>,
 }

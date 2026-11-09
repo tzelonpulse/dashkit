@@ -16,6 +16,7 @@ The one idea everything follows from: **a Resource is data, not code.** You decl
 - [Data sources](data-sources.md) — the `DataSource` interface; `LucidSource` (ORM) and `ApiSource` (remote REST) drive identical CRUD; writing your own.
 - [Authorization](authorization.md) — the `authorize` hook, `bouncerPolicy`, the ability vocabulary, and where enforcement happens.
 - [Navigation](navigation.md) — sidebar groups, sort order, live badges, brand.
+- [Dashboards](dashboard.md) — `dashkit.dashboard`, `stat`, per-widget errors, and `make:dashkit:widget`.
 - [Custom pages](pages.md) — `definePage`, `PanelPage`, authorization, `url()`, and `make:dashkit:page`.
 - [File uploads](uploads.md) — the upload-first/token/promote lifecycle that keeps file fields JSON-safe.
 - [Architecture](architecture.md) — **read this to understand how the library works**: schema contracts, the request/render flow, every HTTP endpoint, the client registries, and extension points.

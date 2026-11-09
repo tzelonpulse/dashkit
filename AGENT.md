@@ -25,6 +25,7 @@ Filament-inspired admin toolkit for AdonisJS v7, Inertia (React), and shadcn/Tai
 - [Data sources](docs/data-sources.md)
 - [Authorization](docs/authorization.md)
 - [Navigation](docs/navigation.md)
+- [Dashboards](docs/dashboard.md)
 - [Custom pages](docs/pages.md)
 - [File uploads](docs/uploads.md)
 - [Running the tests](docs/testing.md)

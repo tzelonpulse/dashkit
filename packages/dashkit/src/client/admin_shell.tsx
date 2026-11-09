@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Badge } from './ui/badge.js'
 import { TooltipProvider } from './ui/tooltip.js'
 import { cn } from './lib/utils.js'
+import { isNavItemActive } from './nav_active.js'
 import type { NavItem, NavSchema } from './types.js'
 
 interface AdminShellProps {
@@ -11,11 +12,7 @@ interface AdminShellProps {
 }
 
 function isActive(currentUrl: string, item: NavItem): boolean {
-  return (
-    currentUrl === item.url ||
-    currentUrl.startsWith(`${item.url}/`) ||
-    currentUrl.startsWith(`${item.url}?`)
-  )
+  return isNavItemActive(currentUrl, item)
 }
 
 function NavLink({ item }: { item: NavItem }) {

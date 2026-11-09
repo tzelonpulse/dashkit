@@ -35,6 +35,7 @@ export type { FilterValue } from '../data_source/types.js'
 export type { RelationSchema, RelationTab } from '../schema/relation_types.js'
 export type { NavItem, NavSchema }
 export type { PageSchema }
+export type { DashboardSchema } from '../schema/widget_types.js'
 
 export interface FieldProps {
   node: FieldNode

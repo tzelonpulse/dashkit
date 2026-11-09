@@ -1,4 +1,5 @@
 import type { ApplicationService } from '@adonisjs/core/types'
+import { handleDashboard } from '../controllers/dashboard_handlers.ts'
 import {
   handleAction,
   handleActionForm,
@@ -81,7 +82,8 @@ export default class DashkitProvider {
 
       const group = this.group(() => {
         // static segments register before "/:resource" so they never match
-        // as a resource name
+        // as a resource name. "/" is the dashboard and must not be a resource.
+        this.get('/', (ctx) => handleDashboard(ctx, registry)).as('dashkit.dashboard')
         this.post('/uploads', (ctx) => handleUpload(ctx, uploads)).as('dashkit.upload')
         this.get('/uploads/:token/preview', (ctx) => handleUploadPreview(ctx, uploads)).as(
           'dashkit.uploadPreview'

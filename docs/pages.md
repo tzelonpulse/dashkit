@@ -129,7 +129,7 @@ This writes `app/admin/pages/settings_page.ts` and `inertia/pages/admin/settings
 These fields are accepted and stored so a later change can read them. This slice does not render or route them.
 
 - `headerActions` — the page action endpoint will be `POST :prefix/:slug/actions/:name`. That route currently resolves through `registry.get`, so the follow-up adds a page branch there the same way `handleIndex` does.
-- `headerWidgets` and `footerWidgets` — after dashboard widgets.
+- `headerWidgets` and `footerWidgets` — the panel dashboard is `dashkit.dashboard` ([Dashboards](dashboard.md)). Widgets on an individual page are still not rendered.
 - `nav.icon` — after nav icons land on `NavConfig`.
 
 Dashkit form schemas on a page (a settings form built from `field.*`) are not part of this seam.

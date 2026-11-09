@@ -51,6 +51,16 @@ export type {
 export { definePage } from './define_page.ts'
 export type { PageConfig, PageContext, PageDefinition, PageQuery } from './define_page.ts'
 
+export { stat, StatWidgetDef } from './widgets.ts'
+export type { WidgetDef, WidgetValueFn, WidgetVisibleFn } from './widgets.ts'
+export type {
+  DashboardSchema,
+  StatWidget,
+  WidgetKind,
+  WidgetSchema,
+  WidgetState,
+} from './schema/widget_types.ts'
+
 export { buildNav } from './schema/nav_builder.ts'
 export type { BuildNavOptions, NavEntry } from './schema/nav_builder.ts'
 export type { NavItem, NavSchema } from './schema/nav_types.ts'

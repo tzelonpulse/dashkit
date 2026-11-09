@@ -69,9 +69,14 @@ export function bindPage(page: PageDefinition, mount: PanelMount): void {
   mounts.set(page, mount)
 }
 
+export function panelRoot(prefix: string): string {
+  if (prefix === '' || prefix === '/') return '/'
+  return prefix.endsWith('/') ? prefix.slice(0, -1) : prefix
+}
+
 export function panelPath(prefix: string, slug: string): string {
-  const base = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix
-  return `${base}/${slug}`
+  const base = panelRoot(prefix)
+  return base === '/' ? `/${slug}` : `${base}/${slug}`
 }
 
 function kebabFromTitle(title: string): string {
