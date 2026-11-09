@@ -65,18 +65,20 @@ export async function buildTable<T>(
     (async (ability, record) => ({ allowed: Boolean(await can(ability, record)) }))
 
   const omit = new Set(options.omitKeys ?? [])
-  const columns: TableColumn[] = [
+  const columnDefs = [
     ...(resource.table?.() ?? []).filter((def) => !omit.has(def.key)),
     ...(options.extraColumns ?? []),
-  ].map((def) => toTableColumn(def))
+  ]
+  const columns: TableColumn[] = columnDefs.map((def) => toTableColumn(def))
+  const appliedSort = appliedSortFor(columnDefs, options.sort)
 
   // Image URL rewrite is per column, not per cell. Relation tables call
   // this same builder, so they pick the list up with no extra path.
   const imageKeys = columns.flatMap((column) => (column.kind === 'image' ? [column.key] : []))
 
   // Reject sorts the table never offered — query params are user input
-  const sortableKeys = new Set(columns.filter((col) => col.sortable).map((col) => col.key))
-  const sort = options.sort && sortableKeys.has(options.sort.key) ? options.sort : null
+  const sort = appliedSort.echoed
+  const listSort = appliedSort.list
 
   // Same rule as sort: only filters the table actually offers. The owner
   // foreign key is omitted, so it cannot override the ScopedSource scope.
@@ -103,7 +105,7 @@ export async function buildTable<T>(
   const result = await (options.source ?? resource.source).list({
     page,
     perPage,
-    ...(sort && { sort }),
+    ...(listSort && { sort: listSort }),
     ...(echoedSearch && { search: echoedSearch }),
     ...(Object.keys(parsed.values).length > 0 && { filters: parsed.values }),
     ...(parsed.filterQueries && { filterQueries: parsed.filterQueries }),
@@ -140,7 +142,8 @@ export async function buildTable<T>(
         options.readOnly === true,
         imageKeys,
         prefix,
-        options.extraValues
+        options.extraValues,
+        columnDefs
       )
     )
   )
@@ -267,6 +270,24 @@ function lazySpec<T>(def: ActionDef<T>, spec: ActionSpec, actionBase: string): A
   return { ...spec, form: 'lazy', formUrl: `${actionBase}/actions/${def.name}/form` }
 }
 
+function appliedSortFor(
+  defs: ColumnDef[],
+  requested: { key: string; dir: 'asc' | 'desc' } | null | undefined
+): {
+  echoed: { key: string; dir: 'asc' | 'desc' } | null
+  list: { key: string; dir: 'asc' | 'desc' } | null
+} {
+  const sources = new Map<string, string>()
+  for (const def of defs) {
+    if (!def.isSortable) continue
+    sources.set(def.key, def.sortSourceKey ?? def.key)
+  }
+  if (!requested || !sources.has(requested.key)) return { echoed: null, list: null }
+  const sourceKey = sources.get(requested.key)
+  if (!sourceKey) return { echoed: null, list: null }
+  return { echoed: requested, list: { key: sourceKey, dir: requested.dir } }
+}
+
 function toTableColumn(def: ColumnDef): TableColumn {
   const base = {
     key: def.key,
@@ -278,8 +299,13 @@ function toTableColumn(def: ColumnDef): TableColumn {
   switch (spec.kind) {
     case 'text':
     case 'datetime':
-    case 'boolean':
       return { ...base, kind: spec.kind }
+    case 'boolean':
+      return spec.format
+        ? { ...base, kind: 'boolean', format: spec.format }
+        : { ...base, kind: 'boolean' }
+    case 'custom':
+      return { ...base, kind: 'custom', component: spec.component, props: spec.props }
     case 'badge':
       return spec.format
         ? { ...base, kind: 'badge', format: spec.format }
@@ -297,6 +323,20 @@ function toTableColumn(def: ColumnDef): TableColumn {
       return exhaustive
     }
   }
+}
+
+function applyColumnState<T>(
+  defs: ColumnDef[],
+  row: T,
+  values: Record<string, unknown>
+): Record<string, unknown> {
+  let next = values
+  for (const def of defs) {
+    if (!def.stateFn) continue
+    if (next === values) next = { ...values }
+    next[def.key] = def.stateFn(row)
+  }
+  return next
 }
 
 function rewriteImageValues(
@@ -325,11 +365,12 @@ async function buildRow<T>(
   readOnly: boolean,
   imageKeys: string[],
   prefix: string,
-  extraValues?: (row: T) => Record<string, unknown>
+  extraValues: ((row: T) => Record<string, unknown>) | undefined,
+  columnDefs: ColumnDef[]
 ): Promise<TableRow> {
   const id = (row as Record<string, unknown>)[resource.idKey] as string | number
   const values = rewriteImageValues(
-    { ...resource.serialize(row), ...extraValues?.(row) },
+    applyColumnState(columnDefs, row, { ...resource.serialize(row), ...extraValues?.(row) }),
     imageKeys,
     prefix
   )

@@ -1,9 +1,12 @@
 import { copyFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from '@japa/runner'
+import vine from '@vinejs/vine'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
+import { column, defineResource } from 'dashkit'
+import dashkit from 'dashkit/services/main'
 import Comment from '#models/comment'
 import Post from '#models/post'
 import User from '#models/user'
@@ -160,5 +163,65 @@ test.group('Dashkit table column types (browser)', (group) => {
     const className = (await pending.getAttribute('class')) ?? ''
     assert.include(className, 'bg-secondary')
     assert.notInclude(className, 'bg-primary')
+  })
+
+  test('a plain boolean column stays icon-only and leaves null empty', async ({
+    visit,
+    browserContext,
+    assert,
+  }) => {
+    const rows = [
+      { id: 1, name: 'On', flag: true },
+      { id: 2, name: 'Off', flag: false },
+      { id: 3, name: 'Blank', flag: null },
+    ]
+    dashkit.register([
+      defineResource({
+        name: 'plain-flags',
+        nav: { hidden: true },
+        source: {
+          async list(params) {
+            return { rows, total: rows.length, page: params.page, perPage: params.perPage }
+          },
+          async find() {
+            return null
+          },
+          async create() {
+            throw new Error('unused')
+          },
+          async update() {
+            throw new Error('unused')
+          },
+          async delete() {},
+        },
+        transformer: (row) => ({ name: row.name, flag: row.flag }),
+        validator: vine.object({}),
+        form: () => [],
+        table: () => [column('name'), column('flag').boolean()],
+      }),
+    ])
+
+    const admin = await User.create({
+      fullName: 'Admin',
+      email: 'flags@example.com',
+      password: 'secret-password',
+    })
+    await browserContext.loginAs(admin)
+    const page = await visit('/admin/plain-flags')
+
+    const on = page.getByRole('row', { name: /On/ })
+    const yes = on.getByRole('img', { name: 'Yes' })
+    await yes.locator('svg').waitFor()
+    assert.equal((await yes.innerText()).trim(), '')
+
+    const off = page.getByRole('row', { name: /Off/ })
+    const no = off.getByRole('img', { name: 'No' })
+    await no.locator('svg').waitFor()
+    assert.equal((await no.innerText()).trim(), '')
+
+    const blank = page.getByRole('row', { name: /Blank/ })
+    await blank.getByText('—', { exact: true }).waitFor()
+    assert.equal(await blank.getByRole('img', { name: 'Unknown' }).count(), 0)
+    assert.equal(await blank.getByText('Unknown').count(), 0)
   })
 })

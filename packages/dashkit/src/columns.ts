@@ -6,6 +6,7 @@ import { iconNames } from 'lucide-react/dynamic.js'
 import type { IconName } from 'lucide-react/dynamic.js'
 import type {
   BadgeColumnFormat,
+  BooleanColumnFormat,
   ColumnColor,
   ColumnColorName,
   ColumnKind,
@@ -19,6 +20,12 @@ import {
   moneyFormatOptions,
   numberFormatOptions,
 } from './shared/column_format.ts'
+import { assertJsonObject, syncJsonFunction, type JsonObject } from './shared/json.ts'
+import type {
+  ComponentPropsOf,
+  CustomColumns,
+  CustomComponentName,
+} from 'dashkit/types'
 
 export type {
   BadgeColumnFormat,
@@ -59,6 +66,13 @@ const COLUMN_COLOR_NAMES = [
 const COLUMN_COLOR_NAME_SET: ReadonlySet<string> = new Set(COLUMN_COLOR_NAMES)
 const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
 
+export function assertColumnColor(color: string, where: string, suffix = ''): void {
+  if (COLUMN_COLOR_NAME_SET.has(color) || HEX_COLOR.test(color)) return
+  throw new Error(
+    `${where} has an invalid color "${color}"${suffix}. Use gray, primary, success, warning, danger, info, or a hex color such as "#7c3aed".`
+  )
+}
+
 function assertColumnColors(
   columnKey: string,
   method: 'badge' | 'icon',
@@ -66,15 +80,17 @@ function assertColumnColors(
 ): void {
   if (!colors) return
   for (const [value, color] of Object.entries(colors)) {
-    if (COLUMN_COLOR_NAME_SET.has(color) || HEX_COLOR.test(color)) continue
-    throw new Error(
-      `column("${columnKey}").${method}() has an invalid color "${color}" for value "${value}". Use gray, primary, success, warning, danger, info, or a hex color such as "#7c3aed".`
-    )
+    assertColumnColor(color, `column("${columnKey}").${method}()`, ` for value "${value}"`)
   }
+}
+
+function stateSortMessage(key: string): string {
+  return `column("${key}").sortable() needs a source key because .state() replaced the column value. Pass the source column, for example .sortable("name").`
 }
 
 export type ColumnFormat =
   | BadgeColumnFormat
+  | BooleanColumnFormat
   | NumberColumnFormat
   | MoneyColumnFormat
   | IconColumnFormat
@@ -90,7 +106,8 @@ export const DEFAULT_IMAGE_FORMAT: ImageColumnFormat = { size: 40, rounded: fals
 export type ColumnSpec =
   | { kind: 'text' }
   | { kind: 'datetime' }
-  | { kind: 'boolean' }
+  | { kind: 'boolean'; format?: BooleanColumnFormat }
+  | { kind: 'custom'; component: string; props: JsonObject }
   | { kind: 'badge'; format?: BadgeColumnFormat }
   | { kind: 'number'; format: NumberColumnFormat }
   | { kind: 'money'; format: MoneyColumnFormat }
@@ -104,6 +121,10 @@ export type ColumnSpec =
 export class ColumnDef {
   labelText?: string
   isSortable = false
+  /** Set only by `.sortable('sourceKey')`. A `.state()` column has no default. */
+  sortSourceKey?: string
+  /** Per-row value from the raw source row. Not copied onto the column. */
+  stateFn?: (row: any) => unknown
   spec: ColumnSpec = { kind: 'text' }
 
   constructor(readonly key: string) {}
@@ -121,8 +142,31 @@ export class ColumnDef {
     return this
   }
 
-  sortable(): this {
+  /**
+   * Clickable header. A `.state()` column has to name the source key,
+   * because the cell value is not a column the source can sort.
+   */
+  sortable(sourceKey?: string): this {
+    if (sourceKey !== undefined && sourceKey.trim() === '') {
+      throw new Error(
+        `column("${this.key}").sortable() needs a source key. Pass the source column, for example .sortable("name").`
+      )
+    }
+    if (this.stateFn && sourceKey === undefined) throw new Error(stateSortMessage(this.key))
     this.isSortable = true
+    this.sortSourceKey = sourceKey
+    return this
+  }
+
+  /**
+   * Cell value for each row of the current page. Synchronous plain JSON.
+   * It does not run a query. `.sortable()` with no key throws.
+   */
+  state(fn: (row: any) => unknown): this {
+    if (this.isSortable && this.sortSourceKey === undefined) {
+      throw new Error(stateSortMessage(this.key))
+    }
+    this.stateFn = syncJsonFunction(fn, `column("${this.key}").state()`)
     return this
   }
 
@@ -136,6 +180,44 @@ export class ColumnDef {
 
   boolean(): this {
     this.spec = { kind: 'boolean' }
+    return this
+  }
+
+  // fallow-ignore-next-line unused-class-member -- public column DSL, called from resources
+  trueLabel(label: string): this {
+    return this.withBooleanFormat('trueLabel', { trueLabel: label })
+  }
+
+  // fallow-ignore-next-line unused-class-member -- public column DSL, called from resources
+  falseLabel(label: string): this {
+    return this.withBooleanFormat('falseLabel', { falseLabel: label })
+  }
+
+  // fallow-ignore-next-line unused-class-member -- public column DSL, called from resources
+  nullLabel(label: string): this {
+    return this.withBooleanFormat('nullLabel', { nullLabel: label })
+  }
+
+  // fallow-ignore-next-line unused-class-member -- public column DSL, called from resources
+  colors(colors: { true?: ColumnColor; false?: ColumnColor; null?: ColumnColor }): this {
+    for (const [state, color] of Object.entries(colors)) {
+      if (color === undefined) continue
+      assertColumnColor(color, `column("${this.key}").colors()`, ` for ${state}`)
+    }
+    return this.withBooleanFormat('colors', { colors })
+  }
+
+  /**
+   * Registered cell. `component` is a name in `CustomColumns`, not a built-in
+   * kind. Props are stored once on the column.
+   */
+  custom<K extends CustomComponentName<CustomColumns>>(
+    component: K,
+    props?: ComponentPropsOf<CustomColumns, K & string>
+  ): this {
+    const value = props === undefined ? {} : props
+    assertJsonObject(value, `column("${this.key}").custom("${String(component)}")`)
+    this.spec = { kind: 'custom', component: String(component), props: value }
     return this
   }
 
@@ -194,6 +276,16 @@ export class ColumnDef {
 
   dateTime(): this {
     this.spec = { kind: 'datetime' }
+    return this
+  }
+
+  private withBooleanFormat(method: string, patch: BooleanColumnFormat): this {
+    if (this.spec.kind !== 'boolean') {
+      throw new Error(
+        `column("${this.key}").${method}() is only available on a boolean column. Call .boolean() first.`
+      )
+    }
+    this.spec = { kind: 'boolean', format: { ...this.spec.format, ...patch } }
     return this
   }
 }

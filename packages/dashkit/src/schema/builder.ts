@@ -54,6 +54,10 @@ interface BuildContext {
   /** Needed by repeaters to derive template hints from the array items schema */
   validator?: IntrospectableValidator
   omitKeys: Set<string>
+  /** View page. `.state()` and view-only entries run only here. */
+  view: boolean
+  /** Raw source row. Lucid model or API object. */
+  record: unknown
 }
 
 export async function buildForm<T>(
@@ -80,6 +84,8 @@ export async function buildForm<T>(
     prefix: trimTrailingSlash(prefix),
     validator: resource.validator,
     omitKeys: new Set(options.omitKeys ?? []),
+    view: operation === 'view',
+    record: record ?? null,
   }
 
   const layout: SchemaNode[] = []
@@ -246,6 +252,8 @@ export async function buildActionForm<T>(
     base,
     prefix,
     omitKeys: new Set(),
+    view: false,
+    record: null,
   }
 
   const form: SchemaNode[] = []
@@ -259,6 +267,7 @@ export async function buildActionForm<T>(
 async function buildNode(def: FormDef, context: BuildContext): Promise<SchemaNode | null> {
   if (def instanceof FieldDef) {
     if (context.omitKeys.has(def.key)) return null
+    if (def.viewOnly && !context.view) return null
     return buildFieldNode(def, context)
   }
 
@@ -293,6 +302,7 @@ async function buildRepeaterNode(def: RepeaterDef, context: BuildContext): Promi
     get: (key) => emptyScope[key],
     hints: context.validator ? deriveItemHints(context.validator, def.key) : {},
     omitKeys: context.omitKeys,
+    record: null,
   }
 
   const template: SchemaNode[] = []
@@ -316,14 +326,36 @@ async function buildRepeaterNode(def: RepeaterDef, context: BuildContext): Promi
   }
 }
 
+function booleanNodeFields(def: FieldDef): Record<string, unknown> {
+  if (def.type !== 'checkbox' && def.type !== 'toggle') return {}
+  return {
+    ...(def.isNullable ? { nullable: true } : {}),
+    ...(def.trueLabelText !== undefined ? { trueLabel: def.trueLabelText } : {}),
+    ...(def.falseLabelText !== undefined ? { falseLabel: def.falseLabelText } : {}),
+    ...(def.nullLabelText !== undefined ? { nullLabel: def.nullLabelText } : {}),
+    ...(def.booleanColors ? { colors: def.booleanColors } : {}),
+  }
+}
+
+function customNodeFields(def: FieldDef): Record<string, unknown> {
+  if (def.type !== 'custom') return {}
+  return { component: def.componentName ?? def.key, props: def.customProps ?? {} }
+}
+
+function fieldValue(def: FieldDef, context: BuildContext): unknown {
+  const serialized = context.scope[def.key] ?? null
+  if (!context.view || !def.stateFn || context.record == null) return serialized
+  return def.stateFn(context.record)
+}
+
 async function buildFieldNode(def: FieldDef, context: BuildContext): Promise<FieldNode> {
-  const { scope, get, hints, reloadOn, source, base } = context
+  const { get, hints, reloadOn, source, base } = context
 
   if (def.isReactive) {
     reloadOn.push(def.key)
   }
 
-  const value = scope[def.key] ?? null
+  const value = fieldValue(def, context)
 
   const node = {
     type: def.type,
@@ -331,6 +363,8 @@ async function buildFieldNode(def: FieldDef, context: BuildContext): Promise<Fie
     label: def.labelText ?? humanize(def.key),
     ...(def.spanValue !== undefined && { span: def.spanValue }),
     ...(def.optionsList !== undefined && { options: def.optionsList }),
+    ...booleanNodeFields(def),
+    ...customNodeFields(def),
     value,
     ...(def.type === 'relation-select' && {
       valueLabel:

@@ -27,7 +27,7 @@ export type { FieldHints, IntrospectableValidator } from './schema/hints.ts'
 export { normalizeTransformer } from './transformer.ts'
 export type { SerializeFn, TransformerClass, TransformerInput } from './transformer.ts'
 
-export { field, repeater, section, FieldDef, RepeaterDef, humanize } from './fields.ts'
+export { entry, field, repeater, section, FieldDef, RepeaterDef, humanize } from './fields.ts'
 export type { FieldType, FormDef, SectionDef, GetFn, VisiblePredicate } from './fields.ts'
 
 export { bouncerPolicy } from './authorization.ts'

@@ -87,6 +87,10 @@ The repeater's value is a **clean indexed array** of row objects — no syntheti
 
 The same definition renders the `GET /:resource/:id` page as formatted read-only entries: selects/radios show the option **label** as a badge, booleans show Yes/No badges, checkbox-lists show label chips, relations show `valueLabel`, files show the image preview, repeaters show row cards, hidden fields show nothing.
 
-## Adding a custom field type
+## Custom fields and view entries
 
-Three registrations (see [architecture](architecture.md#extension-points)): a server node type + DSL factory, an input renderer in `FIELD_REGISTRY`, a display entry in `DISPLAY_REGISTRY`.
+`field.custom('color', 'brandColor', props)` is `type: 'custom'`. The component name is not a built-in type. Props are plain JSON under `props`. Declare them with `declare module 'dashkit/types'`. On the view page the matching entry is `entries.color`. `entry.custom('pillar-summary', 'pillars')` is view-only and can sit in a section. `.state(fn)` replaces the view value with plain JSON from the raw record. Create and edit keep the serialized value. See [Custom components](custom-components.md).
+
+## Nullable checkbox and toggle
+
+`.nullable()` renders Yes / No / Unknown and submits `true`, `false`, or `null`. The view entry stays a Yes/No badge, and null stays empty, until `.trueLabel()`, `.falseLabel()`, `.nullLabel()`, or `.colors()` opt into visible text, the Unknown state, and colors.

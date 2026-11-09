@@ -1,4 +1,7 @@
+import { Check, Minus, X } from 'lucide-react'
+import { booleanStateLabel, readBooleanState } from '#shared/column_format'
 import { Badge } from '../ui/badge'
+import { columnColorClassName, hexTextStyle, isNamedColumnColor } from '../cells/colors'
 import type {
   CheckboxListNode,
   DisplayProps,
@@ -64,14 +67,83 @@ export function RelationEntry({ node, value }: DisplayProps) {
   )
 }
 
+function booleanLabels(node: DisplayProps['node']) {
+  return node as DisplayProps['node'] & {
+    trueLabel?: string
+    falseLabel?: string
+    nullLabel?: string
+    colors?: { true?: string; false?: string; null?: string }
+  }
+}
+
+function explicitEntryText(
+  state: true | false | null,
+  labels: { trueLabel?: string; falseLabel?: string; nullLabel?: string }
+): string | undefined {
+  if (state === true) return labels.trueLabel
+  if (state === false) return labels.falseLabel
+  return labels.nullLabel
+}
+
+function BooleanMark({
+  state,
+  label,
+  color,
+  showText,
+}: {
+  state: true | false | null
+  label: string
+  color?: string
+  showText: boolean
+}) {
+  const Icon = state === true ? Check : state === false ? X : Minus
+  const named = color !== undefined && isNamedColumnColor(color)
+  const tone = named ? columnColorClassName[color] : state === null ? 'text-muted-foreground' : ''
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      className={`inline-flex items-center gap-1 ${tone}`}
+      style={color !== undefined && !named ? hexTextStyle(color) : undefined}
+    >
+      <Icon className="size-4" aria-hidden="true" />
+      {showText ? <span>{label}</span> : null}
+    </span>
+  )
+}
+
 export function BooleanEntry({ node, value }: DisplayProps) {
+  const read = readBooleanState(value)
+  const labels = booleanLabels(node)
+  const nullVisible = labels.nullLabel !== undefined || labels.colors?.null !== undefined
+  if (read.kind === 'raw') {
+    return (
+      <EntryShell node={node}>
+        {isEmpty(value) ? <EmptyValue /> : <span>{String(value)}</span>}
+      </EntryShell>
+    )
+  }
+  if (read.state === null && !nullVisible) {
+    return (
+      <EntryShell node={node}>
+        <EmptyValue />
+      </EntryShell>
+    )
+  }
+  const text = explicitEntryText(read.state, labels)
+  const label = text ?? booleanStateLabel(read.state, labels)
+  if (!labels.colors) {
+    return (
+      <EntryShell node={node}>
+        <Badge variant={read.state ? 'secondary' : 'outline'}>{label}</Badge>
+      </EntryShell>
+    )
+  }
+  const color =
+    read.state === true ? labels.colors.true : read.state === false ? labels.colors.false : labels.colors.null
   return (
     <EntryShell node={node}>
-      {isEmpty(value) ? (
-        <EmptyValue />
-      ) : (
-        <Badge variant={value ? 'secondary' : 'outline'}>{value ? 'Yes' : 'No'}</Badge>
-      )}
+      <BooleanMark state={read.state} label={label} color={color} showText={text !== undefined} />
     </EntryShell>
   )
 }

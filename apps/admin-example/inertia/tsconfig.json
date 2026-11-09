@@ -11,6 +11,8 @@
   "include": [
     "./**/*.ts",
     "./**/*.tsx",
+    "../types/dashkit.ts",
+    "../tests/types/custom_component_types.ts",
     "../.adonisjs/client/**/*.ts",
     "../.adonisjs/server/**/*.ts"
   ]

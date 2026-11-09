@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import {
   BooleanEntry,
   DatetimeEntry,
@@ -23,8 +24,11 @@ import { DateField } from './fields/date_field'
 import { NumberField } from './fields/number_field'
 import { TextField } from './fields/text_field'
 import { TextareaField } from './fields/textarea_field'
+import { resolveEntry, resolveField } from './custom_registry'
 import { SectionLayout } from './layouts/section_layout'
+import { UnknownNode } from './unknown_node'
 import type {
+  CustomFieldNode,
   DisplayRegistry,
   FieldRegistry,
   FormSchema,
@@ -76,16 +80,34 @@ export const DISPLAY_REGISTRY: DisplayRegistry = {
   hidden: HiddenEntry,
 }
 
-interface UnknownNodeProps {
-  type: string
-}
-
-function UnknownNode({ type }: UnknownNodeProps) {
-  return (
-    <p className="rounded-md border border-destructive p-2 text-sm text-destructive">
-      Unknown node type: "{type}" — no renderer registered.
-    </p>
-  )
+function CustomNode({
+  node,
+  values,
+  errors,
+  disabled,
+  display,
+  onChange,
+}: NodeResolverProps & { node: CustomFieldNode }) {
+  if (node.visible === false) return null
+  const shared = {
+    label: node.label,
+    name: node.key,
+    value: values[node.key],
+    props: node.props,
+  }
+  if (display) {
+    const entry = resolveEntry(node.component)
+    if (!entry) return <UnknownNode type={node.component} />
+    return createElement(entry, shared)
+  }
+  const field = resolveField(node.component)
+  if (!field) return <UnknownNode type={node.component} />
+  return createElement(field, {
+    ...shared,
+    error: errors[node.key],
+    disabled,
+    onChange: (value: unknown) => onChange(node.key, value),
+  })
 }
 
 export function NodeResolver({
@@ -118,6 +140,19 @@ export function NodeResolver({
   }
 
   if (node.visible === false) return null
+
+  if (node.type === 'custom') {
+    return (
+      <CustomNode
+        node={node}
+        values={values}
+        errors={errors}
+        disabled={disabled}
+        display={display}
+        onChange={onChange}
+      />
+    )
+  }
 
   if (display) {
     const Entry = DISPLAY_REGISTRY[node.type]

@@ -17,7 +17,7 @@ import {
   TableRow,
 } from './ui/table'
 import { humanizeTitle } from './title'
-import type { TableColumn, TableSchema } from './types'
+import type { TableColumn, TableRow as TableRowData, TableSchema } from './types'
 
 function cleanQuery(query: Record<string, unknown>) {
   for (const [key, value] of Object.entries(query)) {
@@ -104,8 +104,8 @@ function visitIndex(
   router.get(table.meta.urls.index, state as Record<string, string>, { preserveScroll: true })
 }
 
-function CellValue({ column, value }: { column: TableColumn; value: unknown }) {
-  return renderCell(column, value)
+function CellValue({ column, row }: { column: TableColumn; row: TableRowData }) {
+  return renderCell(column, row.values[column.key], row)
 }
 
 function SortableHeader({ table, column }: { table: TableSchema; column: TableColumn }) {
@@ -294,7 +294,7 @@ export function ResourceTable({
                   )}
                   {table.columns.map((col) => (
                     <TableCell key={col.key}>
-                      <CellValue column={col} value={row.values[col.key]} />
+                      <CellValue column={col} row={row} />
                     </TableCell>
                   ))}
                   <TableCell className="text-right">

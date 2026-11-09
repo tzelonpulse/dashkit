@@ -1,3 +1,12 @@
+import type { BooleanStateColors } from './shared/column_format.ts'
+import { assertJsonObject, syncJsonFunction, type JsonObject } from './shared/json.ts'
+import { assertColumnColor } from './columns.ts'
+import type {
+  ComponentPropsOf,
+  CustomComponentName,
+  CustomEntries,
+  CustomFields,
+} from 'dashkit/types'
 import type { OptionSpec } from './schema/types.ts'
 
 export type GetFn = (key: string) => unknown
@@ -17,6 +26,7 @@ export type FieldType =
   | 'radio'
   | 'checkbox-list'
   | 'hidden'
+  | 'custom'
 
 /**
  * Chainable definition for a single field. This is pure data + server-side
@@ -37,6 +47,19 @@ export class FieldDef<T extends FieldType = FieldType, N extends string = string
   defaultValue?: unknown
   /** Date fields inside `filter.dateRange({ time: true })` accept a full ISO value. */
   acceptsTime = false
+  /** Set by `field.custom` / `entry.custom`. Not a built-in type name. */
+  componentName?: string
+  /** Plain JSON. Never spread onto the node. */
+  customProps?: JsonObject
+  /** View page only. Create and edit omit the node. */
+  viewOnly = false
+  /** View-page value. Synchronous and plain JSON. Not used on create or edit. */
+  stateFn?: (row: any) => unknown
+  isNullable = false
+  trueLabelText?: string
+  falseLabelText?: string
+  nullLabelText?: string
+  booleanColors?: BooleanStateColors
 
   constructor(
     readonly type: T,
@@ -102,6 +125,63 @@ export class FieldDef<T extends FieldType = FieldType, N extends string = string
   maxSizeKb(kb: number): this {
     this.maxSizeKbValue = kb
     return this
+  }
+
+  /**
+   * View-page value, from the raw source row. Create and edit keep the
+   * serialized field value. The function runs once per record, in memory.
+   */
+  // fallow-ignore-next-line unused-class-member -- public field DSL, called from resources
+  state(fn: (row: any) => unknown): this {
+    this.stateFn = syncJsonFunction(fn, `field("${this.key}").state()`)
+    return this
+  }
+
+  /** Checkbox and toggle: submit true, false, or null. */
+  // fallow-ignore-next-line unused-class-member -- public field DSL, called from resources
+  nullable(): this {
+    this.assertBooleanField('nullable')
+    this.isNullable = true
+    return this
+  }
+
+  // fallow-ignore-next-line unused-class-member -- public field DSL, called from resources
+  trueLabel(label: string): this {
+    this.assertBooleanField('trueLabel')
+    this.trueLabelText = label
+    return this
+  }
+
+  // fallow-ignore-next-line unused-class-member -- public field DSL, called from resources
+  falseLabel(label: string): this {
+    this.assertBooleanField('falseLabel')
+    this.falseLabelText = label
+    return this
+  }
+
+  // fallow-ignore-next-line unused-class-member -- public field DSL, called from resources
+  nullLabel(label: string): this {
+    this.assertBooleanField('nullLabel')
+    this.nullLabelText = label
+    return this
+  }
+
+  // fallow-ignore-next-line unused-class-member -- public field DSL, called from resources
+  colors(colors: BooleanStateColors): this {
+    this.assertBooleanField('colors')
+    for (const [state, color] of Object.entries(colors)) {
+      if (color === undefined) continue
+      assertColumnColor(color, `field("${this.key}").colors()`, ` for ${state}`)
+    }
+    this.booleanColors = colors
+    return this
+  }
+
+  private assertBooleanField(method: string): void {
+    if (this.type === 'checkbox' || this.type === 'toggle') return
+    throw new Error(
+      `field("${this.key}").${method}() is only available on checkbox and toggle fields.`
+    )
   }
 }
 
@@ -181,6 +261,49 @@ export const field = {
   checkboxList: <const N extends string>(name: N) => named('checkbox-list', name),
   /** No visual input — the value rides form state and submits as-is */
   hidden: <const N extends string>(name: N) => named('hidden', name),
+  /**
+   * Registered input. `component` is a name in `CustomFields`, not a built-in
+   * `type`. Props stay under `props` and must be plain JSON.
+   */
+  custom: <K extends CustomComponentName<CustomFields>, const N extends string>(
+    component: K,
+    key: N,
+    props: ComponentPropsOf<CustomFields, K & string>
+  ) => customField(component, key, props, false),
+}
+
+/**
+ * View-page entries. A custom entry is omitted from create and edit.
+ * Built-in fields in `form()` are the view entries for those keys; call
+ * `.state()` on them when the view value is not the serialized field.
+ */
+export const entry = {
+  custom: <K extends CustomComponentName<CustomEntries>, const N extends string = K & string>(
+    component: K,
+    key?: N,
+    props?: ComponentPropsOf<CustomEntries, K & string>
+  ) => {
+    const fieldKey = (key ?? (component as unknown as N)) as N
+    const value = props === undefined ? {} : props
+    return customField(component, fieldKey, value, true)
+  },
+}
+
+function customField<K extends string, const N extends string>(
+  component: K,
+  key: N,
+  props: object,
+  viewOnly: boolean
+): FieldDef<'custom', N> {
+  const where = viewOnly
+    ? `entry.custom("${component}", "${key}")`
+    : `field.custom("${component}", "${key}")`
+  assertJsonObject(props, where)
+  const def = new FieldDef('custom', key)
+  def.componentName = component
+  def.customProps = props
+  def.viewOnly = viewOnly
+  return def
 }
 
 export function section(

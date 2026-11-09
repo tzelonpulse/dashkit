@@ -8,16 +8,7 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
 export class CommentSchema extends BaseModel {
-  static $columns = [
-    'authorId',
-    'authorName',
-    'body',
-    'createdAt',
-    'id',
-    'postId',
-    'status',
-    'updatedAt',
-  ] as const
+  static $columns = ['authorId', 'authorName', 'body', 'createdAt', 'id', 'postId', 'status', 'updatedAt'] as const
   $columns = CommentSchema.$columns
   @column()
   declare authorId: number | null
@@ -37,25 +28,19 @@ export class CommentSchema extends BaseModel {
   declare updatedAt: DateTime
 }
 
+export class PostTagSchema extends BaseModel {
+  static $columns = ['order', 'postId', 'tagId'] as const
+  $columns = PostTagSchema.$columns
+  @column()
+  declare order: number
+  @column({ isPrimary: true })
+  declare postId: number
+  @column()
+  declare tagId: number
+}
+
 export class PostSchema extends BaseModel {
-  static $columns = [
-    'allowComments',
-    'authorId',
-    'blocks',
-    'body',
-    'coverImage',
-    'createdAt',
-    'featured',
-    'id',
-    'internalRef',
-    'price',
-    'publishedAt',
-    'status',
-    'tags',
-    'title',
-    'updatedAt',
-    'visibility',
-  ] as const
+  static $columns = ['allowComments', 'authorId', 'blocks', 'body', 'coverImage', 'createdAt', 'featured', 'id', 'internalRef', 'price', 'publishedAt', 'status', 'tags', 'title', 'updatedAt', 'visibility'] as const
   $columns = PostSchema.$columns
   @column()
   declare allowComments: boolean
@@ -91,6 +76,19 @@ export class PostSchema extends BaseModel {
   declare visibility: string
 }
 
+export class TagSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'name', 'updatedAt'] as const
+  $columns = TagSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare name: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}
+
 export class UserSchema extends BaseModel {
   static $columns = ['createdAt', 'email', 'fullName', 'id', 'password', 'updatedAt'] as const
   $columns = UserSchema.$columns
@@ -106,4 +104,29 @@ export class UserSchema extends BaseModel {
   declare password: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
+}
+
+export class VendorSchema extends BaseModel {
+  static $columns = ['brandColor', 'createdAt', 'domain', 'id', 'industry', 'name', 'riskProfileScore', 'tenantScores', 'updatedAt', 'verified'] as const
+  $columns = VendorSchema.$columns
+  @column()
+  declare brandColor: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare domain: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare industry: string | null
+  @column()
+  declare name: string
+  @column()
+  declare riskProfileScore: number | null
+  @column()
+  declare tenantScores: any | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare verified: boolean | null
 }

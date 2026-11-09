@@ -3,11 +3,21 @@
  * Metadata is serialized straight from the command classes, so there is
  * no generated commands.json to keep in sync.
  */
+import MakeDashkitColumn from './make_column.ts'
+import MakeDashkitEntry from './make_entry.ts'
+import MakeDashkitField from './make_field.ts'
 import MakeDashkitPage from './make_page.ts'
 import MakeDashkitRelationManager from './make_relation_manager.ts'
 import MakeDashkitResource from './make_resource.ts'
 
-const commands = [MakeDashkitResource, MakeDashkitPage, MakeDashkitRelationManager]
+const commands = [
+  MakeDashkitResource,
+  MakeDashkitPage,
+  MakeDashkitRelationManager,
+  MakeDashkitField,
+  MakeDashkitColumn,
+  MakeDashkitEntry,
+]
 
 export async function getMetaData() {
   return commands.map((command) => command.serialize())

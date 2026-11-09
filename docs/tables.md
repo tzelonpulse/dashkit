@@ -27,7 +27,9 @@ table: () => [
 | `.label('…')` | header text (default: humanized key) |
 | `.sortable()` | clickable header; sort key validated server-side against sortable columns |
 | `.badge({ colors? })` | cell renders as a badge; optional value → color map |
-| `.boolean()` | check / x icon with accessible name Yes / No |
+| `.boolean()` | check / x, label only in the accessible name. `null` is the empty dash. `.trueLabel()` `.falseLabel()` `.nullLabel()` `.colors()` opt into visible text, a null state, and colors |
+| `.custom('score-icon', props?)` | registered cell. Props are plain JSON, once per column |
+| `.state(fn)` | cell value from the raw row. Sync plain JSON. `.sortable('sourceKey')` or it is not sortable |
 | `.number({ decimals?, locale? })` | `Intl.NumberFormat` |
 | `.money(currency, { locale? })` | `Intl.NumberFormat` currency style |
 | `.icon({ map, colors? })` | value → any Lucide icon, loaded on demand |

@@ -1,6 +1,12 @@
 import type { IconName } from 'lucide-react/dynamic.js'
 import type { FilterValue, RelationOption } from '../data_source/types.ts'
-import type { MoneyColumnFormat, NumberColumnFormat } from '../shared/column_format.ts'
+import type {
+  BooleanStateColors,
+  BooleanStateLabels,
+  MoneyColumnFormat,
+  NumberColumnFormat,
+} from '../shared/column_format.ts'
+import type { JsonObject } from '../shared/json.ts'
 import type { ActionSpec, FieldNode, OptionSpec } from './types.ts'
 
 export type { MoneyColumnFormat, NumberColumnFormat }
@@ -38,6 +44,11 @@ export type ColumnKind =
   | 'money'
   | 'icon'
   | 'image'
+  | 'custom'
+
+export interface BooleanColumnFormat extends BooleanStateLabels {
+  colors?: BooleanStateColors
+}
 
 /**
  * Named colors for badge and icon columns. These are not Badge variant
@@ -134,14 +145,17 @@ interface TableColumnBase {
 
 /**
  * Discriminated on `kind`. `text`, `badge`, `datetime`, and `boolean` are
- * valid without `format` (badge may carry a color map). `number`, `money`,
- * `icon`, and `image` always carry `format`. Image `size` defaults to 40
- * and `rounded` to false when the resource omits them.
+ * valid without `format` (badge may carry a color map, boolean may carry
+ * labels and colors). `number`, `money`, `icon`, and `image` always carry
+ * `format`. Image `size` defaults to 40 and `rounded` to false when the
+ * resource omits them. `custom` carries `component` and `props` once per
+ * column. Row cells hold only the value.
  */
 export type TableColumn =
   | (TableColumnBase & { kind: 'text' })
   | (TableColumnBase & { kind: 'datetime' })
-  | (TableColumnBase & { kind: 'boolean' })
+  | (TableColumnBase & { kind: 'boolean'; format?: BooleanColumnFormat })
+  | (TableColumnBase & { kind: 'custom'; component: string; props: JsonObject })
   | (TableColumnBase & { kind: 'badge'; format?: BadgeColumnFormat })
   | (TableColumnBase & { kind: 'number'; format: NumberColumnFormat })
   | (TableColumnBase & { kind: 'money'; format: MoneyColumnFormat })

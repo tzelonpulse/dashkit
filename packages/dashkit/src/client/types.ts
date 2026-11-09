@@ -11,6 +11,7 @@ export type {
   DateNode,
   DatetimeNode,
   NumberNode,
+  CustomFieldNode,
   FieldNode,
   FileNode,
   FormSchema,

@@ -75,6 +75,40 @@ export function booleanCellLabel(value: unknown): 'Yes' | 'No' | null {
   return state ? 'Yes' : 'No'
 }
 
+export interface BooleanStateLabels {
+  trueLabel?: string
+  falseLabel?: string
+  nullLabel?: string
+}
+
+export interface BooleanStateColors {
+  true?: string
+  false?: string
+  null?: string
+}
+
+/**
+ * `null` and `undefined` are their own state. They are not false.
+ * Anything else that does not coerce is left for the caller to show raw.
+ */
+export function readBooleanState(
+  value: unknown
+): { kind: 'state'; state: true | false | null } | { kind: 'raw' } {
+  if (value === null || value === undefined) return { kind: 'state', state: null }
+  const coerced = coerceBoolean(value)
+  if (coerced === null) return { kind: 'raw' }
+  return { kind: 'state', state: coerced }
+}
+
+export function booleanStateLabel(
+  state: true | false | null,
+  labels?: BooleanStateLabels
+): string {
+  if (state === true) return labels?.trueLabel ?? 'Yes'
+  if (state === false) return labels?.falseLabel ?? 'No'
+  return labels?.nullLabel ?? 'Unknown'
+}
+
 export function numberFormatOptions(format: NumberColumnFormat): Intl.NumberFormatOptions {
   const options: Intl.NumberFormatOptions = {}
   if (format.decimals !== undefined) {

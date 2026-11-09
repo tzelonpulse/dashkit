@@ -20,13 +20,16 @@
     "./testing": "./dist/testing/index.js",
     "./provider": "./dist/providers/dashkit_provider.js",
     "./services/main": "./dist/services/main.js",
+    "./types": "./src/schema/custom_types.ts",
     "./client": "./src/client/index.ts",
     "./theme.css": "./src/client/theme.css",
     "./commands": "./dist/commands/main.js"
   },
   "files": [
     "dist",
-    "src/client"
+    "src/client",
+    "src/schema/custom_types.ts",
+    "src/shared/json.ts"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

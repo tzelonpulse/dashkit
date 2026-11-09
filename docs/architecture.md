@@ -25,6 +25,7 @@ GET /admin/posts/7/edit
        │    └─ meta: submit url, reloadOn, abilities, filtered ActionSpecs
        └─ inertia.render('dashkit/form', { schema, nav })
             └─ client ResourceFormPage → NodeResolver → FIELD_REGISTRY[node.type]
+                 a `type: 'custom'` node calls resolveField / resolveEntry instead
 ```
 
 **Reactive round-trip:** a change to a field in `meta.reloadOn` fires `router.reload({ only: ['schema'], data: currentValues })` — a GET back to the same URL with form state as query params. `handleEdit` passes them as `input`; `visibleWhen` re-evaluates against them; Inertia swaps only the `schema` prop. Local form state (React) survives.
@@ -79,8 +80,14 @@ type TableColumn =
   | { kind: 'money'; format: { currency: string; locale?: string } }
   | { kind: 'icon'; format: { map: Record<string, IconName>; colors?: Record<string, ColumnColor> } }
   | { kind: 'image'; format: { size: number; rounded: boolean } }
+  | { kind: 'custom'; component: string; props: JsonObject }
 // every variant also has key, label, sortable
+// boolean may carry format: { trueLabel?, falseLabel?, nullLabel?, colors? }
 ```
+
+`kind: 'custom'` is the only open member. `component` is a name the app registered. `props` is plain JSON, sent once on the column. A `.state()` callback replaces `row.values[key]` for that column after `source.list` and is not copied onto the column. The callback is synchronous. `.sortable()` on a `.state()` column requires the source key; the schema still echoes the column key.
+
+A plain boolean cell is a check or an x. The words Yes and No are the accessible name, not visible text. `null` and `undefined` stay the empty dash. `.trueLabel()`, `.falseLabel()`, `.nullLabel()`, or `.colors()` opt into visible text, a distinct null state, and colors. `1` / `0` and the strings `"true"` / `"false"` / `"1"` / `"0"` still coerce. Anything else is shown as text.
 
 `ColumnColor` is `'gray' | 'primary' | 'success' | 'warning' | 'danger' | 'info'` or a `#rgb` / `#rrggbb` hex — not Badge variant names. The client maps the names in `client/cells/colors.ts`. `gray` and any value without a mapping use the `secondary` badge variant, which is what badge columns rendered before color maps existed. `success`, `warning`, and `info` are semantic variants; their tokens live in `theme.css` for light and dark. A hex badge is painted inline, and its text is whichever of `#ffffff` and `#1c1917` has the higher WCAG contrast. A hex icon is that color as plain text, with no contrast fallback. `.badge()` and `.icon()` reject any other color string when the column is defined.
 
@@ -90,7 +97,7 @@ Image cell values are URLs by the time they reach the client. `resolveFileUrl(pr
 
 Number and money formatting runs in the cell renderer (`shared/column_format.ts`), not in LucidSource or ApiSource. Numeric strings are coerced with `Number`; a non-numeric string is shown as-is. Booleans accept `true`/`false`, `1`/`0`, and `"true"`/`"false"`/`"1"`/`"0"`. `.number()` and `.money()` build the `Intl.NumberFormat` when the column is defined. An invalid currency, locale, or `decimals` throws there, naming the column and the bad option, instead of throwing while the table renders. The formatter is cached by locale plus options and reused for every cell. Omitted `format.locale` uses `DEFAULT_COLUMN_LOCALE` (`en-US`), not the browser language. `ColumnDef` stores a spec discriminated on `kind`, and `toTableColumn` copies it. Image `size` 40 and `rounded` false are applied only in `.image()`.
 
-The client picks a renderer from `cellRenderers` in `client/cells/renderers.tsx` (`{ [K in ColumnKind]: CellRenderer<K> }`). That map is the extension point custom cells plug into. Filter controls switch on `FilterSpec['type']` the same way, with an exhaustive `never` default.
+The client picks a renderer from `cellRenderers` in `client/cells/renderers.tsx` (`{ [K in ColumnKind]: CellRenderer<K> }`). The `custom` entry calls `resolveCell`. Filter controls switch on `FilterSpec['type']` the same way, with an exhaustive `never` default.
 
 ```ts
 type FilterValue = string | string[] | boolean | Record<string, string | number | boolean | null>
@@ -291,7 +298,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `data_source/` | the contract + `LucidSource` + `ApiSource` |
 | `uploads/upload_service.ts` | token/temp/promote/TTL machinery (fs + sidecar JSON, no DB) |
 | `authorization.ts` | `AuthorizeHook`, `AccessResult`, `CanFn`, `AccessFn`, `bouncerPolicy`, ability types |
-| `commands/` | `make:dashkit:resource`, `make:dashkit:page`, `make:dashkit:relation-manager` |
+| `commands/` | `make:dashkit:resource`, `make:dashkit:page`, `make:dashkit:relation-manager`, `make:dashkit:field`, `make:dashkit:column`, `make:dashkit:entry` |
 
 ## Client pieces (`packages/dashkit/src/client`) — uncompiled TSX
 
@@ -381,8 +388,9 @@ fallow follows a named import through `index.ts` to the file that defines the na
 
 ## Extension points
 
-- **New field type**: add the node interface + `FieldType` member + `field.x()` factory (server; the generic builder handles value/options/hints/visibility automatically) → input component in `FIELD_REGISTRY` → entry in `DISPLAY_REGISTRY`.
-- **New column kind**: extend `ColumnKind`, the `TableColumn` union, and `cellRenderers` in `client/cells/renderers.tsx`. `ResourceTable` only looks the renderer up.
+- **Custom field, column, or entry**: augment the `dashkit/types` export (`declare module 'dashkit/types'`), register the component with `registerDashkit` before `createInertiaApp`, and reference it with `field.custom` / `column().custom` / `entry.custom`. Built-in unions stay closed (`type: 'custom'`, `kind: 'custom'`). See [Custom components](custom-components.md).
+- **New built-in field type**: add the node interface + `FieldType` member + `field.x()` factory (server; the generic builder handles value/options/hints/visibility automatically) → input component in `FIELD_REGISTRY` → entry in `DISPLAY_REGISTRY`.
+- **New built-in column kind**: extend `ColumnKind`, the `TableColumn` union, and `cellRenderers` in `client/cells/renderers.tsx`. `ResourceTable` only looks the renderer up.
 - **Relation manager**: `relations: () => [relation.hasMany('comments', 'postId')]` on the owner, or `relation.belongsToMany('tags', { resource, recordTitle, pivot? })`. The child must already be a registered resource. BelongsToMany needs `source.manyToMany()`.
 - **New data source**: implement `DataSource` — nothing else changes.
 - **Custom pages**: `definePage` plus an app Inertia component. Dashkit owns the route, the nav entry, authorization, and `PanelPage`. See [Custom pages](pages.md).

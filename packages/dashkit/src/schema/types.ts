@@ -1,3 +1,5 @@
+import type { BooleanStateColors, BooleanStateLabels } from '../shared/column_format.ts'
+import type { JsonObject } from '../shared/json.ts'
 import type { FieldHints } from './hints.ts'
 
 export interface ConfirmSpec {
@@ -94,12 +96,17 @@ export interface FileNode extends FieldNodeBase {
   upload: { endpoint: string }
 }
 
-export interface CheckboxNode extends FieldNodeBase {
+export interface CheckboxNode extends FieldNodeBase, BooleanStateLabels {
   type: 'checkbox'
+  /** Yes / No / Unknown. Absent means the two-state checkbox. */
+  nullable?: boolean
+  colors?: BooleanStateColors
 }
 
-export interface ToggleNode extends FieldNodeBase {
+export interface ToggleNode extends FieldNodeBase, BooleanStateLabels {
   type: 'toggle'
+  nullable?: boolean
+  colors?: BooleanStateColors
 }
 
 export interface RadioNode extends FieldNodeBase {
@@ -117,6 +124,16 @@ export interface HiddenNode extends FieldNodeBase {
   type: 'hidden'
 }
 
+/**
+ * A registered component. `props` is the only place custom configuration
+ * lives, so it cannot overwrite `key`, `value`, `visible`, or `validation`.
+ */
+export interface CustomFieldNode extends FieldNodeBase {
+  type: 'custom'
+  component: string
+  props: JsonObject
+}
+
 export type FieldNode =
   | TextNode
   | NumberNode
@@ -132,6 +149,7 @@ export type FieldNode =
   | RadioNode
   | CheckboxListNode
   | HiddenNode
+  | CustomFieldNode
 
 export interface SectionNode {
   type: 'section'

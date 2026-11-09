@@ -1,3 +1,4 @@
+export { registerDashkit, resolveCell, resolveEntry, resolveField } from './custom_registry'
 export { AdminShell } from './admin_shell'
 export { PanelPage } from './panel_page'
 export {

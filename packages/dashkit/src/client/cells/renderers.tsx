@@ -1,14 +1,18 @@
 import type { ReactNode } from 'react'
-import { Check, X } from 'lucide-react'
+import { Check, Minus, X } from 'lucide-react'
 import { DynamicIcon } from 'lucide-react/dynamic.js'
 import type { ColumnKind } from '../../schema/table_types.ts'
 import {
-  booleanCellLabel,
+  booleanStateLabel,
   formatMoneyValue,
   formatNumberValue,
+  readBooleanState,
+  type BooleanStateColors,
 } from '#shared/column_format'
+import { resolveCell } from '../custom_registry'
+import { UnknownNode } from '../unknown_node'
 import { Badge } from '../ui/badge'
-import type { TableColumn } from '../types'
+import type { TableColumn, TableRow } from '../types'
 import { iconCellContent } from './icon_cell'
 import {
   columnColorBadgeVariant,
@@ -19,9 +23,12 @@ import {
   UNMAPPED_BADGE_VARIANT,
 } from './colors'
 
+export type CellRow = Pick<TableRow, 'id' | 'abilities' | 'actions'>
+
 export type CellRendererProps<K extends ColumnKind> = {
   column: Extract<TableColumn, { kind: K }>
   value: unknown
+  row: CellRow
 }
 
 export type CellRenderer<K extends ColumnKind> = (props: CellRendererProps<K>) => ReactNode
@@ -54,19 +61,60 @@ const datetimeCell: CellRenderer<'datetime'> = ({ value }) => {
   return <span>{new Date(String(value)).toLocaleString()}</span>
 }
 
-const booleanCell: CellRenderer<'boolean'> = ({ value }) => {
-  if (isEmpty(value)) return <EmptyValue />
-  const label = booleanCellLabel(value)
-  if (label === null) return <span>{String(value)}</span>
-  const yes = label === 'Yes'
-  const Icon = yes ? Check : X
+const DEFAULT_BOOLEAN_COLOR = {
+  true: 'success',
+  false: 'danger',
+  null: 'gray',
+} as const
+
+function explicitBooleanText(
+  state: true | false | null,
+  format: { trueLabel?: string; falseLabel?: string; nullLabel?: string } | undefined
+): string | undefined {
+  if (state === true) return format?.trueLabel
+  if (state === false) return format?.falseLabel
+  return format?.nullLabel
+}
+
+/** Null stays the empty dash until the column opts into that state. */
+function nullBooleanIsVisible(format: {
+  nullLabel?: string
+  colors?: BooleanStateColors
+} | undefined): boolean {
+  return format?.nullLabel !== undefined || format?.colors?.null !== undefined
+}
+
+function booleanIconColor(
+  state: true | false | null,
+  colors: BooleanStateColors | undefined
+): string {
+  const chosen = state === true ? colors?.true : state === false ? colors?.false : colors?.null
+  if (chosen) return chosen
+  if (state === true) return DEFAULT_BOOLEAN_COLOR.true
+  if (state === false) return DEFAULT_BOOLEAN_COLOR.false
+  return DEFAULT_BOOLEAN_COLOR.null
+}
+
+const booleanCell: CellRenderer<'boolean'> = ({ column, value }) => {
+  const read = readBooleanState(value)
+  if (read.kind === 'raw') return <span>{String(value)}</span>
+  if (read.state === null && !nullBooleanIsVisible(column.format)) return <EmptyValue />
+  const text = explicitBooleanText(read.state, column.format)
+  const label = text ?? booleanStateLabel(read.state, column.format)
+  const color = booleanIconColor(read.state, column.format?.colors)
+  const named = isNamedColumnColor(color)
+  const Icon = read.state === true ? Check : read.state === false ? X : Minus
   return (
     <span
       role="img"
       aria-label={label}
-      className={yes ? 'inline-flex text-success' : 'inline-flex text-destructive'}
+      className={
+        named ? `inline-flex items-center gap-1 ${columnColorClassName[color]}` : 'inline-flex items-center gap-1'
+      }
+      style={named ? undefined : hexTextStyle(color)}
     >
       <Icon className="size-4" aria-hidden="true" />
+      {text !== undefined ? <span>{text}</span> : null}
     </span>
   )
 }
@@ -128,10 +176,15 @@ const imageCell: CellRenderer<'image'> = ({ column, value }) => {
   )
 }
 
+const customCell: CellRenderer<'custom'> = ({ column, value, row }) => {
+  const Cell = resolveCell(column.component)
+  if (!Cell) return <UnknownNode type={column.component} />
+  return <Cell value={value} row={row} column={column} />
+}
+
 /**
- * Lookup of cell renderers, one per `ColumnKind`. Custom cells (#16) plug
- * in here. `ResourceTable` only indexes this map — it does not grow a
- * switch of its own.
+ * Lookup of cell renderers, one per `ColumnKind`. The custom member asks
+ * the column registry. `ResourceTable` only indexes this map.
  */
 export const cellRenderers: { [K in ColumnKind]: CellRenderer<K> } = {
   text: textCell,
@@ -142,14 +195,16 @@ export const cellRenderers: { [K in ColumnKind]: CellRenderer<K> } = {
   money: moneyCell,
   icon: iconCell,
   image: imageCell,
+  custom: customCell,
 }
 
-export function renderCell(column: TableColumn, value: unknown): ReactNode {
+export function renderCell(column: TableColumn, value: unknown, row: CellRow): ReactNode {
   // Correlated union: the entry for `column.kind` expects that variant.
   // New kinds are added on `cellRenderers`; this lookup stays as it is.
   const render = cellRenderers[column.kind] as (props: {
     column: TableColumn
     value: unknown
+    row: CellRow
   }) => ReactNode
-  return render({ column, value })
+  return render({ column, value, row })
 }
