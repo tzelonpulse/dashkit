@@ -48,6 +48,36 @@ export function formatDateRangeBound(at: DateTime, dialect: string): string {
   return at.toFormat('yyyy-MM-dd HH:mm:ss')
 }
 
+/**
+ * Postgres puts nulls last on ASC and first on DESC. SQLite does the
+ * opposite. The "None" group is last in both directions on every dialect,
+ * so this never uses the engine default.
+ *
+ * The column is bound with `??` and is never interpolated. `dir` is only
+ * the two literals `asc` and `desc`.
+ */
+const NULLS_LAST_DIALECTS = new Set(['postgres', 'better-sqlite3', 'sqlite3', 'libsql'])
+const MYSQL_DIALECTS = new Set(['mysql', 'mysql2'])
+
+export function orderByNullsLast(
+  query: ModelQueryBuilderContract<LucidModel>,
+  column: string,
+  dir: 'asc' | 'desc'
+): void {
+  const name = query.client.dialect.name
+  if (NULLS_LAST_DIALECTS.has(name)) {
+    query.orderByRaw(dir === 'desc' ? '?? desc nulls last' : '?? asc nulls last', [column])
+    return
+  }
+  // A boolean null check sorts 0 before 1, so nulls stay last in both directions.
+  if (MYSQL_DIALECTS.has(name)) {
+    query.orderByRaw('?? is null', [column])
+    query.orderBy(column, dir)
+    return
+  }
+  throw new Error(`LucidSource: grouping isn't supported on dialect "${name}".`)
+}
+
 function applyDateRange(
   query: ModelQueryBuilderContract<LucidModel>,
   range: AppliedDateRange
@@ -165,9 +195,9 @@ export class LucidSource<M extends LucidModel>
   }
 
   async list(params: ListParams): Promise<Page<InstanceType<M>>> {
-    const { page, perPage, sort } = params
+    const { page, perPage } = params
     const query = this.prepare(params)
-    if (sort) query.orderBy(sort.key, sort.dir)
+    this.applyListOrder(query, params)
 
     const result = await query.paginate(page, perPage)
     return {
@@ -178,7 +208,44 @@ export class LucidSource<M extends LucidModel>
     }
   }
 
-  /** Same search and filters as `list`, one `count('* as total')`. */
+  /**
+   * Group, then the user's sort, then the primary key. The key is added
+   * only while a group is active. `count` and `aggregate` do not call this.
+   */
+  private applyListOrder(query: LucidQuery<M>, params: ListParams): void {
+    const group = params.group
+    if (group) {
+      orderByNullsLast(query, this.columnName(group.key), group.dir)
+      // The relation name is on this request. The query type only names this model's relations.
+      if (group.preload) query.preload(group.preload as never)
+    }
+    if (params.sort) query.orderBy(params.sort.key, params.sort.dir)
+    if (group) query.orderBy(this.columnName(this.model.primaryKey), 'asc')
+  }
+
+  /**
+   * Boot check for one group. An unknown column throws. A preload must be
+   * a relation on the model. Nothing is stored: `list` reads
+   * `params.group.preload`.
+   */
+  // fallow-ignore-next-line unused-class-member -- called from defineResource through DataSource.assertGroup
+  assertGroup(group: { key: string; preload?: string }): void {
+    this.columnName(group.key)
+    if (!group.preload) return
+    this.assertRelation(group.preload, group.key)
+  }
+
+  private assertRelation(relation: string, groupKey: string): void {
+    try {
+      this.model.$getRelation(relation)
+    } catch {
+      throw new Error(
+        `LucidSource: "${this.model.name}" has no relation "${relation}" for group "${groupKey}". Declare it on the model.`
+      )
+    }
+  }
+
+  /** Same search and filters as `list`, one `count('* as total')`. Ignores `group`. */
   async count(params: ListParams): Promise<number> {
     const [row] = await this.prepare(params).count('* as total')
     return Number(row?.$extras?.total ?? 0)
@@ -187,7 +254,8 @@ export class LucidSource<M extends LucidModel>
   /**
    * One select for every summary, on the same `prepare` query as `list`
    * and `count` (search, filters, filter callbacks, model scopes).
-   * Postgres returns `sum` and `avg` as strings. `Number` coerces them.
+   * `clearOrder` drops any order, and `group` is not applied. Postgres
+   * returns `sum` and `avg` as strings. `Number` coerces them.
    * An empty set is null for sum and avg, and 0 for count.
    */
   async aggregate(params: AggregateParams): Promise<Record<string, number | null>> {

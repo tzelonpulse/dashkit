@@ -10,6 +10,7 @@ import { resolveActionAccess, type ActionAccessContext } from './action_access.t
 import { buildActionSpec } from './builder.ts'
 import { buildFilterIndicators } from '../filter_indicators.ts'
 import { EMPTY_RELATION_TOKEN, parseFilterInput, resolveRelationFilters, toFilterSpec } from '../filters.ts'
+import { appliedGroup, groupValue, type AppliedGroup, type GroupDef } from '../groups.ts'
 import { planAggregates, type PlannedAggregate } from '../summaries.ts'
 import { resolveEmptyState } from './empty_state.ts'
 import type { ColumnSummary, FilterIndicator, TableColumn, TableRow, TableSchema } from './table_types.ts'
@@ -43,6 +44,17 @@ export interface BuildTableOptions<T = any> {
   readOnly?: boolean
   /** Embedded on an owner page — the client visits this URL with namespaced query */
   embed?: { url: string; query: string; relation: string }
+  /**
+   * Requested `?group=` and `?groupDir=`. An unknown key or a direction
+   * other than `desc` is ignored (the direction falls back to `asc`).
+   * Relation tables leave this unset and pass `allowGroups: false`.
+   */
+  group?: { key: string; dir: string } | null
+  /**
+   * Index tables group. Relation managers and embedded tables pass false
+   * so `groups` stays off the schema and `list` is not called with `group`.
+   */
+  allowGroups?: boolean
   /** POST target for actions. Defaults to the resource. Relation actions use the owner route. */
   actionBase?: string
   /** Replaces `resource.actions()`. A many-to-many manager passes its own actions. */
@@ -70,17 +82,18 @@ export async function buildTable<T>(
     ...(resource.table?.() ?? []).filter((def) => !omit.has(def.key)),
     ...(options.extraColumns ?? []),
   ]
-  const columns: TableColumn[] = columnDefs.map((def) => toTableColumn(def))
+  const source = options.source ?? resource.source
+  const prepared = prepareGrouping(resource, columnDefs, options, source)
+  const { columns, grouping } = prepared
   const panelPrefix = mountPrefix(prefix)
-  const appliedSort = appliedSortFor(columnDefs, options.sort)
 
   // Image URL rewrite is per column, not per cell. Relation tables call
   // this same builder, so they pick the list up with no extra path.
   const imageKeys = columns.flatMap((column) => (column.kind === 'image' ? [column.key] : []))
 
   // Reject sorts the table never offered — query params are user input
-  const sort = appliedSort.echoed
-  const listSort = appliedSort.list
+  const sort = prepared.sort
+  const listSort = prepared.listSort
 
   // Same rule as sort: only filters the table actually offers. The owner
   // foreign key is omitted, so it cannot override the ScopedSource scope.
@@ -104,7 +117,7 @@ export async function buildTable<T>(
   const base = `${trimTrailingSlash(prefix)}/${resource.name}`
   const actionBase = options.actionBase ?? base
   const echoedSearch = search ?? null
-  const { result, summaries } = await loadPage(options.source ?? resource.source, columnDefs, {
+  const { result, summaries } = await loadPage(source, columnDefs, {
     page,
     perPage,
     sort: listSort,
@@ -112,6 +125,7 @@ export async function buildTable<T>(
     filters: parsed.values,
     filterQueries: parsed.filterQueries,
     dateRanges: parsed.dateRanges,
+    ...(prepared.listGroup && { group: prepared.listGroup }),
   })
 
   const urls = options.urls ?? { index: base, create: `${base}/create` }
@@ -146,7 +160,8 @@ export async function buildTable<T>(
         imageKeys,
         prefix,
         options.extraValues,
-        columnDefs
+        columnDefs,
+        grouping
       )
     )
   )
@@ -155,6 +170,7 @@ export async function buildTable<T>(
     resource: resource.name,
     columns,
     rows,
+    ...groupFields(prepared.groupDefs, grouping),
     ...summaryField(summaries),
     pagination: {
       page: result.page,
@@ -191,6 +207,66 @@ export async function buildTable<T>(
   }
 }
 
+function prepareGrouping<T>(
+  resource: ResourceDefinition<T>,
+  columnDefs: ColumnDef[],
+  options: BuildTableOptions<T>,
+  source: DataSource<unknown>
+) {
+  const groupDefs = options.allowGroups === false ? [] : (resource.groups?.() ?? [])
+  const grouping = appliedGroup(groupDefs, options.group)
+  // ApiSource can sort by one column. The group replaces the user's sort,
+  // and the headers stop being sortable for this response.
+  const suspendSort = Boolean(grouping && source.groupReplacesSort)
+  const columns = columnDefs.map((def) => plainHeader(toTableColumn(def), suspendSort))
+  const applied = appliedSortFor(columnDefs, suspendSort ? null : options.sort)
+  return {
+    groupDefs,
+    grouping,
+    columns,
+    sort: applied.echoed,
+    listSort: applied.list,
+    listGroup: listGroup(grouping),
+  }
+}
+
+function plainHeader(column: TableColumn, suspendSort: boolean): TableColumn {
+  if (!suspendSort || !column.sortable) return column
+  return { ...column, sortable: false }
+}
+
+function listGroup(
+  grouping: AppliedGroup | null
+): { key: string; dir: 'asc' | 'desc'; preload?: string } | undefined {
+  if (!grouping) return undefined
+  if (!grouping.def.preloadRelation) return { key: grouping.def.key, dir: grouping.dir }
+  return { key: grouping.def.key, dir: grouping.dir, preload: grouping.def.preloadRelation }
+}
+
+function groupFields(
+  defs: readonly GroupDef[],
+  grouping: AppliedGroup | null
+): { groups: Array<{ key: string; label: string }>; group: { key: string; dir: 'asc' | 'desc' } | null } | Record<string, never> {
+  if (defs.length === 0) return {}
+  return {
+    groups: defs.map((def) => ({ key: def.key, label: def.labelFor() })),
+    group: grouping ? { key: grouping.def.key, dir: grouping.dir } : null,
+  }
+}
+
+function rowGroup(
+  grouping: AppliedGroup | null,
+  row: unknown,
+  columns: readonly { key: string; kind: string }[]
+): { __group: { value: string | null; title: string } } | Record<string, never> {
+  if (!grouping) return {}
+  const booleanColumn = columns.some((column) => column.key === grouping.def.key && column.kind === 'boolean')
+  const value = groupValue((row as Record<string, unknown>)[grouping.def.key], {
+    boolean: booleanColumn,
+  })
+  return { __group: { value, title: grouping.def.titleFor(row, value) } }
+}
+
 function summaryField(
   summaries: Record<string, ColumnSummary[]> | undefined
 ): { summaries: Record<string, ColumnSummary[]> } | Record<string, never> {
@@ -208,12 +284,14 @@ async function loadPage<T>(
     filters?: Record<string, unknown>
     filterQueries?: ListParams['filterQueries']
     dateRanges?: ListParams['dateRanges']
+    group?: { key: string; dir: 'asc' | 'desc'; preload?: string }
   }
 ) {
   const listParams = {
     page: input.page,
     perPage: input.perPage,
     ...(input.sort && { sort: input.sort }),
+    ...(input.group && { group: input.group }),
     ...(input.search && { search: input.search }),
     ...(input.filters && Object.keys(input.filters).length > 0 && { filters: input.filters }),
     ...(input.filterQueries && { filterQueries: input.filterQueries }),
@@ -445,7 +523,8 @@ async function buildRow<T>(
   imageKeys: string[],
   prefix: string,
   extraValues: ((row: T) => Record<string, unknown>) | undefined,
-  columnDefs: ColumnDef[]
+  columnDefs: ColumnDef[],
+  grouping: AppliedGroup | null
 ): Promise<TableRow> {
   const id = (row as Record<string, unknown>)[resource.idKey] as string | number
   const values = rewriteImageValues(
@@ -454,10 +533,13 @@ async function buildRow<T>(
     prefix
   )
 
+  const grouped = rowGroup(grouping, row, columnDefs)
+
   if (readOnly) {
     return {
       id,
       values,
+      ...grouped,
       abilities: { view: Boolean(await access.can('view', row)), update: false, delete: false },
       actions: [],
     }
@@ -481,6 +563,7 @@ async function buildRow<T>(
   return {
     id,
     values,
+    ...grouped,
     abilities: {
       view: Boolean(view),
       update: Boolean(update),

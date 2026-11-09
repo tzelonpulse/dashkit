@@ -1,6 +1,7 @@
 import type { ActionDef } from './actions.ts'
 import type { AuthorizeHook } from './authorization.ts'
 import { assertIconName, type ColumnDef, type IconName } from './columns.ts'
+import { assertResourceGroups, type GroupDef } from './groups.ts'
 import type { DataSource, FilterValue, QueryOf } from './data_source/types.ts'
 import {
   assertResourceFilters,
@@ -55,6 +56,11 @@ export interface ResourceConfig<T, S extends DataSource<T> = DataSource<T>> {
   form: () => FormDef[]
   table?: () => ColumnDef[]
   /**
+   * Index-table groups. Relation managers and embedded tables leave them
+   * out. `group('status').label('Status').titleFrom(row => string)`.
+   */
+  groups?: () => GroupDef[]
+  /**
    * Unfiltered empty-table copy. Relation tables use the child resource's
    * config. Heading and description must be non-empty when set. `icon` is
    * checked with the same Lucide list as `column().icon()`.
@@ -88,6 +94,7 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   validator: IntrospectableValidator
   form: () => FormDef[]
   table?: () => ColumnDef[]
+  groups?: () => GroupDef[]
   emptyState?: EmptyStateConfig
   filters?: () => Array<BaseFilter<any, any, any>>
   actions?: () => ActionDef<T>[]
@@ -169,11 +176,12 @@ export function defineResource<T, S extends DataSource<T>>(
     : undefined
   assertResourceFilters(filters?.() ?? [], config.source)
   assertRelations(config.name, config.source, config.relations)
-  assertColumnSummaries(
-    config.name,
-    config.table?.() ?? [],
-    config.source.columnName?.bind(config.source)
-  )
+  const columns = config.table?.() ?? []
+  assertColumnSummaries(config.name, columns, config.source.columnName?.bind(config.source))
+  assertResourceGroups(config.name, columns, config.groups?.(), {
+    columnName: config.source.columnName?.bind(config.source),
+    assertGroup: config.source.assertGroup?.bind(config.source),
+  })
 
   return {
     kind: 'resource',
@@ -183,6 +191,7 @@ export function defineResource<T, S extends DataSource<T>>(
     validator: normalizeValidator(config.validator),
     form: config.form,
     table: config.table,
+    groups: config.groups,
     emptyState: config.emptyState,
     filters,
     actions: config.actions,

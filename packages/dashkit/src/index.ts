@@ -87,6 +87,7 @@ export { buildForm } from './schema/builder.ts'
 export type { BuildFormOptions } from './schema/builder.ts'
 
 export { assertIconName, column, ColumnDef } from './columns.ts'
+export { group, GroupDef } from './groups.ts'
 export { avg, count, sum, Summarizer } from './summaries.ts'
 export type {
   BadgeColumnFormat,

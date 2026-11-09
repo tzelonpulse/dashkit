@@ -52,6 +52,9 @@ interface ProductRow {
 }
 
 /** More than RELATION_OPTIONS_LIMIT. The stub ignores `limit` on purpose. */
+/** GET /products query strings, in arrival order. Grouping tests read the upstream sort. */
+export const productListRequests: string[] = []
+
 const BRANDS = [
   { value: 1, label: 'Acme' },
   { value: 2, label: 'Globex' },
@@ -119,6 +122,7 @@ export function startProductsStub({
     }
 
     if (req.method === 'GET' && url.pathname === '/products') {
+      productListRequests.push(`${url.pathname}${url.search}`)
       const q = url.searchParams.get('q')?.toLowerCase()
       const categories = url.searchParams.getAll('category[]')
       const category = categories.length > 0 ? null : url.searchParams.get('category')

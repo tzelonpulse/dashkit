@@ -120,11 +120,37 @@ LucidSource runs one aggregate query for the whole set, with the same search, fi
 
 `TableSchema.summaries` is left off when the source has no `aggregate`. ApiSource does not implement it yet, so those columns show no summary row and raise no error.
 
-Per-page summaries and per-group summaries are out of scope. Filament also offers a page total and a range ([summaries](https://filamentphp.com/docs/5.x/tables/summaries)). This slice is the filtered total only.
+Per-page summaries and per-group summaries are out of scope. Filament also offers a page total and a range ([summaries](https://filamentphp.com/docs/5.x/tables/summaries)). This slice is the filtered total only. A grouped table keeps that same filtered total. It does not split the summary by group.
+
+## Grouping
+
+```ts
+groups: () => [
+  group('status').label('Status'),
+  group('authorId')
+    .label('Author')
+    .preload('author')
+    .titleFrom((post) => post.author.fullName),
+],
+```
+
+`groups` is for the resource index only. Relation managers and embedded tables leave `groups` off the schema, and they do not send `group` to the source.
+
+The toolbar select sets `?group=<key>`. `groupDir=desc` reverses the non-null groups. Anything else, including a missing `groupDir`, is ascending. An unknown key is ignored. The page does not error.
+
+Lucid orders by the group column, nulls last in both directions, then the column the user clicked, then the primary key. The primary key is added only while a group is active, so a page break inside one group cannot skip a row or show it twice. Put an index on the group column. `count` and `aggregate` ignore the group, so summaries stay the filtered total.
+
+`titleFrom` is synchronous. It runs on the server over the row already loaded for this page, and it does not run a query. A foreign key titled from the related row has to `.preload(relation)`, and that relation must exist on the model. The relation name is sent on that list request as `ListParams.group.preload`. The source does not remember it. A null value is titled "None" and does not call `titleFrom`. A `.boolean()` column groups `true`, `false`, `1`, `0`, and the strings `"true"`, `"false"`, `"1"`, and `"0"` as `"true"` or `"false"`.
+
+Each row carries `__group: { value, title }`. `value` is a string or null, so the client inserts a title row when `value` changes (`===`). The group column does not have to be visible. The same group continues onto the next page. Column keys starting with `__` are reserved.
+
+Collapsible groups are out of scope. Per-group summaries are out of scope.
+
+ApiSource sends the group key as its one `sort` / `dir` and drops the user's sort. Headers are not sortable while that group is active. Null order is up to the upstream API.
 
 ## Sort, search, pagination
 
-- Header click toggles `?sort=title&dir=asc|desc`. Only keys declared `.sortable()` are accepted (query params are user input).
+- Header click toggles `?sort=title&dir=asc|desc`. Only keys declared `.sortable()` are accepted (query params are user input). On a Lucid index, that sort orders rows inside the active group. On ApiSource, a group replaces it and the headers are plain text until the group is cleared.
 - The search box (debounced) sets `?q=…` → `source.list({ search })`. Which columns search covers is **source** config (e.g. `LucidSource`'s `searchable: ['title', 'body']`).
 - `?page=` and `?perPage=` (max 100, default 15) paginate. `total` always comes from the source across the whole dataset — real pagination even for API-backed resources.
 

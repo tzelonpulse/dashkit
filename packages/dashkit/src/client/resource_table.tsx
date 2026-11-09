@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react'
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { formatSummaryValue } from '#shared/column_format'
 import { ActionBar } from './actions/action_bar.js'
 import { ActionButton } from './actions/action_button.js'
@@ -11,6 +11,7 @@ import { ActiveFilterChips, FilterControls, type FilterVisit } from './table_fil
 import { Button } from './ui/button.js'
 import { Checkbox } from './ui/checkbox.js'
 import { Input } from './ui/input.js'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select.js'
 import {
   Table,
   TableBody,
@@ -22,6 +23,15 @@ import {
 } from './ui/table.js'
 import { humanizeTitle } from './title.js'
 import type { ColumnSummary, TableColumn, TableRow as TableRowData, TableSchema } from './types.js'
+
+/** A title row whenever the group value changes, compared with `===`. */
+function groupTitleBefore(rows: TableSchema['rows'], index: number): boolean {
+  const group = rows[index]?.__group
+  if (!group) return false
+  const previous = rows[index - 1]?.__group
+  if (!previous) return true
+  return previous.value !== group.value
+}
 
 function columnShown(column: TableColumn, visibility: Record<string, boolean>): boolean {
   return !column.toggleable || visibility[column.key] === true
@@ -61,10 +71,16 @@ function reloadRelation(
   })
 }
 
+const NO_GROUP = '\0'
+
 function tableState(table: TableSchema, overrides: Record<string, unknown> = {}) {
   return cleanQuery({
     page: table.pagination.page,
     ...(table.sort && { sort: table.sort.key, dir: table.sort.dir }),
+    ...(table.group && {
+      group: table.group.key,
+      ...(table.group.dir === 'desc' ? { groupDir: 'desc' } : {}),
+    }),
     ...(table.search && { q: table.search }),
     ...(Object.keys(table.filters).length > 0 && { filter: table.filters }),
     ...overrides,
@@ -94,13 +110,18 @@ function refetchTable(table: TableSchema): Promise<void> {
 function visitIndex(
   table: TableSchema,
   overrides: Record<string, unknown>,
-  options?: { search: boolean }
+  options?: { search?: boolean; clearGroup?: boolean; clearGroupDir?: boolean }
 ) {
   const state = tableState(table, overrides)
-  // Inertia merges the query. Omitting `q` keeps the current search.
-  // `undefined` overwrites it, and stringify then drops the key. cleanQuery
-  // would delete that `undefined`, so set it after.
+  // Inertia merges the query. Omitting a key keeps it. `undefined`
+  // overwrites it, and stringify then drops the key. cleanQuery would
+  // delete that `undefined`, so set it after.
   if (options?.search) state.q = undefined
+  if (options?.clearGroup) {
+    state.group = undefined
+    state.groupDir = undefined
+  }
+  if (options?.clearGroupDir) state.groupDir = undefined
 
   if (table.meta.embed) {
     // Only the child table. Replacing the whole page would rebuild the owner
@@ -181,6 +202,125 @@ function SummaryStrip({ table, columns }: { table: TableSchema; columns: TableCo
       })}
     </div>
   )
+}
+
+function GroupControl({ table }: { table: TableSchema }) {
+  const groups = table.groups
+  if (!groups || groups.length === 0) return null
+  const active = table.group
+  return (
+    <>
+      <Select
+        value={active?.key ?? NO_GROUP}
+        onValueChange={(key) => {
+          if (key === NO_GROUP) {
+            visitIndex(table, { page: 1 }, { clearGroup: true })
+            return
+          }
+          visitIndex(table, { group: key, page: 1 })
+        }}
+      >
+        <SelectTrigger size="sm" className="min-w-36" aria-label="Group">
+          <span className="text-muted-foreground">Group:</span>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_GROUP}>No grouping</SelectItem>
+          {groups.map((item) => (
+            <SelectItem key={item.key} value={item.key}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {active && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-pressed={active.dir === 'desc'}
+          aria-label="Reverse group order"
+          onClick={() =>
+            active.dir === 'desc'
+              ? visitIndex(table, { page: 1 }, { clearGroupDir: true })
+              : visitIndex(table, { groupDir: 'desc', page: 1 })
+          }
+        >
+          {active.dir === 'desc' ? 'Z–A' : 'A–Z'}
+        </Button>
+      )}
+    </>
+  )
+}
+
+function DataRows({
+  table,
+  columns,
+  selectable,
+  selected,
+  toggleRow,
+}: {
+  table: TableSchema
+  columns: TableColumn[]
+  selectable: boolean
+  selected: Array<string | number>
+  toggleRow: (id: string | number, checked: boolean) => void
+}) {
+  const span = columns.length + (selectable ? 1 : 0) + 1
+  return table.rows.map((row, index) => (
+    <Fragment key={String(row.id)}>
+      {groupTitleBefore(table.rows, index) && (
+        <TableRow
+          aria-label={`Group ${row.__group?.title ?? ''}`}
+          className="bg-muted/40 hover:bg-muted/40"
+        >
+          <TableCell colSpan={span} className="font-medium">
+            {row.__group?.title}
+          </TableCell>
+        </TableRow>
+      )}
+      <TableRow data-state={selected.includes(row.id) ? 'selected' : undefined}>
+        {selectable && (
+          <TableCell>
+            <Checkbox
+              aria-label={`Select row ${row.id}`}
+              checked={selected.includes(row.id)}
+              onCheckedChange={(checked) => toggleRow(row.id, checked === true)}
+            />
+          </TableCell>
+        )}
+        {columns.map((col) => (
+          <TableCell key={col.key}>
+            <CellValue column={col} row={row} />
+          </TableCell>
+        ))}
+        <TableCell className="text-right">
+          <div className="flex justify-end gap-1">
+            {row.abilities.view && (
+              <Button variant="ghost" size="sm" asChild>
+                <Link href={`${table.meta.urls.index}/${row.id}`}>View</Link>
+              </Button>
+            )}
+            {row.abilities.update && (
+              <Button variant="ghost" size="sm" asChild>
+                <Link href={`${table.meta.urls.index}/${row.id}/edit`}>Edit</Link>
+              </Button>
+            )}
+            <ActionBar
+              actions={table.meta.actions.filter(
+                (action) => row.actions.includes(action.name) || row.disabledActions?.[action.name]
+              )}
+              disabledActions={row.disabledActions}
+              recordId={row.id}
+              context="table"
+              onForbidden={() => refetchTable(table)}
+              onRefresh={() => refetchTable(table)}
+            />
+          </div>
+        </TableCell>
+      </TableRow>
+    </Fragment>
+  ))
 }
 
 function SortableHeader({ table, column }: { table: TableSchema; column: TableColumn }) {
@@ -313,6 +453,7 @@ export function ResourceTable({
             className="max-w-xs"
           />
           <FilterControls table={table} onApply={onApply} />
+          <GroupControl table={table} />
           <ColumnPicker columns={table.columns} visibility={visibility} onVisibleChange={setVisible} />
           <RelationToolbar table={table} embedded={embedded} />
         </div>
@@ -363,52 +504,13 @@ export function ResourceTable({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {table.rows.map((row) => (
-                <TableRow
-                  key={String(row.id)}
-                  data-state={selected.includes(row.id) ? 'selected' : undefined}
-                >
-                  {selectable && (
-                    <TableCell>
-                      <Checkbox
-                        aria-label={`Select row ${row.id}`}
-                        checked={selected.includes(row.id)}
-                        onCheckedChange={(checked) => toggleRow(row.id, checked === true)}
-                      />
-                    </TableCell>
-                  )}
-                  {columns.map((col) => (
-                    <TableCell key={col.key}>
-                      <CellValue column={col} row={row} />
-                    </TableCell>
-                  ))}
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      {row.abilities.view && (
-                        <Button variant="ghost" size="sm" asChild>
-                          <Link href={`${table.meta.urls.index}/${row.id}`}>View</Link>
-                        </Button>
-                      )}
-                      {row.abilities.update && (
-                        <Button variant="ghost" size="sm" asChild>
-                          <Link href={`${table.meta.urls.index}/${row.id}/edit`}>Edit</Link>
-                        </Button>
-                      )}
-                      <ActionBar
-                        actions={table.meta.actions.filter(
-                          (action) =>
-                            row.actions.includes(action.name) || row.disabledActions?.[action.name]
-                        )}
-                        disabledActions={row.disabledActions}
-                        recordId={row.id}
-                        context="table"
-                        onForbidden={() => refetchTable(table)}
-                        onRefresh={() => refetchTable(table)}
-                      />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+              <DataRows
+                table={table}
+                columns={columns}
+                selectable={selectable}
+                selected={selected}
+                toggleRow={toggleRow}
+              />
             </TableBody>
             <SummaryFooter table={table} columns={columns} selectable={selectable} />
           </Table>

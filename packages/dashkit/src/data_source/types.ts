@@ -51,6 +51,16 @@ export interface ListParams {
   page: number
   perPage: number
   sort?: { key: string; dir: 'asc' | 'desc' }
+  /**
+   * Active row group. Not folded into `sort`. `dir` defaults to `asc`.
+   * `preload` is the relation for this request only, copied from the
+   * group that was applied. It is not stored on the source. Lucid orders
+   * by this column (nulls last), then `sort`, then the primary key, and
+   * preloads `preload` when it is set. ApiSource sends `key` as its one
+   * sort and ignores `sort` and `preload`. `count` and `aggregate` ignore
+   * the whole group. Absent when the table is not grouped.
+   */
+  group?: { key: string; dir: 'asc' | 'desc'; preload?: string }
   filters?: Record<string, unknown>
   filterQueries?: Record<string, (query: unknown, value: FilterValue) => void>
   dateRanges?: Record<string, AppliedDateRange>
@@ -227,10 +237,24 @@ export interface DataSource<T = Record<string, unknown>, TQuery = unknown> {
   /**
    * Database column for a model attribute. LucidSource throws when the
    * model has no such column. `defineResource` calls it for each summarized
-   * column, so an unknown column fails when the resource is defined.
-   * ApiSource omits it.
+   * column, and for each group when the source has no `assertGroup`.
+   * An unknown column fails when the resource is defined. ApiSource omits it.
    */
   columnName?(attribute: string): string
+  /**
+   * Boot check for one declared group. LucidSource checks the column, and
+   * when `preload` is set, that the model relation exists. It stores
+   * nothing: the request carries `ListParams.group.preload`. A source that
+   * cannot preload omits this. `defineResource` throws if a group calls
+   * `.preload()` and this method is missing.
+   */
+  assertGroup?(group: { key: string; preload?: string }): void
+  /**
+   * The source can sort by one column. While `group` is set, that key
+   * replaces `sort`. ApiSource sets this. LucidSource leaves it unset
+   * and orders by the group, then the user's sort, then the primary key.
+   */
+  groupReplacesSort?: boolean
   /**
    * Many-to-many on this source, keyed by the owner model's relation name.
    * Sources that cannot do it omit the method, or throw a clear error.

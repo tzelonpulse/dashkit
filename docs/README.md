@@ -10,7 +10,7 @@ The one idea everything follows from: **a Resource is data, not code.** You decl
 - [Releasing](releasing.md) — git tag plus GitHub Packages, the version PR, tag immutability, and the `v0.1.0` backfill.
 - [Resources](resources.md) — `defineResource` anatomy: source, transformer, validator, nav, authorize, and how the seven CRUD pages derive from it.
 - [Forms & fields](forms.md) — the 12 field types, section layout, server-side `visibleWhen`, reactive round-trips, and derived validation hints.
-- [Tables](tables.md) — columns, sorting, search, filters, pagination, and row selection; all server-driven and URL-addressable.
+- [Tables](tables.md) — columns, sorting, search, filters, grouping, pagination, and row selection; all server-driven and URL-addressable.
 - [Custom components](custom-components.md) — `field.custom`, `column().custom`, `entry.custom`, `registerDashkit`, and `.state()`.
 - [Actions](actions.md) — plain / confirm / modal-form / bulk actions, prebuilt `actions.delete()` / `actions.bulkDelete()`, the `ActionContext` handlers receive, and the JSON `ActionResult` contract.
 - [Data sources](data-sources.md) — the `DataSource` interface; `LucidSource` (ORM) and `ApiSource` (remote REST) drive identical CRUD; writing your own.

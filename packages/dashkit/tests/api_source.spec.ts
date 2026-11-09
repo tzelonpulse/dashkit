@@ -133,6 +133,27 @@ test.group('ApiSource', (group) => {
     assert.include(listRequest!.url, 'dir=desc')
   })
 
+  test('a group is sent as the only sort and the user sort is dropped', async ({ assert }) => {
+    const api = makeApi()
+    server = api.server
+    const source = new ApiSource(await listen(server))
+
+    await source.list({
+      page: 1,
+      perPage: 10,
+      sort: { key: 'name', dir: 'desc' },
+      group: { key: 'category', dir: 'asc', preload: 'brand' },
+    })
+
+    const listRequest = api.requests.find((request) => request.url.includes('skip='))
+    assert.include(listRequest!.url, 'sort=category')
+    assert.include(listRequest!.url, 'dir=asc')
+    assert.notInclude(listRequest!.url, 'sort=name')
+    assert.notInclude(listRequest!.url, 'name')
+    assert.notInclude(listRequest!.url, 'preload')
+    assert.notInclude(listRequest!.url, 'brand')
+  })
+
   test('forwards ternary and multi-select values and ignores query callbacks', async ({
     assert,
   }) => {

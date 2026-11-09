@@ -78,7 +78,7 @@ function filterQueryTypes(): void {
     transformer: (row) => {
       const _row: AssertExact<typeof row, InstanceType<typeof Post>> = true
       const _title: AssertExact<typeof row.title, string> = true
-      const _status: AssertExact<typeof row.status, 'draft' | 'published'> = true
+      const _status: AssertExact<typeof row.status, 'draft' | 'published' | null> = true
       // @ts-expect-error not a column on Post. `any` would leave this unused.
       void row.notARealColumn
       void _row
@@ -113,7 +113,7 @@ function filterQueryTypes(): void {
       action<Post>('touch').run(({ record }) => {
         if (!record) return
         const _title: AssertExact<typeof record.title, string> = true
-        const _status: AssertExact<typeof record.status, 'draft' | 'published'> = true
+        const _status: AssertExact<typeof record.status, 'draft' | 'published' | null> = true
         // @ts-expect-error not a column on the Post row
         void record.notARealColumn
         void _title

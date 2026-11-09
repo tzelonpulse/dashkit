@@ -183,6 +183,14 @@ export interface ColumnSummary {
 export interface TableRow {
   /** The record identifier (resource.idKey), regardless of transformer output */
   id: string | number
+  /**
+   * Present on each row while a group is active, including when that
+   * column is hidden. `value` is a string or null, normalized on the
+   * server. The client inserts a title row when `value` changes (`===`).
+   * A null value's title is "None". Groups continue across pages: the
+   * next page's first row still carries the group it belongs to.
+   */
+  __group?: { value: string | null; title: string }
   /** Serialized cell values keyed by column key. Abilities never live in here. */
   values: Record<string, unknown>
   /** Per-record UI truth. A read-only table forces every flag false. */
@@ -213,6 +221,17 @@ export interface TableSchema {
     total: number
     lastPage: number
   }
+  /**
+   * Declared groups. Omitted when the resource declares none, and omitted
+   * on relation managers and embedded tables. Grouping is index-only.
+   */
+  groups?: Array<{ key: string; label: string }>
+  /**
+   * Applied group, echoed back. `null` when the resource has groups and
+   * none is active (an unknown key was ignored). Omitted together with
+   * `groups`. `dir` is `asc` unless the URL said `groupDir=desc`.
+   */
+  group?: { key: string; dir: 'asc' | 'desc' } | null
   /** Applied sort, echoed back — null when none (or when rejected) */
   sort: { key: string; dir: 'asc' | 'desc' } | null
   search: string | null

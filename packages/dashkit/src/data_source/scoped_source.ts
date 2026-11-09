@@ -108,6 +108,10 @@ export class ScopedSource<T, TQuery = unknown> implements DataSource<T, TQuery> 
     return this.inner.requiresFilterQuery
   }
 
+  get groupReplacesSort(): boolean | undefined {
+    return this.inner.groupReplacesSort
+  }
+
   private scopedParams(params: ListParams): ListParams {
     return this.withOwnerScope(params)
   }
@@ -115,11 +119,12 @@ export class ScopedSource<T, TQuery = unknown> implements DataSource<T, TQuery> 
   /**
    * The foreign key is a plain filter. A callback or a date range on that
    * key is dropped so a child filter cannot replace the owner scope.
-   * `list` and `count` pass the full list params. `aggregate` passes search,
-   * filters, `dateRanges`, and the aggregates, with no page or sort.
+   * `list` and `count` pass the full list params, including `group`.
+   * `aggregate` passes search, filters, `dateRanges`, and the aggregates,
+   * with no page, sort, or group. Grouping does not change a total.
    */
   private withOwnerScope<
-    T extends Pick<ListParams, 'filters' | 'filterQueries' | 'dateRanges' | 'search'>,
+    T extends Pick<ListParams, 'filters' | 'filterQueries' | 'dateRanges' | 'search' | 'group'>,
   >(params: T): T {
     const filterQueries = params.filterQueries ? { ...params.filterQueries } : undefined
     if (filterQueries) delete filterQueries[this.foreignKey]

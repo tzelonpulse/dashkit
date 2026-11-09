@@ -25,7 +25,7 @@ function moneyText(value: unknown): string | null {
 }
 
 export default class Post extends PostSchema {
-  declare status: 'draft' | 'published'
+  declare status: 'draft' | 'published' | null
 
   declare visibility: 'public' | 'members' | 'private'
 

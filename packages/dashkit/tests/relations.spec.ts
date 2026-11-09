@@ -6,6 +6,7 @@ import {
   column,
   defineResource,
   filter,
+  group,
   relation,
   type BuildRelationsOptions,
   type DataSource,
@@ -401,5 +402,40 @@ test.group('buildRelations', () => {
     assert.equal(schema!.tabs[0].badge, 4)
     assert.equal(counted, 1)
     assert.isTrue(calls.every((call) => call.perPage === 15))
+  })
+
+  test('a relation table never receives group and omits groups from the schema', async ({
+    assert,
+  }) => {
+    const { source, calls } = commentSource([
+      { id: 1, postId: 7, body: 'on this post', status: 'pending' },
+    ])
+    const comments = defineResource<CommentRow>({
+      name: 'comments',
+      source,
+      transformer: (row) => ({ body: row.body, status: row.status }),
+      validator: vine.compile(vine.object({})),
+      form: () => [],
+      table: () => [column('body'), column('status').badge()],
+      groups: () => [group('status').label('Status')],
+    })
+
+    const schema = await buildRelations({
+      definitions: [relation.hasMany('comments', 'postId')],
+      resolve: () => comments,
+      ownerId: 7,
+      ownerBase: '/admin/posts/7',
+      pageUrl: '/admin/posts/7/edit',
+      prefix: '/admin',
+      active: 'comments',
+      query: { page: 1, perPage: 15, sort: { key: 'body', dir: 'asc' } },
+      readOnly: false,
+      can: () => true,
+    })
+
+    assert.notProperty(schema!.table, 'groups')
+    assert.notProperty(schema!.table, 'group')
+    assert.isTrue(calls.length > 0)
+    for (const call of calls) assert.notProperty(call, 'group')
   })
 })

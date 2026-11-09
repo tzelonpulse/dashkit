@@ -305,6 +305,13 @@ export async function handleFilterRelationOptions(ctx: HttpContext, registry: Da
   return ctx.response.json(options.slice(0, RELATION_OPTIONS_LIMIT))
 }
 
+function readGroupQuery(qs: { group?: unknown; groupDir?: unknown }): { key: string; dir: string } | null {
+  const key = qs.group
+  if (typeof key !== 'string' || key === '') return null
+  const dir = qs.groupDir
+  return { key, dir: typeof dir === 'string' ? dir : '' }
+}
+
 export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
   const page = registry.page(ctx.params.resource)
   if (page) return handlePage(ctx, registry, page)
@@ -315,11 +322,14 @@ export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
 
   const dir = qs.dir === 'desc' ? 'desc' : 'asc'
   // Raw qs.filter, including arrays and empty strings. buildTable parses it.
+  // group and groupDir are raw too. buildTable ignores an unknown key and
+  // treats any direction other than desc as asc.
 
   const table = await buildTable(resource, {
     page: Math.max(1, Number(qs.page) || 1),
     perPage: Math.min(100, Number(qs.perPage) || 15),
     sort: typeof qs.sort === 'string' && qs.sort !== '' ? { key: qs.sort, dir } : null,
+    group: readGroupQuery(qs),
     search: typeof qs.q === 'string' && qs.q !== '' ? qs.q : null,
     filters: rawFilterBag(qs.filter),
     prefix: registry.prefix,

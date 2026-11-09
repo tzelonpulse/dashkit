@@ -1,5 +1,5 @@
 import vine from '@vinejs/vine'
-import { ApiSource, avg, column, count, defineResource, field, filter, section, sum } from '@shiftsec/dashkit'
+import { ApiSource, avg, column, count, defineResource, field, filter, group, section, sum } from '@shiftsec/dashkit'
 
 const categoryOptions = [
   { value: 'electronics', label: 'Electronics' },
@@ -50,6 +50,7 @@ export default defineResource({
     column('stock').number({ decimals: 0 }).summarize([sum()]),
     column('createdAt').label('Created').dateTime().sortable(),
   ],
+  groups: () => [group('category').label('Category')],
   filters: () => [
     filter.select('category').options(categoryOptions).multiple(),
     filter.ternary('featured', { trueLabel: 'Featured', falseLabel: 'Not featured' }),

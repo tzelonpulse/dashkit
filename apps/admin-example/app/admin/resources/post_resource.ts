@@ -13,6 +13,7 @@ import {
   column,
   count,
   defineResource,
+  group,
   sum,
   field,
   indicator,
@@ -109,6 +110,13 @@ export default defineResource({
     column('price').money('USD').toggleable().summarize([sum(), avg()]),
     column('publishedAt').label('Published at').dateTime().sortable(),
     column('internalRef').label('Internal ref').toggleable({ hiddenByDefault: true }),
+  ],
+  groups: () => [
+    group('status').label('Status'),
+    group('authorId')
+      .label('Author')
+      .preload('author')
+      .titleFrom((post: Post) => post.author.fullName ?? 'None'),
   ],
   emptyState: {
     heading: 'No posts yet',

@@ -146,6 +146,8 @@ function tableOptions(
     readOnly: options.readOnly,
     embed: { url: options.pageUrl, query: 'rel', relation: def.name },
     source: scopedSource(def, child, options),
+    // Grouping is index-only. A relation table never sends `group`.
+    allowGroups: false,
   }
 
   if (def.kind === 'hasMany') {

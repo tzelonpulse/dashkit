@@ -92,6 +92,12 @@ export class ApiSource implements DataSource<Record<string, unknown>, ApiFilterQ
   /** Type carrier for `QueryOf`. Not set at runtime. */
   declare readonly query?: ApiFilterQuery
   readonly reservedFilterKeys = API_SOURCE_RESERVED_FILTER_KEYS
+  /**
+   * One sort column. A group replaces the user's sort, including a
+   * hand-edited URL that sends both. Null order is whatever the upstream
+   * does. This source does not add `NULLS LAST`.
+   */
+  readonly groupReplacesSort = true
 
   constructor(
     private base: string,
@@ -99,11 +105,13 @@ export class ApiSource implements DataSource<Record<string, unknown>, ApiFilterQ
   ) {}
 
   async list(params: ListParams): Promise<Page<Record<string, unknown>>> {
-    const { page, perPage, sort, search, filters } = params
+    const { page, perPage, search, filters } = params
     const url = new URL(this.base)
     url.searchParams.set('skip', String((page - 1) * perPage))
     url.searchParams.set('limit', String(perPage))
     if (search) url.searchParams.set('q', search)
+    // The group wins. The user's sort is not forwarded beside it.
+    const sort = params.group ?? params.sort
     if (sort) {
       url.searchParams.set('sort', sort.key)
       url.searchParams.set('dir', sort.dir)

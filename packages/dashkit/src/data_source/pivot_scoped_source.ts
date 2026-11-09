@@ -88,6 +88,10 @@ export class PivotScopedSource<T, TQuery = unknown> implements DataSource<T, TQu
   get searchColumns(): readonly string[] | undefined {
     return this.inner?.searchColumns
   }
+
+  get groupReplacesSort(): boolean | undefined {
+    return this.inner?.groupReplacesSort
+  }
 }
 
 const PIVOT_WRITE =

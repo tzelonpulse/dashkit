@@ -250,6 +250,37 @@ test.group('ScopedSource', () => {
     assert.deepEqual(seen[0]?.filters, { status: 'pending', postId: 7 })
   })
 
+  test('keeps group on the list params beside the owner filter', async ({ assert }) => {
+    const calls: ListParams[] = []
+    const inner: DataSource<Row> = {
+      async list(params) {
+        calls.push(params)
+        return { rows: [], total: 0, page: params.page, perPage: params.perPage }
+      },
+      async find() {
+        return null
+      },
+      async create(input) {
+        return { id: 1, postId: input.postId as number, body: '' }
+      },
+      async update(id) {
+        return { id: Number(id), postId: 7, body: '' }
+      },
+      async delete() {},
+    }
+
+    await new ScopedSource(inner, 'postId', 7).list({
+      page: 1,
+      perPage: 15,
+      sort: { key: 'body', dir: 'asc' },
+      group: { key: 'status', dir: 'desc', preload: 'author' },
+    })
+
+    assert.deepEqual(calls[0]?.group, { key: 'status', dir: 'desc', preload: 'author' })
+    assert.deepEqual(calls[0]?.sort, { key: 'body', dir: 'asc' })
+    assert.equal(calls[0]?.filters?.postId, 7)
+  })
+
   test('aggregate keeps the owner filter and does not add a page or a sort', async ({ assert }) => {
     const seen: Array<Record<string, unknown>> = []
     const inner: DataSource<Row> = {

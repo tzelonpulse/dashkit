@@ -65,7 +65,7 @@ export class PostSchema extends BaseModel {
   @column.dateTime()
   declare publishedAt: DateTime | null
   @column()
-  declare status: string
+  declare status: string | null
   @column()
   declare tags: any | null
   @column()

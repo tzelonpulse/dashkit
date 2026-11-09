@@ -149,7 +149,7 @@ test.group('Dashkit column summaries', (group) => {
     })
     await Post.create(payload(1))
 
-    async function countQueries(expectedRows: number) {
+    async function countQueries(expectedRows: number, extra: Record<string, string> = {}) {
       const sql: string[] = []
       const knex = db.connection().getReadClient()
       const onQuery = (query: { sql: string }) => {
@@ -159,7 +159,7 @@ test.group('Dashkit column summaries', (group) => {
       try {
         const response = await client
           .get('/admin/posts')
-          .qs({ perPage: 25 })
+          .qs({ perPage: 25, ...extra })
           .withInertia()
           .loginAs(admin)
         response.assertStatus(200)
@@ -174,10 +174,58 @@ test.group('Dashkit column summaries', (group) => {
     // Warm the route so the measured counts are the page itself.
     await countQueries(1)
     const oneRow = await countQueries(1)
+    const oneGrouped = await countQueries(1, { group: 'status' })
     await Post.createMany(Array.from({ length: 24 }, (_, index) => payload(index + 2)))
     const manyRows = await countQueries(25)
+    const manyGrouped = await countQueries(25, { group: 'status' })
     assert.isAbove(oneRow, 0)
     assert.equal(manyRows, oneRow)
+    assert.equal(oneGrouped, oneRow)
+    assert.equal(manyGrouped, oneRow)
+  })
+
+  test('an author group adds one preload query for 1 row and for 25', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    const payload = (index: number) => ({
+      title: `Post ${index}`,
+      body: null,
+      status: 'published' as const,
+      publishedAt: null,
+      visibility: 'public' as const,
+      price: '1.00',
+      authorId: admin.id,
+    })
+    await Post.create(payload(1))
+
+    async function countQueries(expectedRows: number, extra: Record<string, string> = {}) {
+      const sql: string[] = []
+      const knex = db.connection().getReadClient()
+      const onQuery = (query: { sql: string }) => {
+        sql.push(query.sql)
+      }
+      knex.on('query', onQuery)
+      try {
+        const response = await client
+          .get('/admin/posts')
+          .qs({ perPage: 25, ...extra })
+          .withInertia()
+          .loginAs(admin)
+        response.assertStatus(200)
+        const table = response.inertiaProps.table as { rows: unknown[] }
+        assert.equal(table.rows.length, expectedRows)
+      } finally {
+        knex.removeListener('query', onQuery)
+      }
+      return sql.length
+    }
+
+    await countQueries(1)
+    const oneRow = await countQueries(1)
+    const oneGrouped = await countQueries(1, { group: 'authorId' })
+    await Post.createMany(Array.from({ length: 24 }, (_, index) => payload(index + 2)))
+    const manyGrouped = await countQueries(25, { group: 'authorId' })
+    assert.equal(oneGrouped, oneRow + 1)
+    assert.equal(manyGrouped, oneGrouped)
   })
 
   test('a price sum of 12.50 and 0.25 is the number 12.75', async ({ client, assert }) => {
