@@ -163,7 +163,17 @@ export default defineResource({
         query.whereNot('email', 'like', '%@excluded.test')
       }),
   ],
-  relations: () => [relation.hasMany('comments', 'postId').label('Comments')],
+  relations: () => [
+    relation.hasMany('comments', 'postId').label('Comments'),
+    relation
+      .belongsToMany('relatedTags', {
+        resource: 'tags',
+        recordTitle: 'name',
+        pivot: [field.number('order').label('Order')],
+      })
+      .label('Tags')
+      .actions(() => [actions.attach(), actions.detach(), actions.bulkDetach()]),
+  ],
   actions: () => [
     actions.delete<Post>(),
     actions.bulkDelete<Post>().confirm({ body: 'Published posts will be skipped.' }),

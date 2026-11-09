@@ -364,4 +364,42 @@ test.group('buildRelations', () => {
     assert.deepEqual(filteredCall?.filters, { status: ['pending', 'spam'], postId: 7 })
     assert.isUndefined(filteredCall?.filterQueries?.postId)
   })
+
+  test('a tab badge uses count() when the source has it', async ({ assert }) => {
+    const { source, calls } = commentSource([
+      { id: 1, postId: 7, body: 'one', status: 'pending' },
+      { id: 2, postId: 7, body: 'two', status: 'pending' },
+    ])
+    let counted = 0
+    source.count = async () => {
+      counted += 1
+      return 4
+    }
+
+    const comments = defineResource<CommentRow>({
+      name: 'comments',
+      source,
+      transformer: (row) => ({ body: row.body }),
+      validator: vine.compile(vine.object({})),
+      form: () => [],
+      table: () => [column('body')],
+    })
+
+    const schema = await buildRelations({
+      definitions: [relation.hasMany('comments', 'postId')],
+      resolve: () => comments,
+      ownerId: 7,
+      ownerBase: '/admin/posts/7',
+      pageUrl: '/admin/posts/7/edit',
+      prefix: '/admin',
+      active: 'comments',
+      query: { page: 1, perPage: 15 },
+      readOnly: false,
+      can: () => true,
+    })
+
+    assert.equal(schema!.tabs[0].badge, 4)
+    assert.equal(counted, 1)
+    assert.isTrue(calls.every((call) => call.perPage === 15))
+  })
 })

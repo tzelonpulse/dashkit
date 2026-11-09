@@ -99,6 +99,31 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   registrationIndex: number
 }
 
+function assertRelations(
+  name: string,
+  source: DataSource<any>,
+  build: (() => RelationDef[]) | undefined
+): void {
+  const defs = build?.() ?? []
+  const seen = new Set<string>()
+  for (const def of defs) {
+    if (seen.has(def.name)) {
+      throw new Error(`defineResource("${name}"): duplicate relation "${def.name}".`)
+    }
+    seen.add(def.name)
+    if (def.kind !== 'belongsToMany') continue
+    if (typeof source.manyToMany !== 'function') {
+      throw new Error(
+        `defineResource("${name}"): belongsToMany("${def.name}") requires a source with manyToMany(). ApiSource supports HasMany only.`
+      )
+    }
+    source.manyToMany(def.name, {
+      pivotColumns: def.pivotKeys,
+      recordTitle: def.recordTitle,
+    })
+  }
+}
+
 function assertEmptyState(name: string, emptyState: EmptyStateConfig | undefined): void {
   if (!emptyState) return
   assertEmptyStateCopy(name, 'heading', emptyState.heading)
@@ -142,6 +167,7 @@ export function defineResource<T, S extends DataSource<T>>(
         ) as Array<BaseFilter<any, any, any>>
     : undefined
   assertResourceFilters(filters?.() ?? [], config.source)
+  assertRelations(config.name, config.source, config.relations)
 
   return {
     kind: 'resource',

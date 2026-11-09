@@ -225,7 +225,15 @@ GET    :prefix/:resource/:id             show / infolist  (view, per-record)  �
 GET    :prefix/:resource/:id/edit        edit form        (update, per-record)  ← also serves reactive reloads; embeds relation managers
 PUT    :prefix/:resource/:id             update           (update, per-record)
 DELETE :prefix/:resource/:id             destroy          (delete, per-record)
-GET    :prefix/:resource/:id/relations/:name/create                 nested create form
+GET    :prefix/:resource/:id/relations/:name/attach-options        unattached options (parent view + attach)
+                                              whereNotIn pivot subquery. JSON [{value,label}]
+GET    :prefix/:resource/:id/relations/:name/actions/:action/form  attach modal (attach)
+POST   :prefix/:resource/:id/relations/:name/actions/:action       attach/detach (parent attach/detach)
+                                              Same flash + redirect contract as resource actions.
+                                              Authorize, then Vine. Unknown ids and ids outside
+                                              attachQuery() are 422. Already-attached ids are skipped.
+                                              Bulk detach loads rows with one whereIn.
+GET    :prefix/:resource/:id/relations/:name/create                 nested create form (HasMany)
 POST   :prefix/:resource/:id/relations/:name                       nested store (forces foreign key)
 GET    :prefix/:resource/:id/relations/:name/:childId              nested show
 GET    :prefix/:resource/:id/relations/:name/:childId/edit         nested edit
@@ -248,7 +256,11 @@ GET    :prefix/uploads/:token/preview    temp-file preview
 GET    :prefix/files/*                   promoted files (traversal-guarded)
 ```
 
-Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actions`) are registered before `/:resource`/`/:id` params — ordering matters if you add routes. `GET /:resource/actions/:name/form` is registered beside `POST /:resource/actions/:name`, and both sit before `/:resource/:id`. A record whose id is `actions` would otherwise swallow the action routes; no fixture in this repo uses a string id, so that case is not exercised here. `filter-rel` is a separate route from `rel` because a form field and a filter can share a key and still use different `optionsQuery` / `optionLabel` settings. The filter route reads the resource's `FilterDef`. Embedded tables call it on the child resource.
+Relation tabs are keyed by `def.name` (`resource` for HasMany, the Lucid relation name for BelongsToMany). Each tab badge is one `DataSource.count()` (Lucid: `count('* as total')` with the same filters; many-to-many: one query on the pivot table). A source without `count()` falls back to `list`. There is no `meta.count`.
+
+BelongsToMany actions are not the related resource's actions. Attach is a header action. Detach and bulk detach are the only row and bulk actions. View and Edit links go to the related resource's own pages. The view page shows the table and hides the actions.
+
+Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actions`, and under a relation `attach-options` / `actions` / `create`) are registered before `/:resource`/`/:id` params — ordering matters if you add routes. `GET /:resource/actions/:name/form` is registered beside `POST /:resource/actions/:name`, and both sit before `/:resource/:id`. A record whose id is `actions` would otherwise swallow the action routes; no fixture in this repo uses a string id, so that case is not exercised here. `filter-rel` is a separate route from `rel` because a form field and a filter can share a key and still use different `optionsQuery` / `optionLabel` settings. The filter route reads the resource's `FilterDef`. Embedded tables call it on the child resource.
 
 `ActionSpec.form` is `SchemaNode[]` on a record page and `'lazy'` on a table row. `formUrl` is set only for `'lazy'`. The client GETs that URL with `?recordId=` and does not assemble dashkit paths itself. `buildActionForm` is the one builder for both the record page and the form endpoint, so `fill()`, hints, and relation `valueLabel`s match. The table build does not call it.
 
@@ -267,8 +279,9 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `schema/empty_state.ts` | `resolveEmptyState` — variant, heading, description, and icon from `total`, search, and removable chips. The heading's plural comes from `resourceLabels` |
 | `schema/resource_labels.ts` | `resourceLabels(resource)` → `{ singular, plural }`. One helper for empty states, flashes, and prebuilt delete copy |
 | `prebuilt_actions.ts` | `actions.delete()` and `actions.bulkDelete()`. Ordinary `ActionDef`s; the handler calls `source.delete(id)` |
-| `schema/relation_builder.ts` | `buildRelations` — owner page tabs + a scoped child `TableSchema` |
-| `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete; passes `options` and `optionLabels` through |
+| `schema/relation_builder.ts` | `buildRelations` — owner page tabs + a scoped child `TableSchema`. Badges call `count()` |
+| `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete/count; passes `options` and `optionLabels` through |
+| `data_source/pivot_scoped_source.ts` | many-to-many list/find/count via the owner capability. create/update/delete throw |
 | `schema/nav_builder.ts` | `buildNav` from a merged `NavEntry[]` (labels, groups, sort, badges) |
 | `schema/hints.ts` | Vine `toJSONSchema()` → advisory field hints (incl. array items for repeaters) |
 | `controllers/handlers.ts` | the seven CRUD handlers + rel/action/action-form/upload handlers. `handleIndex` delegates to a page when the slug matches one |
@@ -278,7 +291,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `data_source/` | the contract + `LucidSource` + `ApiSource` |
 | `uploads/upload_service.ts` | token/temp/promote/TTL machinery (fs + sidecar JSON, no DB) |
 | `authorization.ts` | `AuthorizeHook`, `AccessResult`, `CanFn`, `AccessFn`, `bouncerPolicy`, ability types |
-| `commands/` | `make:dashkit:resource`, `make:dashkit:page` |
+| `commands/` | `make:dashkit:resource`, `make:dashkit:page`, `make:dashkit:relation-manager` |
 
 ## Client pieces (`packages/dashkit/src/client`) — uncompiled TSX
 
@@ -348,7 +361,7 @@ flowchart BT
 | `client_ui` | `client/ui/**`, `client/lib/**` | Nothing else |
 | `client` | The rest of `client/**` | `client_ui`, `shared`, and type-only `contracts` |
 | `contracts` | `schema/types.ts`, `schema/*_types.ts`, `schema/hints.ts`, `data_source/types.ts` | `shared` (column format types; `table_types` re-exports them) |
-| `source_core` | `data_source/scoped_source.ts` | `contracts` |
+| `source_core` | `data_source/scoped_source.ts`, `data_source/pivot_scoped_source.ts` | `contracts` |
 | `adapters` | The rest of `data_source/**` | `contracts`, `source_core` |
 | `compile` | The rest of `schema/**` | `dsl`, `contracts`, `source_core`, `shared` |
 | `http` | Controllers, providers, services, uploads, `registry.ts` | `compile`, `dsl`, `contracts`, `source_core`, `shared`. Not `adapters` |
@@ -370,7 +383,7 @@ fallow follows a named import through `index.ts` to the file that defines the na
 
 - **New field type**: add the node interface + `FieldType` member + `field.x()` factory (server; the generic builder handles value/options/hints/visibility automatically) → input component in `FIELD_REGISTRY` → entry in `DISPLAY_REGISTRY`.
 - **New column kind**: extend `ColumnKind`, the `TableColumn` union, and `cellRenderers` in `client/cells/renderers.tsx`. `ResourceTable` only looks the renderer up.
-- **Relation manager**: `relations: () => [relation.hasMany('comments', 'postId')]` on the owner. The child must already be a registered resource.
+- **Relation manager**: `relations: () => [relation.hasMany('comments', 'postId')]` on the owner, or `relation.belongsToMany('tags', { resource, recordTitle, pivot? })`. The child must already be a registered resource. BelongsToMany needs `source.manyToMany()`.
 - **New data source**: implement `DataSource` — nothing else changes.
 - **Custom pages**: `definePage` plus an app Inertia component. Dashkit owns the route, the nav entry, authorization, and `PanelPage`. See [Custom pages](pages.md).
 - **Page override**: create `inertia/pages/dashkit/form.tsx` (or `index.tsx`) in the consumer app — local pages win in the resolver.

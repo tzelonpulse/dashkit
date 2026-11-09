@@ -146,6 +146,16 @@ export class ApiSource implements DataSource<Record<string, unknown>, ApiFilterQ
   }
 
   /**
+   * ApiSource is HasMany-only. BelongsToMany has no nested REST shape here,
+   * so declaring one throws at boot instead of failing on the first attach.
+   */
+  manyToMany(relation: string): never {
+    throw new Error(
+      `ApiSource does not support many-to-many ("${relation}"). ApiSource is HasMany-only.`
+    )
+  }
+
+  /**
    * relation-select and relation-filter options. The upstream does the
    * lookup (§8.2). Scope and label callbacks are Lucid-only, so `opts`
    * is ignored on purpose.

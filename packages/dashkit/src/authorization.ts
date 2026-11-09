@@ -11,6 +11,11 @@ export interface AuthorizeContext {
   http: HttpContext
   ability: ResourceAbility
   record?: unknown
+  /**
+   * Policy arguments after `record`. Detach passes the related row, so
+   * the policy method is `detach(user, owner, related)`.
+   */
+  args?: unknown[]
 }
 
 /**
@@ -59,11 +64,15 @@ interface BouncerLike {
  * — a non-empty `message` — is passed through, so a tooltip is never a generic
  * denial string the policy did not write.
  */
+const POLICY = Symbol.for('dashkit.bouncerPolicy')
+
 export function bouncerPolicy(policy: unknown): AuthorizeHook {
-  return async ({ http, ability, record }) => {
+  const hook: AuthorizeHook = async ({ http, ability, record, args: extra }) => {
     const bouncer = (http as HttpContext & { bouncer?: BouncerLike }).bouncer
     if (!bouncer) return { allowed: false }
-    const args = record === undefined || record === null ? [] : [record]
+    const args: unknown[] = []
+    if (record !== undefined && record !== null) args.push(record)
+    if (extra?.length) args.push(...extra)
     const response = await bouncer.with(policy).execute(ability, ...args)
     if (response.authorized) return { allowed: true }
     if (typeof response.message === 'string' && response.message !== '') {
@@ -71,6 +80,36 @@ export function bouncerPolicy(policy: unknown): AuthorizeHook {
     }
     return { allowed: false }
   }
+  Object.defineProperty(hook, POLICY, { value: policy })
+  return hook
+}
+
+/**
+ * Bouncer's `#isPolicyAClass` accepts a function only when its source starts
+ * with `class`. A lazy `() => import(...)` fails that test and has no policy
+ * prototype to inspect, so callers must execute the named ability.
+ */
+function isPolicyClass(policy: unknown): policy is { prototype: object } {
+  if (typeof policy !== 'function') return false
+  return /^class(\s+|{)/.test(Function.prototype.toString.call(policy))
+}
+
+/**
+ * How `attach` / `detach` should be authorized.
+ * `defined` — the policy class has the method.
+ * `missing` — `bouncerPolicy` was given a class without it, so callers use `update`.
+ * `custom` — a plain hook, no hook, or a lazy importer. Callers use the ability name.
+ */
+export function policyMethod(
+  hook: AuthorizeHook | undefined,
+  ability: string
+): 'defined' | 'missing' | 'custom' {
+  if (!hook) return 'custom'
+  const policy = (hook as { [POLICY]?: unknown })[POLICY]
+  if (!isPolicyClass(policy)) return 'custom'
+  const methods = policy.prototype as Record<string, unknown>
+  if (typeof methods[ability] === 'function') return 'defined'
+  return 'missing'
 }
 
 /**

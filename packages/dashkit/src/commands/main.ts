@@ -4,9 +4,10 @@
  * no generated commands.json to keep in sync.
  */
 import MakeDashkitPage from './make_page.ts'
+import MakeDashkitRelationManager from './make_relation_manager.ts'
 import MakeDashkitResource from './make_resource.ts'
 
-const commands = [MakeDashkitResource, MakeDashkitPage]
+const commands = [MakeDashkitResource, MakeDashkitPage, MakeDashkitRelationManager]
 
 export async function getMetaData() {
   return commands.map((command) => command.serialize())

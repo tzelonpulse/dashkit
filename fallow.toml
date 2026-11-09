@@ -87,7 +87,10 @@ patterns = [
 
 [[boundaries.zones]]
 name = "source_core"
-patterns = ["packages/dashkit/src/data_source/scoped_source.ts"]
+patterns = [
+  "packages/dashkit/src/data_source/scoped_source.ts",
+  "packages/dashkit/src/data_source/pivot_scoped_source.ts",
+]
 
 [[boundaries.zones]]
 name = "adapters"

@@ -17,19 +17,18 @@ export class ScopedSource<T, TQuery = unknown> implements DataSource<T, TQuery> 
   ) {}
 
   list(params: ListParams): Promise<Page<T>> {
-    // The foreign key is a plain value. Drop a callback on that key so a
-    // child filter cannot replace the owner scope.
-    const filterQueries = params.filterQueries ? { ...params.filterQueries } : undefined
-    if (filterQueries) delete filterQueries[this.foreignKey]
+    return this.inner.list(this.scopedParams(params))
+  }
 
-    const next: ListParams = {
-      ...params,
-      filters: { ...params.filters, [this.foreignKey]: this.ownerId },
-    }
-    if (filterQueries && Object.keys(filterQueries).length > 0) next.filterQueries = filterQueries
-    else delete next.filterQueries
-
-    return this.inner.list(next)
+  /**
+   * Same owner scope as `list`. One count when the inner source has
+   * `count`; otherwise the total from a one-row page.
+   */
+  async count(params: ListParams): Promise<number> {
+    const next = this.scopedParams(params)
+    if (this.inner.count) return this.inner.count(next)
+    const page = await this.inner.list({ ...next, page: 1, perPage: 1 })
+    return page.total
   }
 
   async find(id: string | number): Promise<T | null> {
@@ -90,6 +89,21 @@ export class ScopedSource<T, TQuery = unknown> implements DataSource<T, TQuery> 
 
   get requiresFilterQuery(): boolean | undefined {
     return this.inner.requiresFilterQuery
+  }
+
+  private scopedParams(params: ListParams): ListParams {
+    // The foreign key is a plain value. Drop a callback on that key so a
+    // child filter cannot replace the owner scope.
+    const filterQueries = params.filterQueries ? { ...params.filterQueries } : undefined
+    if (filterQueries) delete filterQueries[this.foreignKey]
+
+    const next: ListParams = {
+      ...params,
+      filters: { ...params.filters, [this.foreignKey]: this.ownerId },
+    }
+    if (filterQueries && Object.keys(filterQueries).length > 0) next.filterQueries = filterQueries
+    else delete next.filterQueries
+    return next
   }
 
   private withOwner(input: Record<string, unknown>): Record<string, unknown> {

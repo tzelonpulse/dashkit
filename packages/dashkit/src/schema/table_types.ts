@@ -211,6 +211,11 @@ export interface TableSchema {
     actions: ActionSpec[]
     /** Actions operating on the row selection */
     bulkActions: ActionSpec[]
+    /**
+     * Actions with no row, rendered in the table toolbar. Omitted when
+     * empty. Attach is the many-to-many header action.
+     */
+    headerActions?: ActionSpec[]
     filters: FilterSpec[]
     /**
      * Present only when `pagination.total === 0`. Omitted when rows exist,

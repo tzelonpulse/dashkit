@@ -8,6 +8,8 @@ export type {
   DataSource,
   FilterValue,
   ListParams,
+  ManyToManyCapability,
+  ManyToManyOptions,
   Page,
   QueryOf,
   RelationLookupOptions,
@@ -59,6 +61,7 @@ export type {
   ActionContext,
   ActionHandler,
   ActionResult,
+  RelationActionTarget,
   ConfirmSpec,
   Notifier,
   ToastSpec,
@@ -116,6 +119,8 @@ export type {
 export { buildFilterIndicators, indicator, Indicator } from './filter_indicators.ts'
 export type { IndicatorResult } from './filter_indicators.ts'
 export { relation, RelationDef } from './relations.ts'
+export type { BelongsToManyOptions } from './relations.ts'
+export { PivotScopedSource } from './data_source/pivot_scoped_source.ts'
 export { ScopedSource } from './data_source/scoped_source.ts'
 export { buildRelations } from './schema/relation_builder.ts'
 export type { BuildRelationsOptions } from './schema/relation_builder.ts'

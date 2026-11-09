@@ -175,4 +175,36 @@ test.group('ScopedSource', () => {
     assert.deepEqual(scoped.reservedFilterKeys, ['q'])
     assert.isNull(await scoped.optionLabels('authorId', ['1']))
   })
+
+  test('count keeps the owner foreign key when the inner source can count', async ({ assert }) => {
+    const seen: ListParams[] = []
+    const inner: DataSource<Row> = {
+      async list(params) {
+        return { rows: [], total: 0, page: params.page, perPage: params.perPage }
+      },
+      async find() {
+        return null
+      },
+      async create(input) {
+        return { id: 1, postId: input.postId as number, body: '' }
+      },
+      async update(id) {
+        return { id: Number(id), postId: 7, body: '' }
+      },
+      async delete() {},
+      async count(params) {
+        seen.push(params)
+        return 3
+      },
+    }
+
+    const total = await new ScopedSource(inner, 'postId', 7).count({
+      page: 1,
+      perPage: 1,
+      filters: { status: 'pending' },
+    })
+
+    assert.equal(total, 3)
+    assert.deepEqual(seen[0]?.filters, { status: 'pending', postId: 7 })
+  })
 })

@@ -1,6 +1,7 @@
-import { belongsTo, column } from '@adonisjs/lucid/orm'
-import type { BelongsTo } from '@adonisjs/lucid/types/relations'
+import { belongsTo, column, manyToMany } from '@adonisjs/lucid/orm'
+import type { BelongsTo, ManyToMany } from '@adonisjs/lucid/types/relations'
 import { PostSchema } from '#database/schema'
+import Tag from '#models/tag'
 import User from '#models/user'
 
 /**
@@ -34,4 +35,16 @@ export default class Post extends PostSchema {
 
   @belongsTo(() => User, { foreignKey: 'authorId' })
   declare author: BelongsTo<typeof User>
+
+  /**
+   * `tags` is the JSON checkbox column. This relation is the posts ↔ tags
+   * pivot, so it cannot reuse that name.
+   */
+  @manyToMany(() => Tag, {
+    pivotTable: 'post_tags',
+    pivotForeignKey: 'post_id',
+    pivotRelatedForeignKey: 'tag_id',
+    pivotColumns: ['order'],
+  })
+  declare relatedTags: ManyToMany<typeof Tag>
 }

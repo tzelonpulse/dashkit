@@ -127,6 +127,39 @@ function SortableHeader({ table, column }: { table: TableSchema; column: TableCo
   )
 }
 
+function toolbarVisible(headerCount: number, showNew: boolean): boolean {
+  return headerCount > 0 || showNew
+}
+
+/** Attach, and New on an embedded table. Both sit at the end of the filter row. */
+function RelationToolbar({ table, embedded }: { table: TableSchema; embedded: boolean }) {
+  const headers = table.meta.headerActions ?? []
+  const showNew = embedded && table.meta.abilities.create
+  if (!toolbarVisible(headers.length, showNew)) return null
+  return (
+    <div className="ml-auto flex items-center gap-2">
+      {headers.map((action) => (
+        <ActionButton
+          key={action.name}
+          action={action}
+          context="table"
+          onRefresh={() => refetchTable(table)}
+        />
+      ))}
+      <NewRecordButton table={table} show={showNew} />
+    </div>
+  )
+}
+
+function NewRecordButton({ table, show }: { table: TableSchema; show: boolean }) {
+  if (!show) return null
+  return (
+    <Button asChild>
+      <Link href={table.meta.urls.create}>New</Link>
+    </Button>
+  )
+}
+
 /**
  * The one table renderer. The index page uses it full-size; a relation
  * manager embeds it (`embedded`) under the owner form.
@@ -199,11 +232,7 @@ export function ResourceTable({
             className="max-w-xs"
           />
           <FilterControls table={table} onApply={onApply} />
-          {embedded && table.meta.abilities.create && (
-            <Button asChild className="ml-auto">
-              <Link href={table.meta.urls.create}>New</Link>
-            </Button>
-          )}
+          <RelationToolbar table={table} embedded={embedded} />
         </div>
         <ActiveFilterChips table={table} onApply={onApply} />
       </div>

@@ -65,7 +65,7 @@ Zones, first match wins. `requireAllFiles` is on. The diagram and the full impor
 3. `client_ui` — `client/ui/**`, `client/lib/**`. Nothing else.
 4. `client` — the rest of `client/**`. `client_ui` and `shared`, plus type-only `contracts`.
 5. `contracts` — `schema/types.ts`, `schema/*_types.ts`, `schema/hints.ts`, `data_source/types.ts`. `shared`, for the column format types `table_types` re-exports.
-6. `source_core` — `data_source/scoped_source.ts`. `contracts`.
+6. `source_core` — `data_source/scoped_source.ts`, `data_source/pivot_scoped_source.ts`. `contracts`.
 7. `adapters` — the rest of `data_source/**`. `contracts` and `source_core`. The only place that imports `@adonisjs/lucid`.
 8. `compile` — the rest of `schema/**`. `dsl`, `contracts`, `source_core`, `shared`.
 9. `http` — controllers, providers, services, uploads, `registry.ts`. `compile`, `dsl`, `contracts`, `source_core`, `shared`. Not `adapters`.

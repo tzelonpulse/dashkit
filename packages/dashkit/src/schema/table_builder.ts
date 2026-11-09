@@ -14,7 +14,7 @@ import { resolveEmptyState } from './empty_state.ts'
 import type { FilterIndicator, TableColumn, TableRow, TableSchema } from './table_types.ts'
 import type { ActionSpec } from './types.ts'
 
-export interface BuildTableOptions {
+export interface BuildTableOptions<T = any> {
   page: number
   perPage: number
   sort?: { key: string; dir: 'asc' | 'desc' } | null
@@ -42,11 +42,21 @@ export interface BuildTableOptions {
   readOnly?: boolean
   /** Embedded on an owner page — the client visits this URL with namespaced query */
   embed?: { url: string; query: string; relation: string }
+  /** POST target for actions. Defaults to the resource. Relation actions use the owner route. */
+  actionBase?: string
+  /** Replaces `resource.actions()`. A many-to-many manager passes its own actions. */
+  actionDefs?: ActionDef<T>[]
+  /** Columns appended after the resource table (pivot attributes). */
+  extraColumns?: ColumnDef[]
+  /** Values merged onto each serialized row (pivot attributes from `$extras`). */
+  extraValues?: (row: T) => Record<string, unknown>
+  /** When false, the New button stays off. Many-to-many has no nested create. */
+  allowCreate?: boolean
 }
 
 export async function buildTable<T>(
   resource: ResourceDefinition<T>,
-  options: BuildTableOptions
+  options: BuildTableOptions<T>
 ): Promise<TableSchema> {
   const { page, perPage, search, prefix } = options
   const can: CanFn = options.can ?? (() => true)
@@ -55,9 +65,10 @@ export async function buildTable<T>(
     (async (ability, record) => ({ allowed: Boolean(await can(ability, record)) }))
 
   const omit = new Set(options.omitKeys ?? [])
-  const columns: TableColumn[] = (resource.table?.() ?? [])
-    .filter((def) => !omit.has(def.key))
-    .map((def) => toTableColumn(def))
+  const columns: TableColumn[] = [
+    ...(resource.table?.() ?? []).filter((def) => !omit.has(def.key)),
+    ...(options.extraColumns ?? []),
+  ].map((def) => toTableColumn(def))
 
   // Image URL rewrite is per column, not per cell. Relation tables call
   // this same builder, so they pick the list up with no extra path.
@@ -87,6 +98,7 @@ export async function buildTable<T>(
   )
 
   const base = `${trimTrailingSlash(prefix)}/${resource.name}`
+  const actionBase = options.actionBase ?? base
   const echoedSearch = search ?? null
   const result = await (options.source ?? resource.source).list({
     page,
@@ -103,28 +115,15 @@ export async function buildTable<T>(
   // `formUrl`. fill(), option loaders, and hints run when the modal opens,
   // not here. A disabled row stays a name in `disabledActions`; the client
   // renders that button from the bare spec, without `formUrl`.
-  const actions: ActionSpec[] = []
-  const bulkActions: ActionSpec[] = []
-  const rowActionDefs: ActionDef<T>[] = []
-  if (!options.readOnly) {
-    for (const def of resource.actions?.() ?? []) {
-      // Bulk modal forms are out of scope (issue #13).
-      if (def.isBulk && def.formDefs) continue
-      const spec = await buildActionSpec(def, base, trimTrailingSlash(prefix), { resource })
-      if (def.isBulk) bulkActions.push({ ...spec, bulk: true })
-      else if (def.formDefs) {
-        actions.push({
-          ...spec,
-          form: 'lazy',
-          formUrl: `${base}/actions/${def.name}/form`,
-        })
-        rowActionDefs.push(def)
-      } else {
-        actions.push(spec)
-        rowActionDefs.push(def)
-      }
-    }
-  }
+  const actionDefs = options.actionDefs ?? resource.actions?.() ?? []
+  const collected = options.readOnly
+    ? { actions: [], bulkActions: [], headerActions: [], rowActionDefs: [] }
+    : await collectActions(actionDefs, actionBase, trimTrailingSlash(prefix), resource, {
+        http: options.http,
+        can,
+        access,
+      })
+  const { actions, bulkActions, headerActions, rowActionDefs } = collected
 
   const accessContext: ActionAccessContext = {
     http: options.http,
@@ -140,7 +139,8 @@ export async function buildTable<T>(
         accessContext,
         options.readOnly === true,
         imageKeys,
-        prefix
+        prefix,
+        options.extraValues
       )
     )
   )
@@ -163,12 +163,13 @@ export async function buildTable<T>(
       idKey: resource.idKey,
       urls,
       abilities: {
-        create: options.readOnly ? false : await can('create'),
+        create: options.readOnly || options.allowCreate === false ? false : await can('create'),
         update: !options.readOnly,
         delete: !options.readOnly,
       },
       actions,
       bulkActions,
+      ...(headerActions.length > 0 ? { headerActions } : {}),
       filters: filterDefs.map((def) =>
         toFilterSpec(def, {
           optionsUrl: `${base}/filter-rel/${def.key}`,
@@ -190,6 +191,80 @@ function emptyStateMeta<T>(
 ) {
   const emptyState = resolveEmptyState(resource, total, search, indicators)
   return emptyState ? { emptyState } : {}
+}
+
+interface CollectedActions<T> {
+  actions: ActionSpec[]
+  bulkActions: ActionSpec[]
+  headerActions: ActionSpec[]
+  rowActionDefs: ActionDef<T>[]
+}
+
+async function collectActions<T>(
+  defs: ActionDef<T>[],
+  actionBase: string,
+  prefix: string,
+  resource: ResourceDefinition<T>,
+  access: ActionAccessContext
+): Promise<CollectedActions<T>> {
+  const collected: CollectedActions<T> = {
+    actions: [],
+    bulkActions: [],
+    headerActions: [],
+    rowActionDefs: [],
+  }
+  for (const def of defs) {
+    await placeAction(def, collected, actionBase, prefix, resource, access)
+  }
+  return collected
+}
+
+async function placeAction<T>(
+  def: ActionDef<T>,
+  collected: CollectedActions<T>,
+  actionBase: string,
+  prefix: string,
+  resource: ResourceDefinition<T>,
+  access: ActionAccessContext
+) {
+  if (def.isBulk && def.formDefs) return
+  const spec = await buildActionSpec(def, actionBase, prefix, { resource })
+  if (def.isHeader) {
+    await placeHeader(def, spec, collected, actionBase, access)
+    return
+  }
+  placeRow(def, spec, collected, actionBase)
+}
+
+async function placeHeader<T>(
+  def: ActionDef<T>,
+  spec: ActionSpec,
+  collected: CollectedActions<T>,
+  actionBase: string,
+  access: ActionAccessContext
+) {
+  const decision = await resolveActionAccess(def, null, access)
+  if (decision.state !== 'allowed') return
+  collected.headerActions.push(lazySpec(def, spec, actionBase))
+}
+
+function placeRow<T>(
+  def: ActionDef<T>,
+  spec: ActionSpec,
+  collected: CollectedActions<T>,
+  actionBase: string
+) {
+  if (def.isBulk) {
+    collected.bulkActions.push({ ...spec, bulk: true })
+    return
+  }
+  collected.actions.push(lazySpec(def, spec, actionBase))
+  collected.rowActionDefs.push(def)
+}
+
+function lazySpec<T>(def: ActionDef<T>, spec: ActionSpec, actionBase: string): ActionSpec {
+  if (!def.formDefs) return spec
+  return { ...spec, form: 'lazy', formUrl: `${actionBase}/actions/${def.name}/form` }
 }
 
 function toTableColumn(def: ColumnDef): TableColumn {
@@ -249,10 +324,15 @@ async function buildRow<T>(
   access: ActionAccessContext,
   readOnly: boolean,
   imageKeys: string[],
-  prefix: string
+  prefix: string,
+  extraValues?: (row: T) => Record<string, unknown>
 ): Promise<TableRow> {
   const id = (row as Record<string, unknown>)[resource.idKey] as string | number
-  const values = rewriteImageValues(resource.serialize(row), imageKeys, prefix)
+  const values = rewriteImageValues(
+    { ...resource.serialize(row), ...extraValues?.(row) },
+    imageKeys,
+    prefix
+  )
 
   if (readOnly) {
     return {

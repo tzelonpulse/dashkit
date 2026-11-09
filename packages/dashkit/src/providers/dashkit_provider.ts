@@ -16,6 +16,9 @@ import {
   handleUploadPreview,
 } from '../controllers/handlers.ts'
 import {
+  handleAttachOptions,
+  handleRelationAction,
+  handleRelationActionForm,
   handleRelationCreate,
   handleRelationDestroy,
   handleRelationEdit,
@@ -105,7 +108,17 @@ export default class DashkitProvider {
         )
         this.post('/:resource', (ctx) => handleStore(ctx, registry, uploads)).as('dashkit.store')
 
-        // Relation managers. Static "relations" + "create" register before :childId.
+        // Relation managers. Static "relations", "attach-options", "actions",
+        // and "create" register before :childId.
+        this.get('/:resource/:id/relations/:name/attach-options', (ctx) =>
+          handleAttachOptions(ctx, registry)
+        ).as('dashkit.relationAttachOptions')
+        this.get('/:resource/:id/relations/:name/actions/:action/form', (ctx) =>
+          handleRelationActionForm(ctx, registry)
+        ).as('dashkit.relationActionForm')
+        this.post('/:resource/:id/relations/:name/actions/:action', (ctx) =>
+          handleRelationAction(ctx, registry)
+        ).as('dashkit.relationAction')
         this.get('/:resource/:id/relations/:name/create', (ctx) =>
           handleRelationCreate(ctx, registry)
         ).as('dashkit.relationCreate')

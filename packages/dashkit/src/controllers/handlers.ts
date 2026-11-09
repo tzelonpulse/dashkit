@@ -12,14 +12,8 @@ import {
 import type { ResourceDefinition } from '../define_resource.ts'
 // Type-only side effect: applies the HttpRequest.validateUsing augmentation
 import type {} from '@adonisjs/core/providers/vinejs_provider'
-import {
-  cancelAction,
-  isActionCancelled,
-  type ActionContext,
-  type ActionDef,
-  type ActionResult,
-  type ToastSpec,
-} from '../actions.ts'
+import type { ActionDef } from '../actions.ts'
+import { runPreparedAction } from './action_runner.ts'
 import { resolveActionAccess, type ActionAccessContext } from '../schema/action_access.ts'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildActionForm, buildForm } from '../schema/builder.ts'
@@ -203,78 +197,18 @@ export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) 
     flashError(ctx, prepared.message)
     return ctx.response.redirect().back()
   }
-  const { record, records, skipped } = prepared
-
-  // Vine throws on failure. The session middleware flashes the errors
-  // and redirects back. Do not catch that exception.
-  const data = definition.validatorRef
-    ? ((await ctx.request.validateUsing(definition.validatorRef as any)) as Record<
-        string,
-        unknown
-      >)
-    : {}
-
-  let collectedToast: ToastSpec | undefined
-  const notify = {
-    success: (message: string) => (collectedToast = { type: 'success', message }),
-    info: (message: string) => (collectedToast = { type: 'info', message }),
-    error: (message: string) => (collectedToast = { type: 'error', message }),
-  }
 
   const indexUrl = `${trimSlash(registry.prefix)}/${resource.name}`
-  const actionContext: ActionContext<any> = {
-    record,
-    records,
-    data,
+  return runPreparedAction(ctx, definition, prepared, {
     source: resource.source,
-    notify,
-    http: ctx,
-    skipped,
+    indexUrl,
     resource: {
       name: resource.name,
       labels: resourceLabels(resource),
       idKey: resource.idKey,
       indexUrl,
     },
-    cancel: cancelAction,
-  }
-
-  let result: ActionResult
-  try {
-    result = await runHandler(definition, actionContext)
-  } catch (error) {
-    if (!isActionCancelled(error)) throw error
-    flashError(ctx, error.message)
-    return ctx.response.redirect().back()
-  }
-
-  const toast = result.toast ?? collectedToast ?? successToast(definition, actionContext)
-  if (toast?.type === 'error') flashError(ctx, toast.message)
-  else if (toast) flashSuccess(ctx, toast.message)
-
-  // Opt-in: a record-page run leaves the page that showed the record.
-  // A table post still returns to the page that posted.
-  if (definition.redirectsToIndexFromRecord && ctx.request.input('context') !== 'table') {
-    return ctx.response.redirect().toPath(indexUrl)
-  }
-  return ctx.response.redirect().back()
-}
-
-/**
- * Hooks wrap every action, once around the handler. Bulk delete therefore
- * runs them once around the whole set. `after` does not run when `before`
- * cancels or throws, or when the handler throws.
- */
-async function runHandler(
-  definition: ActionDef<any>,
-  actionContext: ActionContext<any>
-): Promise<ActionResult> {
-  const handler = definition.handler
-  if (!handler) return {}
-  if (definition.beforeHook) await definition.beforeHook(actionContext)
-  const result = (await handler(actionContext)) ?? {}
-  if (definition.afterHook) await definition.afterHook(actionContext)
-  return result
+  })
 }
 
 /**
@@ -312,23 +246,6 @@ export async function handleActionForm(ctx: HttpContext, registry: DashkitRegist
 
 function trimSlash(prefix: string): string {
   return prefix.endsWith('/') ? prefix.slice(0, -1) : prefix
-}
-
-/** Prebuilt success copy, or a `.successNotification()` that replaces it. */
-function successToast(definition: ActionDef<any>, ctx: ActionContext): ToastSpec | undefined {
-  const message = successMessage(definition, ctx)
-  return message === undefined ? undefined : { type: 'success', message }
-}
-
-function successMessage(definition: ActionDef<any>, ctx: ActionContext): string | undefined {
-  if (definition.successText !== undefined) {
-    return typeof definition.successText === 'function'
-      ? definition.successText(ctx)
-      : definition.successText
-  }
-  if (!definition.defaultSuccess) return undefined
-  const deleted = ctx.records ? ctx.records.length : ctx.record ? 1 : 0
-  return definition.defaultSuccess(ctx.resource.labels, { deleted, skipped: ctx.skipped })
 }
 
 /**
@@ -477,7 +394,7 @@ export async function handleShow(ctx: HttpContext, registry: DashkitRegistry) {
   })
 
   const ownerId = (record as Record<string, unknown>)[resource.idKey] as string | number
-  const relations = await ownerRelations(ctx, registry, resource, ownerId, 'view')
+  const relations = await ownerRelations(ctx, registry, resource, ownerId, 'view', record)
 
   return inertiaOf(ctx).render('dashkit/form', {
     schema,
@@ -533,7 +450,7 @@ export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {
   })
 
   const ownerId = (record as Record<string, unknown>)[resource.idKey] as string | number
-  const relations = await ownerRelations(ctx, registry, resource, ownerId, 'edit')
+  const relations = await ownerRelations(ctx, registry, resource, ownerId, 'edit', record)
 
   return inertiaOf(ctx).render('dashkit/form', {
     schema,

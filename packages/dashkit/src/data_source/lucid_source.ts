@@ -1,10 +1,13 @@
 import type { LucidModel, LucidRow, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
+import type { ManyToManyRelationContract } from '@adonisjs/lucid/types/relations'
 import { DateTime } from 'luxon'
 import {
   RELATION_OPTIONS_LIMIT,
   type DataSource,
   type FilterValue,
   type ListParams,
+  type ManyToManyCapability,
+  type ManyToManyOptions,
   type Page,
   type RelationLookupOptions,
   type RelationOption,
@@ -16,6 +19,17 @@ import {
  * another filter. Keys without a callback use `where` for scalars and
  * booleans, and `whereIn` for arrays.
  */
+function applySearch(
+  query: ModelQueryBuilderContract<LucidModel>,
+  search: string | undefined,
+  columns: readonly string[]
+) {
+  if (!search || columns.length === 0) return
+  query.where((builder) => {
+    for (const column of columns) builder.orWhereILike(column, `%${search}%`)
+  })
+}
+
 function applyFilters(
   query: ModelQueryBuilderContract<LucidModel>,
   filters: Record<string, unknown> | undefined,
@@ -91,39 +105,48 @@ export class LucidSource<M extends LucidModel>
   declare readonly query?: LucidQuery<M>
   readonly supportsLookupCallbacks = true
   readonly requiresFilterQuery = true
+  readonly searchColumns: readonly string[]
 
   constructor(
     private model: M,
     private config: LucidSourceConfig = {}
-  ) {}
+  ) {
+    this.searchColumns = config.searchable ?? []
+  }
 
   async list(params: ListParams): Promise<Page<InstanceType<M>>> {
-    const { page, perPage, sort, filters, search } = params
-    const query = this.model.query()
-
-    const searchable = this.config.searchable
-    if (search && searchable?.length) {
-      query.where((builder) => {
-        for (const column of searchable) {
-          builder.orWhereILike(column, `%${search}%`)
-        }
-      })
-    }
-
-    applyFilters(query, filters, params.filterQueries)
-
-    if (sort) {
-      query.orderBy(sort.key, sort.dir)
-    }
+    const { page, perPage, sort } = params
+    const query = this.prepare(params)
+    if (sort) query.orderBy(sort.key, sort.dir)
 
     const result = await query.paginate(page, perPage)
-
     return {
       rows: result.all() as InstanceType<M>[],
       total: result.total,
       page,
       perPage,
     }
+  }
+
+  /** Same search and filters as `list`, one `count('* as total')`. */
+  async count(params: ListParams): Promise<number> {
+    const [row] = await this.prepare(params).count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /**
+   * Many-to-many through `owner.related(name)`. Throws unless the model
+   * relation is `manyToMany` and every pivot field is a pivot column.
+   */
+  manyToMany(relation: string, options: ManyToManyOptions = {}): ManyToManyCapability<any> {
+    return new LucidManyToMany(this.model, relation, options)
+  }
+
+  private prepare(params: ListParams) {
+    const query = this.model.query()
+    applySearch(query, params.search, this.searchColumns)
+    applyFilters(query, params.filters, params.filterQueries)
+    return query
   }
 
   async find(id: string | number): Promise<InstanceType<M> | null> {
@@ -232,4 +255,189 @@ export class LucidSource<M extends LucidModel>
     }
     return relation
   }
+}
+
+function coerceIds(ids: string[]): Array<string | number> {
+  return ids.map((id) => (/^\d+$/.test(id) ? Number(id) : id))
+}
+
+function countTotal(rows: unknown): number {
+  const first = Array.isArray(rows) ? rows[0] : rows
+  if (!first || typeof first !== 'object') return 0
+  const record = first as { total?: unknown; $extras?: { total?: unknown } }
+  return Number(record.$extras?.total ?? record.total ?? 0)
+}
+
+/**
+ * One Lucid `manyToMany` relation. Every read goes through
+ * `owner.related(name)`, so pivot columns land in `$extras`. The count
+ * query touches only the pivot table.
+ */
+class LucidManyToMany<M extends LucidModel> implements ManyToManyCapability<any> {
+  private relation: ManyToManyRelationContract<M, LucidModel>
+  private recordTitle: string
+  private searchColumns: readonly string[]
+  private scope?: (query: any) => void
+
+  constructor(
+    private model: M,
+    private name: string,
+    options: ManyToManyOptions
+  ) {
+    this.relation = manyToManyRelation(model, name)
+    // Pivot table and foreign keys are assigned in the relation's own boot,
+    // which `related()` does lazily. Count and the unattached subquery read
+    // them directly, so boot here.
+    this.relation.boot()
+    const pivotColumns = options.pivotColumns ?? []
+    for (const key of pivotColumns) {
+      if (!this.relation.pivotColumns.includes(key)) {
+        throw new Error(
+          `LucidSource: pivot field "${key}" is not a pivot column on relation "${name}".`
+        )
+      }
+    }
+    if (!options.recordTitle) {
+      throw new Error(`LucidSource: manyToMany("${name}") requires recordTitle.`)
+    }
+    this.recordTitle = options.recordTitle
+    this.searchColumns =
+      options.searchColumns && options.searchColumns.length > 0
+        ? options.searchColumns
+        : [options.recordTitle]
+    this.scope = options.scope
+  }
+
+  async list(ownerId: string | number, params: ListParams): Promise<Page<any>> {
+    const owner = await this.model.find(ownerId)
+    if (!owner) return { rows: [], total: 0, page: params.page, perPage: params.perPage }
+
+    const query = manyClient(owner, this.name).query()
+    applySearch(query, params.search, this.searchColumns)
+    applyFilters(query, params.filters, params.filterQueries)
+    if (params.sort) query.orderBy(params.sort.key, params.sort.dir)
+
+    const result = await query.paginate(params.page, params.perPage)
+    return { rows: result.all(), total: result.total, page: params.page, perPage: params.perPage }
+  }
+
+  async count(ownerId: string | number): Promise<number> {
+    const rows = await this.model
+      .query()
+      .client.query()
+      .from(this.relation.pivotTable)
+      .where(this.relation.pivotForeignKey, ownerId)
+      .count('* as total')
+    return countTotal(rows)
+  }
+
+  async attached(ownerId: string | number, ids: string[]): Promise<Set<string>> {
+    const found = new Set<string>()
+    if (ids.length === 0) return found
+    const rows = await this.model
+      .query()
+      .client.query()
+      .from(this.relation.pivotTable)
+      .where(this.relation.pivotForeignKey, ownerId)
+      .whereIn(this.relation.pivotRelatedForeignKey, coerceIds(ids))
+      .select(this.relation.pivotRelatedForeignKey)
+    for (const row of rows) {
+      const value = (row as Record<string, unknown>)[this.relation.pivotRelatedForeignKey]
+      if (value !== undefined && value !== null) found.add(String(value))
+    }
+    return found
+  }
+
+  async present(_ownerId: string | number, ids: string[]): Promise<Set<string>> {
+    const found = new Set<string>()
+    if (ids.length === 0) return found
+    const related = this.relation.relatedModel()
+    const query = related.query().whereIn(related.primaryKey, coerceIds(ids))
+    if (this.scope) this.scope(query)
+    const rows = await query.select(related.primaryKey)
+    for (const row of rows) {
+      const id = row.$primaryKeyValue
+      if (id !== null && id !== undefined) found.add(String(id))
+    }
+    return found
+  }
+
+  async options(
+    ownerId: string | number,
+    q: string,
+    opts?: RelationLookupOptions
+  ): Promise<RelationOption[]> {
+    const related = this.relation.relatedModel()
+    const subquery = this.model
+      .query()
+      .client.query()
+      .from(this.relation.pivotTable)
+      .select(this.relation.pivotRelatedForeignKey)
+      .where(this.relation.pivotForeignKey, ownerId)
+
+    const builder = related.query().whereNotIn(related.primaryKey, subquery)
+    if (this.scope) this.scope(builder)
+    if (opts?.scope) opts.scope(builder)
+    if (q) builder.whereILike(this.recordTitle, `%${q}%`)
+    const rows = await builder
+      .orderBy(this.recordTitle, 'asc')
+      .limit(opts?.limit ?? RELATION_OPTIONS_LIMIT)
+
+    return rows.map((row) => ({
+      value: row.$primaryKeyValue,
+      label: String(
+        (row as unknown as Record<string, unknown>)[this.recordTitle] ?? row.$primaryKeyValue ?? ''
+      ),
+    }))
+  }
+
+  async attach(
+    ownerId: string | number,
+    rows: Array<{ id: string; pivot?: Record<string, unknown> }>
+  ): Promise<void> {
+    if (rows.length === 0) return
+    const owner = await this.model.findOrFail(ownerId)
+    // Null prototype: the keys are caller-supplied ids, so a key of
+    // "__proto__" must not hit Object.prototype.
+    const payload = Object.create(null) as Record<string, Record<string, unknown>>
+    for (const row of rows) payload[String(row.id)] = row.pivot ?? {}
+    await manyClient(owner, this.name).attach(payload)
+  }
+
+  async detach(ownerId: string | number, ids: string[]): Promise<void> {
+    if (ids.length === 0) return
+    const owner = await this.model.findOrFail(ownerId)
+    await manyClient(owner, this.name).detach(coerceIds(ids))
+  }
+
+  async findMany(ownerId: string | number, ids: string[]): Promise<any[]> {
+    if (ids.length === 0) return []
+    const owner = await this.model.find(ownerId)
+    if (!owner) return []
+    const related = this.relation.relatedModel()
+    return manyClient(owner, this.name).query().whereIn(related.primaryKey, coerceIds(ids))
+  }
+}
+
+/** `related()` is generic on the model's relation names. The name is checked at runtime. */
+function manyClient(owner: LucidRow, name: string) {
+  return (owner as unknown as { related(relation: string): { query(): any; attach(ids: any): Promise<void>; detach(ids: any): Promise<void> } }).related(name)
+}
+
+function manyToManyRelation<M extends LucidModel>(
+  model: M,
+  name: string
+): ManyToManyRelationContract<M, LucidModel> {
+  let relation: { type?: string }
+  try {
+    relation = model.$getRelation(name)
+  } catch {
+    throw new Error(`LucidSource: model ${model.name} has no relation "${name}".`)
+  }
+  if (relation.type !== 'manyToMany') {
+    throw new Error(
+      `LucidSource: relation "${name}" on ${model.name} is ${relation.type ?? 'unknown'}, not manyToMany.`
+    )
+  }
+  return relation as ManyToManyRelationContract<M, LucidModel>
 }

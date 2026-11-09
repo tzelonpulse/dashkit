@@ -56,6 +56,15 @@ interface ActionContext<T> {
   notify: { success(m); info(m); error(m) }  // → toast instruction to the client
   http: HttpContext         // full Adonis context (auth, request, …)
   skipped: number           // bulk records the ability check skipped; 0 for a record action
+  owner?: unknown           // set for relation-scoped attach and detach
+  relation?: {              // set for actions.attach/detach/bulkDetach
+    name: string
+    pivotKeys: string[]
+    attached(ids: string[]): Promise<Set<string>>
+    present(ids: string[]): Promise<Set<string>>   // unknown or outside attachQuery are absent
+    attach(rows: Array<{ id: string; pivot?: Record<string, unknown> }>): Promise<void>
+    detach(ids: string[]): Promise<void>
+  }
   resource: {
     name: string
     labels: { singular: string; plural: string }  // "Post" / "posts"
@@ -77,6 +86,8 @@ interface ActionContext<T> {
 `POST :prefix/:resource/actions/:name` is an Inertia endpoint. The body is `{ recordId?, recordIds?, context?, ...formFields }`. `context` is `'record' | 'table'`. It chooses the redirect only, never authorization.
 
 The server authorizes the record first, then Vine validates. A validation failure is Adonis's own handling: the session middleware flashes the field errors and redirects back. An Inertia form that posted with `errorBag: action.<name>` reads that bag from `form.errors`. Unknown keys are stripped, so `recordId` never leaks into `data`.
+
+`actions.attach()`, `actions.detach()`, and `actions.bulkDetach()` are prebuilt the same way as delete: a locked handler, `.before()` / `.after()`, and `.run()` throws. They post to `POST :prefix/:resource/:id/relations/:name/actions/:action`, not to the related resource's own action route. Attach's modal is the lazy form (`GET …/actions/attach/form`). The select is single; the body is `recordIds[]` (a single id is wrapped before Vine). Copy: confirm `Detach tag?`, toasts `Tag attached`, `1 tag detached`, `2 tags detached`, `1 tag attached, 1 skipped`. A denied attach or detach flashes the policy message and writes nothing. Bulk detach skips denied rows. An unknown id or an id outside `.attachQuery()` is a 422.
 
 | Outcome | Response |
 |---|---|

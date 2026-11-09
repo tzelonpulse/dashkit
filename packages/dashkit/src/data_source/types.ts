@@ -70,6 +70,45 @@ export interface RelationLookupOptions {
  */
 export type QueryOf<S> = S extends DataSource<any, infer Q> ? Q : never
 
+/**
+ * Owner-side many-to-many. The pivot lives on the owner model's relation,
+ * not on a foreign key of the related row. `list` returns related rows
+ * with pivot attributes in `$extras` (`pivot_<column>`). `count` is one
+ * query on the pivot table. `options` is unattached rows only, via
+ * `whereNotIn` against a pivot subquery. `present` is the submit-time
+ * existence check (one `whereIn`, honoring `scope`). `findMany` loads the
+ * attached rows for a bulk detach in one `whereIn`.
+ */
+export interface ManyToManyCapability<R> {
+  list(ownerId: string | number, params: ListParams): Promise<Page<R>>
+  count(ownerId: string | number): Promise<number>
+  attached(ownerId: string | number, ids: string[]): Promise<Set<string>>
+  present(ownerId: string | number, ids: string[]): Promise<Set<string>>
+  options(
+    ownerId: string | number,
+    query: string,
+    opts?: RelationLookupOptions
+  ): Promise<RelationOption[]>
+  attach(
+    ownerId: string | number,
+    rows: Array<{ id: string; pivot?: Record<string, unknown> }>
+  ): Promise<void>
+  detach(ownerId: string | number, ids: string[]): Promise<void>
+  findMany(ownerId: string | number, ids: string[]): Promise<R[]>
+}
+
+/** Passed to `DataSource.manyToMany`. Lucid validates these at boot and at the request. */
+export interface ManyToManyOptions {
+  /** Pivot attribute names. Each one must be a Lucid `pivotColumns` entry. */
+  pivotColumns?: readonly string[]
+  /** Label column for the attach select and the option order. */
+  recordTitle?: string
+  /** Columns the embedded table search covers. Defaults to `recordTitle`. */
+  searchColumns?: readonly string[]
+  /** Limits which related rows can be attached. Applied to options and `present`. */
+  scope?: (query: any) => void
+}
+
 export interface DataSource<T = Record<string, unknown>, TQuery = unknown> {
   /**
    * Type carrier for `QueryOf`. Not set and not read at runtime. LucidSource
@@ -129,4 +168,20 @@ export interface DataSource<T = Record<string, unknown>, TQuery = unknown> {
    * `defineResource` reads the flag. It does not check the source's class.
    */
   requiresFilterQuery?: boolean
+  /**
+   * Columns free-text search covers. LucidSource sets this from its config.
+   * A many-to-many list uses the related source's columns.
+   */
+  searchColumns?: readonly string[]
+  /**
+   * One count for the same constraints as `list`, without the page of rows.
+   * Lucid runs `count('* as total')`. Absent sources fall back to `list`.
+   */
+  count?(params: ListParams): Promise<number>
+  /**
+   * Many-to-many on this source, keyed by the owner model's relation name.
+   * Sources that cannot do it omit the method, or throw a clear error.
+   * ApiSource throws: it is HasMany-only.
+   */
+  manyToMany?(relation: string, options?: ManyToManyOptions): ManyToManyCapability<any>
 }

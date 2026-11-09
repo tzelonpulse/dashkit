@@ -34,6 +34,21 @@ export interface Notifier {
   error(message: string): void
 }
 
+/**
+ * The many-to-many the action is running against. Present for
+ * `actions.attach()`, `actions.detach()`, and `actions.bulkDetach()`.
+ * `present` is the unattached-only re-check (unknown ids and rows outside
+ * `attachQuery` are absent). `attached` is the skip set.
+ */
+export interface RelationActionTarget {
+  name: string
+  pivotKeys: string[]
+  attached(ids: string[]): Promise<Set<string>>
+  present(ids: string[]): Promise<Set<string>>
+  attach(rows: Array<{ id: string; pivot?: Record<string, unknown> }>): Promise<void>
+  detach(ids: string[]): Promise<void>
+}
+
 export interface ActionContext<T = Record<string, unknown>> {
   /** null for header/bulk actions */
   record: T | null
@@ -44,6 +59,10 @@ export interface ActionContext<T = Record<string, unknown>> {
   source: DataSource<T>
   notify: Notifier
   http: HttpContext
+  /** The owner record, set for relation-scoped attach and detach. */
+  owner?: unknown
+  /** Set when the action runs on a many-to-many manager. */
+  relation?: RelationActionTarget
   /**
    * Records the bulk authorization check skipped. 0 for a record action.
    * Set before the handler runs, so a toast can mention it.
@@ -103,6 +122,8 @@ export class ActionDef<T = any> {
   visibleFn?: VisibleFn<T>
   hiddenFn?: VisibleFn<T>
   isBulk = false
+  /** Header action: no row. `actions.attach()` sets this. */
+  isHeader = false
   /** Denied record actions render disabled, with the policy message as the tooltip. */
   tooltipOnDenial = false
   /** Set by a prebuilt factory. `.run()` throws so the built-in handler stays. */

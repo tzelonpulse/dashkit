@@ -117,7 +117,7 @@ relations: () => [relation.hasMany('comments', 'postId').label('Comments')],
 
 On the owner's edit and view pages the server compiles that into a tab plus a `TableSchema` — the same table the child already has, scoped so every list/create/update/delete forces `postId` to this owner. A submitted foreign key that points somewhere else is overwritten. A child that belongs to a different owner is a 404 on the nested routes. The foreign key field is omitted from the nested form and from the embedded table.
 
-The view page is read-only: each embedded row's `view` follows the child policy, and `update`, `delete`, and row actions are forced off, so there is no Edit, no row action, and no New button. The edit page follows the child resource's policy per row (its actions, filters, and `authorize` hook). A child the user cannot `viewAny` is left out of the tab strip.
+The view page is read-only: each embedded row's `view` follows the child policy, and `update`, `delete`, and row actions are forced off, so there is no Edit, no row action, and no New button. The edit page follows the child resource's policy per row (its actions, filters, and `authorize` hook). A child the user cannot `viewAny` is left out of the tab strip. Tab badges use `DataSource.count()` (one query per relation) and fall back to `list` when a source has no `count`. There is no `meta.count`.
 
 Table state is namespaced so it doesn't collide with the owner form's reactive query string: `?relation=comments&rel[q]=&rel[page]=&rel[filter][status]=`.
 
@@ -127,7 +127,39 @@ Table state is namespaced so it doesn't collide with the owner form's reactive q
 | create | `GET/POST /admin/posts/:id/relations/comments` |
 | view / edit | `GET /admin/posts/:id/relations/comments/:childId` (+ `/edit`, `PUT`, `DELETE`) |
 
-Saving a child redirects back to the owner. Belongs-to stays a `relation-select`. A short list of values stays a repeater. Attach/detach and pivot attributes are not part of this.
+Saving a child redirects back to the owner. Belongs-to stays a `relation-select`. A short list of values stays a repeater.
+
+### BelongsToMany
+
+```ts
+relations: () => [
+  relation.hasMany('comments', 'postId').label('Comments'),
+  relation
+    .belongsToMany('tags', {
+      resource: 'tags',
+      recordTitle: 'name',
+      pivot: [field.number('order')],
+    })
+    .attachQuery((query) => query.where('active', true))
+    .actions(() => [actions.attach(), actions.detach(), actions.bulkDetach()]),
+],
+```
+
+The first argument is the Lucid relation name on the owner. `resource` is the registered related resource, whose table columns and `viewAny` are reused. `recordTitle` labels the attach select. `pivot` is field definitions: the same fields are the attach form inputs and extra table columns. Relations are keyed by `def.name` (the resource name for HasMany, the Lucid name for BelongsToMany), so two managers can point at one resource.
+
+`manyToMany()` lives on the owner's source. Lucid implements it with `owner.related(name)` (`attach`, `detach`, pivot columns in `$extras`). At boot, `defineResource` checks that the model relation is `manyToMany`, that every pivot field is a `pivotColumns` entry, and that the source implements `manyToMany()`. ApiSource throws: it is HasMany-only. A thin `PivotScopedSource` feeds `buildTable`. Its `create`, `update`, and `delete` throw, so the related record is never removed by detach.
+
+The table is on the view page and the edit page. Attach, detach, and bulk detach render only on edit. The related resource's own delete, bulk delete, and other actions do not render here. View and Edit links go to the related resource's own pages. There is no nested create.
+
+Attach is a header modal. The select reads `GET …/relations/:name/attach-options`, which is unattached rows only (`whereNotIn` against a pivot subquery, ordered by `recordTitle`, capped, `whereILike` when `q` is set). The select is single in this slice. The POST body is still `recordIds[]`. Submit checks again: an unknown id, or an id `attachQuery()` would hide, is a 422 and nothing is written. An id that is already attached is skipped (`1 tag attached, 1 skipped`). Pivot values are saved on attach and shown in the table. Editing them later is out of scope.
+
+```bash
+node ace make:dashkit:relation-manager Post tags name --attach
+# → app/admin/relations/posts_tags_relation.ts
+# refuses to overwrite an existing file (exit 1)
+```
+
+`--attach` adds the three actions. Without it, the file is the `belongsToMany` spec only.
 
 ## Scaffolding
 
