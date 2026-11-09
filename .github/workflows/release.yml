@@ -126,7 +126,26 @@ jobs:
           fi
           pnpm install --frozen-lockfile
 
+      - name: Check for an existing release tag
+        id: check
+        env:
+          DASHKIT_RELEASE_PUSH: '1'
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            REPO="$RUNNER_TEMP/dashkit-source"
+          else
+            REPO="$GITHUB_WORKSPACE"
+          fi
+          node "$GITHUB_WORKSPACE/scripts/build-release-tree.mjs" \
+            --repo "$REPO" \
+            --remote origin \
+            --source-sha "$(git -C "$REPO" rev-parse HEAD)" \
+            --check-only
+
       - name: Build the release tree
+        if: steps.check.outputs.skip != 'true'
         env:
           EVENT_NAME: ${{ github.event_name }}
           GITHUB_TOKEN: ''
@@ -143,6 +162,7 @@ jobs:
             --out "$RUNNER_TEMP/dashkit-release-tree"
 
       - name: Push the release branch and tag
+        if: steps.check.outputs.skip != 'true'
         env:
           DASHKIT_RELEASE_PUSH: '1'
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -153,6 +173,8 @@ jobs:
           else
             REPO="$GITHUB_WORKSPACE"
           fi
+          BRANCH=$(node --input-type=module -e "import { RELEASE_BRANCH } from './scripts/build-release-tree.mjs'; process.stdout.write(RELEASE_BRANCH)")
+          echo "Publishing refs/heads/$BRANCH and the version tag"
           node "$GITHUB_WORKSPACE/scripts/build-release-tree.mjs" \
             --repo "$REPO" \
             --from-dir "$RUNNER_TEMP/dashkit-release-tree" \

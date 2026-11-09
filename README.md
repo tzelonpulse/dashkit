@@ -50,7 +50,7 @@ Full guides live in [`docs/`](docs/README.md) — getting started, resources, fo
 
 ## Using dashkit in another project
 
-Nothing builds at install time. Commit the same git dependency everywhere, pinned to a tag (never `#release`):
+Nothing builds at install time. Commit the same git dependency everywhere, pinned to a tag (never `#release/dist`):
 
 ```bash
 pnpm add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0

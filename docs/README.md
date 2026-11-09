@@ -6,7 +6,7 @@ The one idea everything follows from: **a Resource is data, not code.** You decl
 
 ## Guides
 
-- [Getting started](getting-started.md) — install `@shiftsec/dashkit` from `git+ssh://git@github.com/ShiftSec/dashkit.git#vX.Y.Z` (pin a tag, never `#release`), CI and Docker, then wire the provider/routes/CSS/pages and scaffold the first resource.
+- [Getting started](getting-started.md) — install `@shiftsec/dashkit` from `git+ssh://git@github.com/ShiftSec/dashkit.git#vX.Y.Z` (pin a tag, never `#release/dist`), CI and Docker, then wire the provider/routes/CSS/pages and scaffold the first resource.
 - [Releasing](releasing.md) — git tag plus GitHub Packages, the version PR, tag immutability, and the `v0.1.0` backfill.
 - [Resources](resources.md) — `defineResource` anatomy: source, transformer, validator, nav, authorize, and how the seven CRUD pages derive from it.
 - [Forms & fields](forms.md) — the 12 field types, section layout, server-side `visibleWhen`, reactive round-trips, and derived validation hints.

@@ -22,7 +22,7 @@ yarn add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
 "@shiftsec/dashkit": "git+ssh://git@github.com/ShiftSec/dashkit.git#vX.Y.Z"
 ```
 
-Pin a tag (`#vX.Y.Z`). Always a tag, never `#release`. The `release` branch moves on every publish, so a branch pin is not a version.
+Pin a tag (`#vX.Y.Z`). Always a tag, never `#release/dist`. The `release/dist` branch moves on every publish, so a branch pin is not a version.
 
 The package stays on `0.x` until the API is stable. A minor bump may break.
 

@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { RELEASE_BRANCH } from './build-release-tree.mjs'
 import { writeTypeProbe } from './type-probe.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -53,10 +54,12 @@ function expectSuccess(status, output, args) {
 }
 
 function runNode(args, options = {}) {
-  const result = spawnSync(process.execPath, args, {
+  const spawnOptions = {
     encoding: 'utf8',
     stdio: options.inherit ? 'inherit' : 'pipe',
-  })
+  }
+  if (options.env) spawnOptions.env = options.env
+  const result = spawnSync(process.execPath, args, spawnOptions)
   const output = commandOutput(result, options.inherit)
   if (options.fail) return expectFailure(result.status, output)
   return expectSuccess(result.status, output, args)
@@ -393,12 +396,19 @@ function assertFirstRelease(repo, treeDir, sha) {
 }
 
 function assertSameTree(repo, tag, firstOid, releaseArgs) {
-  runNode(releaseArgs, { inherit: true })
+  const branch = `refs/heads/${RELEASE_BRANCH}`
+  const before = git(repo, ['rev-parse', branch])
+  const output = runNode(releaseArgs)
+  if (!output.includes('nothing to do')) throw new Error(output)
+  if (output.includes('publint')) throw new Error(output)
   if (git(repo, ['rev-parse', tag]) !== firstOid) throw new Error('same-tree rerun moved the tag')
+  if (git(repo, ['rev-parse', branch]) !== before) throw new Error('same-tree rerun moved the release branch')
   note(`tag ${tag} already pointed at this tree; rerun was a no-op`)
 }
 
 function assertDifferentTree(repo, scratch, treeDir, sha, tag, firstOid) {
+  const branch = `refs/heads/${RELEASE_BRANCH}`
+  const before = git(repo, ['rev-parse', branch])
   const mutated = join(scratch, 'mutated')
   cpSync(treeDir, mutated, { recursive: true })
   writeFileSync(join(mutated, 'README.md'), `${readFileSync(join(mutated, 'README.md'), 'utf8')}\nfixture\n`)
@@ -408,6 +418,7 @@ function assertDifferentTree(repo, scratch, treeDir, sha, tag, firstOid) {
   )
   if (!mismatch.includes('different tree')) throw new Error(mismatch)
   if (git(repo, ['rev-parse', tag]) !== firstOid) throw new Error('different-tree failure moved the tag')
+  if (git(repo, ['rev-parse', branch]) !== before) throw new Error('different-tree failure moved the release branch')
   note(`tag ${tag} pointing at a different tree fails and is left in place`)
 }
 
@@ -435,8 +446,9 @@ function assertChildRelease(repo, scratch, treeDir, sha, tag, first, firstOid) {
 }
 
 function pointHeadAtRelease(repo) {
-  const head = spawnSync('git', ['--git-dir', repo, 'symbolic-ref', 'HEAD', 'refs/heads/release'])
-  if (head.status !== 0) throw new Error(head.stderr?.toString() || 'could not point HEAD at release')
+  const ref = `refs/heads/${RELEASE_BRANCH}`
+  const head = spawnSync('git', ['--git-dir', repo, 'symbolic-ref', 'HEAD', ref])
+  if (head.status !== 0) throw new Error(head.stderr?.toString() || `could not point HEAD at ${ref}`)
 }
 
 function tagSmokeAlias(repo, commit) {
@@ -479,6 +491,225 @@ function installConsumers(scratch, repo) {
   }
 }
 
+function remoteRefs(repo) {
+  const result = spawnSync('git', ['--git-dir', repo, 'show-ref'], { encoding: 'utf8' })
+  return result.stdout ?? ''
+}
+
+function sourceFixture(dir, version) {
+  mkdirSync(join(dir, 'packages/dashkit'), { recursive: true })
+  gitIn(dir, ['init', '-q', '-b', 'master'])
+  writeFileSync(
+    join(dir, 'packages/dashkit/package.json'),
+    `${JSON.stringify({ name: '@shiftsec/dashkit', version })}\n`
+  )
+  gitIn(dir, ['add', '-A'])
+  gitIn(dir, ['commit', '-m', 'source'])
+  const sha = gitIn(dir, ['rev-parse', 'HEAD'])
+  writeFileSync(join(dir, 'packages/dashkit/note.txt'), 'other\n')
+  gitIn(dir, ['add', '-A'])
+  gitIn(dir, ['commit', '-m', 'other source'])
+  return { sha, other: gitIn(dir, ['rev-parse', 'HEAD']) }
+}
+
+function releaseManifest(dir, version) {
+  mkdirSync(join(dir, 'dist/shared'), { recursive: true })
+  writeFileSync(
+    join(dir, 'package.json'),
+    `${JSON.stringify(
+      {
+        name: '@shiftsec/dashkit',
+        version,
+        exports: { '.': './dist/index.js' },
+        dependencies: { '@adonisjs/core': '^7.0.0' },
+        peerDependencies: { react: '^19.0.0' },
+        imports: { '#shared/*': './dist/shared/*' },
+      },
+      null,
+      2
+    )}\n`
+  )
+  writeFileSync(join(dir, 'dist/index.js'), 'export {}\n')
+  writeFileSync(join(dir, 'dist/shared/ok.js'), 'export {}\n')
+}
+
+function seedRelease(bare, sourceSha, version, options = {}) {
+  const work = mkdtempSync(join(tmpdir(), 'dashkit-seed-'))
+  try {
+    const from = options.from ?? sourceSha
+    gitIn(work, ['init', '-q', '-b', RELEASE_BRANCH])
+    writeFileSync(join(work, 'marker.txt'), options.marker ?? 'same\n')
+    gitIn(work, ['add', '-A'])
+    gitIn(work, ['commit', '-m', `release: v${version} (from ${from})`])
+    const commit = gitIn(work, ['rev-parse', 'HEAD'])
+    const tag = `v${version}`
+    gitIn(work, ['tag', '-a', tag, '-m', tag])
+    const refspecs = [`refs/tags/${tag}:refs/tags/${tag}`]
+    if (options.branch !== false) refspecs.push(`${commit}:refs/heads/${RELEASE_BRANCH}`)
+    gitIn(work, ['push', bare, ...refspecs])
+    return commit
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+function seedBehind(bare, sourceSha, version) {
+  const work = mkdtempSync(join(tmpdir(), 'dashkit-seed-behind-'))
+  try {
+    gitIn(work, ['init', '-q', '-b', RELEASE_BRANCH])
+    writeFileSync(join(work, 'marker.txt'), 'parent\n')
+    gitIn(work, ['add', '-A'])
+    gitIn(work, ['commit', '-m', 'parent'])
+    const parent = gitIn(work, ['rev-parse', 'HEAD'])
+    gitIn(work, ['push', bare, `${parent}:refs/heads/${RELEASE_BRANCH}`])
+    writeFileSync(join(work, 'marker.txt'), 'child\n')
+    gitIn(work, ['add', '-A'])
+    gitIn(work, ['commit', '-m', `release: v${version} (from ${sourceSha})`])
+    const commit = gitIn(work, ['rev-parse', 'HEAD'])
+    const tag = `v${version}`
+    gitIn(work, ['tag', '-a', tag, '-m', tag])
+    gitIn(work, ['push', bare, `refs/tags/${tag}:refs/tags/${tag}`])
+    return { parent, commit }
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+function writeRejectHook(bare) {
+  const ref = `refs/heads/${RELEASE_BRANCH}`
+  writeFileSync(
+    join(bare, 'hooks', 'pre-receive'),
+    `#!/bin/sh
+while read oldrev newrev refname; do
+  if [ "$refname" = "${ref}" ]; then
+    echo "rejected $refname" >&2
+    exit 1
+  fi
+done
+exit 0
+`,
+    { mode: 0o755 }
+  )
+}
+
+function assertNoRemoteChange(bare, commit, branch) {
+  if (git(bare, ['rev-parse', `v9.9.9^{commit}`]) !== commit) {
+    throw new Error('remote tag moved')
+  }
+  if (branch === null) {
+    if (remoteRefs(bare).includes(`refs/heads/${RELEASE_BRANCH}`)) throw new Error('release branch was created')
+    return
+  }
+  if (git(bare, ['rev-parse', `refs/heads/${RELEASE_BRANCH}`]) !== branch) {
+    throw new Error('release branch moved')
+  }
+}
+
+function runRelease(source, bare, sha) {
+  return [script, '--repo', source, '--remote', bare, '--source-sha', sha]
+}
+
+function runCheck(dir, source, bare, sha, options = {}) {
+  const outputPath = join(dir, 'github-output')
+  const env = { ...process.env, GITHUB_OUTPUT: outputPath }
+  const output = runNode([...runRelease(source, bare, sha), '--check-only'], { ...options, env })
+  const skip = existsSync(outputPath) ? readFileSync(outputPath, 'utf8') : ''
+  return { output, skip }
+}
+
+function assertRejectedPushLeavesNothing(dir, source, sha) {
+  const bare = join(dir, 'bare.git')
+  const tree = join(dir, 'tree')
+  spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
+  writeRejectHook(bare)
+  releaseManifest(tree, '9.9.9')
+  const output = runNode(
+    [script, '--repo', source, '--from-dir', tree, '--remote', bare, '--source-sha', sha],
+    { fail: true }
+  )
+  if (!output.includes(`rejected refs/heads/${RELEASE_BRANCH}`)) throw new Error(output)
+  const refs = remoteRefs(bare)
+  if (refs.includes(`refs/heads/${RELEASE_BRANCH}`)) throw new Error(`branch landed\n${refs}`)
+  if (refs.includes('refs/tags/')) throw new Error(`tag landed\n${refs}`)
+  note(`a rejected ${RELEASE_BRANCH} push leaves neither the branch nor the tag`)
+}
+
+function assertSameTreeNoop(dir, source, sha) {
+  const bare = join(dir, 'bare.git')
+  spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
+  const commit = seedRelease(bare, sha, '9.9.9')
+  const checked = runCheck(dir, source, bare, sha)
+  if (!checked.output.includes('nothing to do')) throw new Error(checked.output)
+  if (checked.output.includes('pnpm')) throw new Error(checked.output)
+  if (!checked.skip.includes('skip=true')) throw new Error(checked.skip)
+  assertNoRemoteChange(bare, commit, commit)
+  note(`same tag and tree is a no-op when ${RELEASE_BRANCH} contains the commit`)
+}
+
+function assertMissingBranchRepair(dir, source, sha) {
+  const bare = join(dir, 'bare.git')
+  spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
+  const commit = seedRelease(bare, sha, '9.9.9', { branch: false })
+  const checked = runCheck(dir, source, bare, sha, { fail: true })
+  if (!checked.output.includes(commit)) throw new Error(checked.output)
+  if (!checked.output.includes(`fast-forward ${RELEASE_BRANCH}`)) throw new Error(checked.output)
+  if (checked.output.includes('pnpm')) throw new Error(checked.output)
+  if (checked.skip.includes('skip=')) throw new Error(checked.skip)
+  assertNoRemoteChange(bare, commit, null)
+  note(`same tag and tree with no ${RELEASE_BRANCH} fails and names the manual repair`)
+}
+
+function assertBehindBranchDoesNotPush(dir, source, sha) {
+  const bare = join(dir, 'bare.git')
+  spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
+  const seeded = seedBehind(bare, sha, '9.9.9')
+  const checked = runCheck(dir, source, bare, sha, { fail: true })
+  if (!checked.output.includes(seeded.commit)) throw new Error(checked.output)
+  if (!checked.output.includes(`fast-forward ${RELEASE_BRANCH}`)) throw new Error(checked.output)
+  if (checked.output.includes('pnpm')) throw new Error(checked.output)
+  if (checked.skip.includes('skip=')) throw new Error(checked.skip)
+  assertNoRemoteChange(bare, seeded.commit, seeded.parent)
+  note(`same tag and tree does not fast-forward ${RELEASE_BRANCH} when it lacks the commit`)
+}
+
+function assertDifferentSourceFailsEarly(dir, source, sha, other) {
+  const bare = join(dir, 'bare.git')
+  spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
+  const commit = seedRelease(bare, sha, '9.9.9', { from: other, marker: 'different\n' })
+  const checked = runCheck(dir, source, bare, sha, { fail: true })
+  const expected = `tag v9.9.9 was released from ${other}, not ${sha}`
+  if (!checked.output.includes(expected)) throw new Error(checked.output)
+  if (!checked.output.includes('a version is released from one source')) throw new Error(checked.output)
+  if (checked.output.includes('different tree')) throw new Error(checked.output)
+  if (checked.output.includes('pnpm')) throw new Error(checked.output)
+  if (checked.skip.includes('skip=')) throw new Error(checked.skip)
+  assertNoRemoteChange(bare, commit, commit)
+  note('a tag released from another source fails before pnpm pack and names both SHAs')
+}
+
+function assertCheckOnlyContinues(dir, source, sha) {
+  const bare = join(dir, 'bare.git')
+  spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
+  const checked = runCheck(dir, source, bare, sha)
+  if (!checked.skip.includes('skip=false')) throw new Error(checked.skip || checked.output)
+  if (checked.output.includes('pnpm')) throw new Error(checked.output)
+  if (remoteRefs(bare).includes('refs/')) throw new Error(remoteRefs(bare))
+  note('an absent tag sets skip=false and pushes nothing')
+}
+
+function assertReleasePushProtocol(scratch) {
+  const dir = join(scratch, 'protocol')
+  const source = join(dir, 'source')
+  mkdirSync(source, { recursive: true })
+  const commits = sourceFixture(source, '9.9.9')
+  assertCheckOnlyContinues(join(dir, 'continue'), source, commits.sha)
+  assertRejectedPushLeavesNothing(join(dir, 'reject'), source, commits.sha)
+  assertSameTreeNoop(join(dir, 'noop'), source, commits.sha)
+  assertMissingBranchRepair(join(dir, 'missing'), source, commits.sha)
+  assertBehindBranchDoesNotPush(join(dir, 'behind'), source, commits.sha)
+  assertDifferentSourceFailsEarly(join(dir, 'different'), source, commits.sha, commits.other)
+}
+
 function runSmoke(scratch) {
   const bare = join(scratch, 'bare.git')
   const tree = join(scratch, 'tree')
@@ -486,6 +717,7 @@ function runSmoke(scratch) {
   const releaseArgs = [script, '--repo', root, '--remote', bare, '--source-sha', sha]
   assertDispatchRefGate(scratch)
   refuseGitHubPush(sha)
+  assertReleasePushProtocol(scratch)
   spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
   runNode([...releaseArgs, '--out', tree], { inherit: true })
   const published = assertFirstRelease(bare, tree, sha)

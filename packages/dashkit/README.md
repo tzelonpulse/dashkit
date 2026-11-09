@@ -4,7 +4,7 @@ Filament-inspired admin toolkit for AdonisJS v7, Inertia (React), and Tailwind v
 
 ## Install
 
-The package is already built. Pin a tag. Never `#release`.
+The package is already built. Pin a tag. Never `#release/dist`.
 
 ```bash
 pnpm add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0

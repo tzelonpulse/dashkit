@@ -1,11 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
+  appendFileSync,
   cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -14,6 +16,10 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const scriptRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+// Org branch rules allow `master` or `name/name` only. release.yml and the smoke
+// test import this; do not repeat the string.
+export const RELEASE_BRANCH = 'release/dist'
 
 function nextValue(argv, index, key) {
   const value = argv[index + 1]
@@ -28,6 +34,10 @@ function parseArgs(argv) {
     const item = argv[i]
     if (!item.startsWith('--')) throw new Error(`unexpected argument ${item}`)
     const key = item.slice(2)
+    if (key === 'check-only') {
+      args[key] = true
+      continue
+    }
     args[key] = nextValue(argv, i, key)
     i += 1
   }
@@ -55,6 +65,18 @@ function gitOk(cwd, args) {
     throw new Error(`git ${args.join(' ')} failed\n${text(result.stdout)}\n${text(result.stderr)}`)
   }
   return text(result.stdout).trim()
+}
+
+function commandEnv() {
+  const env = { ...process.env }
+  delete env.GH_TOKEN
+  delete env.GITHUB_TOKEN
+  delete env.NODE_AUTH_TOKEN
+  return env
+}
+
+function releaseRef() {
+  return `refs/heads/${RELEASE_BRANCH}`
 }
 
 function conditionMap(value) {
@@ -159,7 +181,10 @@ function assertTreeLayout(dir) {
 function runPublint(buildRepo, dir) {
   const publint = join(buildRepo, 'packages/dashkit/node_modules/.bin/publint')
   if (!existsSync(publint)) throw new Error('publint is not installed; run pnpm install in the build repo')
-  execFileSync(publint, ['run', dir, '--strict', '--pack', 'false'], { stdio: 'inherit' })
+  execFileSync(publint, ['run', dir, '--strict', '--pack', 'false'], {
+    stdio: 'inherit',
+    env: commandEnv(),
+  })
   console.log('publint --strict ok')
 }
 
@@ -173,7 +198,7 @@ function preparePackedTree(buildRepo) {
     execFileSync(
       'pnpm',
       ['--filter', '@shiftsec/dashkit', 'pack', '--pack-destination', scratch],
-      { cwd: buildRepo, stdio: 'inherit' }
+      { cwd: buildRepo, stdio: 'inherit', env: commandEnv() }
     )
     const tarball = readdirSync(scratch).find((name) => name.endsWith('.tgz'))
     if (!tarball) throw new Error('pnpm pack did not write a tarball')
@@ -270,7 +295,7 @@ function remoteHas(url, ref, cwd) {
 }
 
 function configureWork(work) {
-  gitOk(work, ['init', '-q', '-b', 'release'])
+  gitOk(work, ['init', '-q', '-b', RELEASE_BRANCH])
   gitOk(work, ['config', 'user.name', 'github-actions[bot]'])
   gitOk(work, ['config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com'])
   gitOk(work, ['config', 'core.autocrlf', 'false'])
@@ -289,26 +314,121 @@ function assertSourceSha(sourceSha) {
   if (!/^[0-9a-f]{7,40}$/.test(sourceSha)) throw new Error(`source sha must be a hex commit, got ${sourceSha}`)
 }
 
-function taggedTree(work, url, tag) {
+function differentTreeMessage(tag) {
+  return `tag ${tag} already exists and points at a different tree`
+}
+
+function differentSourceMessage(tag, recorded, sourceSha) {
+  return `tag ${tag} was released from ${recorded}, not ${sourceSha}; a version is released from one source. Refusing.`
+}
+
+function repairMessage(tag, commit) {
+  return `tag ${tag} already points at this tree, but ${releaseRef()} does not contain ${commit}. Create or fast-forward ${RELEASE_BRANCH} to ${commit}. Refusing to push.`
+}
+
+function configureRemote(work, url) {
+  gitOk(work, ['init', '-q'])
+  gitOk(work, ['remote', 'add', 'origin', url])
+  if (isGitHubRemote(url)) applyGitHubToken(work)
+}
+
+function fetchTagCommit(work, url, tag) {
   const tagRef = `refs/tags/${tag}`
   if (!remoteHas(url, tagRef, work)) return null
   gitOk(work, ['fetch', 'origin', `${tagRef}:${tagRef}`])
-  return gitOk(work, ['rev-parse', `${tag}^{tree}`])
+  return gitOk(work, ['rev-parse', `${tag}^{commit}`])
 }
 
-function sameTree(tagged, expected, tag) {
-  if (tagged === null) return false
-  if (tagged === expected) {
-    console.log(`tag ${tag} already points at this tree; nothing to do`)
-    return true
+function fetchReleaseTip(work, url) {
+  const ref = releaseRef()
+  if (!remoteHas(url, ref, work)) return null
+  const remoteRef = `refs/remotes/origin/${RELEASE_BRANCH}`
+  gitOk(work, ['fetch', 'origin', `${ref}:${remoteRef}`])
+  return gitOk(work, ['rev-parse', remoteRef])
+}
+
+function assertBranchContains(work, url, tagCommit, tag) {
+  const tip = fetchReleaseTip(work, url)
+  if (!tip) throw new Error(repairMessage(tag, tagCommit))
+  const ancestor = git(work, ['merge-base', '--is-ancestor', tagCommit, tip])
+  if (ancestor.error) throw ancestor.error
+  if (ancestor.status !== 0) throw new Error(repairMessage(tag, tagCommit))
+}
+
+function readSourceVersion(repo, sourceSha) {
+  assertSourceSha(sourceSha)
+  const raw = gitOk(repo, ['show', `${sourceSha}:packages/dashkit/package.json`])
+  let pkg
+  try {
+    pkg = JSON.parse(raw)
+  } catch {
+    throw new Error(`packages/dashkit/package.json at ${sourceSha} is not JSON`)
   }
-  throw new Error(`tag ${tag} already exists and points at a different tree`)
+  assertVersionShape(pkg.version)
+  return pkg.version
+}
+
+function recordedSource(message) {
+  const match = /^release: \S+ \(from ([0-9a-f]{7,40})\)$/.exec(message)
+  if (!match) return ''
+  return match[1]
+}
+
+function sameSource(buildRepo, recorded, sourceSha) {
+  const source = gitOk(buildRepo, ['rev-parse', '--verify', `${sourceSha}^{commit}`])
+  if (recorded === source) return true
+  const resolved = git(buildRepo, ['rev-parse', '--verify', `${recorded}^{commit}`])
+  if (resolved.status !== 0) return false
+  return text(resolved.stdout).trim() === source
+}
+
+function taggedTree(work, url, tag) {
+  const commit = fetchTagCommit(work, url, tag)
+  if (!commit) return null
+  return { commit, tree: gitOk(work, ['rev-parse', `${tag}^{tree}`]) }
 }
 
 function checkoutRelease(work, url) {
-  if (!remoteHas(url, 'refs/heads/release', work)) return
-  gitOk(work, ['fetch', 'origin', 'refs/heads/release:refs/remotes/origin/release'])
-  gitOk(work, ['checkout', '-B', 'release', 'origin/release'])
+  const tip = fetchReleaseTip(work, url)
+  if (!tip) return
+  gitOk(work, ['checkout', '-B', RELEASE_BRANCH, `refs/remotes/origin/${RELEASE_BRANCH}`])
+}
+
+// A matching recorded source SHA can skip the build. A different recorded source
+// is its own failure. The built git tree is compared later, before any push.
+function stopForExistingTag(args, buildRepo) {
+  if (!args.remote) return false
+  const sourceSha = args['source-sha']
+  const tag = `v${readSourceVersion(buildRepo, sourceSha)}`
+  const url = remoteUrl(args.remote)
+  const work = mkdtempSync(join(tmpdir(), 'dashkit-release-check-'))
+  try {
+    configureRemote(work, url)
+    const tagCommit = fetchTagCommit(work, url, tag)
+    if (!tagCommit) return false
+    if (args['from-dir']) return false
+    const recorded = recordedSource(gitOk(work, ['log', '-1', '--format=%s', tagCommit]))
+    if (!recorded) return false
+    if (!sameSource(buildRepo, recorded, sourceSha)) {
+      throw new Error(differentSourceMessage(tag, recorded, sourceSha))
+    }
+    assertBranchContains(work, url, tagCommit, tag)
+    console.log(`tag ${tag} already points at this tree; nothing to do`)
+    return true
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+function writeSkip(stop) {
+  const path = process.env.GITHUB_OUTPUT
+  if (!path) return
+  appendFileSync(path, `skip=${stop ? 'true' : 'false'}\n`)
+}
+
+function runCheckOnly(args, buildRepo) {
+  if (!args.remote) throw new Error('--check-only requires --remote')
+  writeSkip(stopForExistingTag(args, buildRepo))
 }
 
 function publishPrepared(work, treeDir, tag, expectedTree, sourceSha) {
@@ -318,8 +438,9 @@ function publishPrepared(work, treeDir, tag, expectedTree, sourceSha) {
   if (committed !== expectedTree) throw new Error('committed release tree does not match the built tree')
   const tagRef = `refs/tags/${tag}`
   gitOk(work, ['tag', '-a', tag, '-m', tag])
-  gitOk(work, ['push', 'origin', 'refs/heads/release:refs/heads/release', `${tagRef}:${tagRef}`])
-  console.log(`${message} pushed ${tag}`)
+  const ref = releaseRef()
+  gitOk(work, ['push', '--atomic', 'origin', `${ref}:${ref}`, `${tagRef}:${tagRef}`])
+  console.log(`${message} pushed ${RELEASE_BRANCH} and ${tag}`)
 }
 
 function publishTree(tree, remote, sourceSha) {
@@ -333,7 +454,12 @@ function publishTree(tree, remote, sourceSha) {
     gitOk(work, ['remote', 'add', 'origin', url])
     if (isGitHubRemote(url)) applyGitHubToken(work)
     const tagged = taggedTree(work, url, tree.tag)
-    if (sameTree(tagged, expectedTree, tree.tag)) return { noop: true, tag: tree.tag }
+    if (tagged && tagged.tree !== expectedTree) throw new Error(differentTreeMessage(tree.tag))
+    if (tagged && tagged.tree === expectedTree) {
+      assertBranchContains(work, url, tagged.commit, tree.tag)
+      console.log(`tag ${tree.tag} already points at this tree; nothing to do`)
+      return { noop: true, tag: tree.tag }
+    }
     checkoutRelease(work, url)
     publishPrepared(work, tree.dir, tree.tag, expectedTree, sourceSha)
     return { noop: false, tag: tree.tag }
@@ -381,6 +507,11 @@ function main() {
   const args = parseArgs(process.argv.slice(2))
   const buildRepo = resolve(args.repo ?? scriptRoot)
   requireRemote(args)
+  if (args['check-only']) {
+    runCheckOnly(args, buildRepo)
+    return
+  }
+  if (stopForExistingTag(args, buildRepo)) return
   const owned = args['from-dir'] ? prepareCopy(resolve(args['from-dir'])) : null
   let tree = null
   try {
@@ -397,9 +528,21 @@ function prepareCopy(from) {
   return dir
 }
 
-try {
-  main()
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error)
-  process.exit(1)
+function isDirectRun() {
+  const entry = process.argv[1]
+  if (!entry) return false
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isDirectRun()) {
+  try {
+    main()
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error)
+    process.exit(1)
+  }
 }
