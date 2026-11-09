@@ -50,18 +50,17 @@ Full guides live in [`docs/`](docs/README.md) — getting started, resources, fo
 
 ## Using dashkit in another project
 
-`@shiftsec/dashkit` is published to GitHub Packages. Nothing builds at install time. Add this `.npmrc` (a classic PAT with `read:packages` locally, or `GITHUB_TOKEN` in GitHub Actions):
-
-```
-@shiftsec:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
-```
+Nothing builds at install time. Commit the same git dependency everywhere, pinned to a tag (never `#release`):
 
 ```bash
-pnpm add @shiftsec/dashkit@^0.1.0
+pnpm add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
 ```
 
-A consumer repo's `GITHUB_TOKEN` can read the package only after an admin grants that repo access. See [Releasing](docs/releasing.md). Stay on `0.x`: a minor bump may break. See [Upgrading](docs/releasing.md#upgrading).
+```json
+"@shiftsec/dashkit": "git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0"
+```
+
+`npm install` and `yarn add` take that same URL. HTTPS-only machines keep it and run `git config --global url."https://github.com/".insteadOf ssh://git@github.com/`. CI and Docker use a read-only deploy key. Stay on `0.x`: a minor bump may break. Upgrade by bumping the tag, then read the changelog. See [Getting started](docs/getting-started.md) and [Releasing](docs/releasing.md). GitHub Packages remains a second channel and still needs a token.
 
 ### Wiring it into an AdonisJS v7 + Inertia (React) app
 

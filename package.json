@@ -32,7 +32,8 @@
     "fallow": "fallow audit --base origin/master",
     "check": "pnpm lint && pnpm fallow && pnpm typecheck",
     "check:specifiers": "node scripts/check-specifiers.mjs",
-    "pack:smoke": "node scripts/pack-smoke.mjs"
+    "pack:smoke": "node scripts/pack-smoke.mjs",
+    "git:smoke": "node scripts/git-install-smoke.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",

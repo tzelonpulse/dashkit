@@ -18,10 +18,11 @@ cd apps/admin-example && cp .env.example .env && node ace generate:key
 | Browser | the same `node ace test` | `node ace test --files <f>` from `apps/admin-example` |
 | Type | `pnpm --filter admin-example typecheck` | the same command compiles `tests/types/` |
 | Pack | `pnpm pack:smoke` | `pnpm pack`, then a clean install of the tarball |
+| Git install | `pnpm git:smoke` | the release tree in a local bare repo, tagged `v0.0.0-smoke`, installed with npm, pnpm 10, and Yarn 4 |
 
 `<f>` is the test file path inside that package, for example `tests/filters.spec.ts` or `tests/functional/dashkit/posts.spec.ts`. `pnpm test` at the repo root runs the dashkit unit suite, `pnpm --filter api-example test`, and then `node ace test`.
 
-GitHub Actions runs those suites, and `pnpm pack:smoke`, on pull requests and on pushes to `master`. `apps/admin-example/tmp/.gitkeep` stays committed so SQLite has a directory.
+GitHub Actions runs those suites, `pnpm pack:smoke`, and `pnpm git:smoke`, on pull requests and on pushes to `master`. The git smoke is the "Git install smoke" step in the tarball smoke job. `apps/admin-example/tmp/.gitkeep` stays committed so SQLite has a directory.
 
 `node ace` from the repo root is the wrong folder. Ace lives in `apps/admin-example`.
 

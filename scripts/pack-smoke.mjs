@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writeTypeProbe } from './type-probe.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const scratch = mkdtempSync(join(tmpdir(), 'dashkit-pack-'))
@@ -91,52 +92,7 @@ console.log('tarball entries loaded')
   )
   run('node', ['load.mjs'], app)
 
-  writeFileSync(
-    join(app, 'tsconfig.json'),
-    JSON.stringify(
-      {
-        compilerOptions: {
-          module: 'NodeNext',
-          moduleResolution: 'NodeNext',
-          strict: true,
-          skipLibCheck: true,
-          noEmit: true,
-          jsx: 'react-jsx',
-        },
-        files: ['augment.ts'],
-      },
-      null,
-      2
-    )
-  )
-  writeFileSync(
-    join(app, 'augment.ts'),
-    `import type { CustomFieldProps } from '@shiftsec/dashkit/types'
-
-declare module '@shiftsec/dashkit/types' {
-  interface CustomFields {
-    color: { swatches: readonly string[] }
-  }
-}
-
-export const sample: CustomFieldProps<'color'> = {
-  label: 'Color',
-  name: 'brandColor',
-  value: '#fff',
-  props: { swatches: ['#fff'] },
-  onChange: () => {},
-}
-
-export const bad: CustomFieldProps<'color'> = {
-  label: 'Color',
-  name: 'brandColor',
-  value: '#fff',
-  // ${'@'}ts-expect-error swatches are strings
-  props: { swatches: [1] },
-  onChange: () => {},
-}
-`
-  )
+  writeTypeProbe(app)
   run('pnpm', ['exec', 'tsc', '--noEmit', '-p', 'tsconfig.json'], app)
 
   const packed = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))

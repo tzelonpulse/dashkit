@@ -4,22 +4,79 @@ Prerequisites: an **AdonisJS v7** app with **Inertia (React)** — specifically 
 
 ## 1. Install
 
-`@shiftsec/dashkit` is on GitHub Packages (`npm.pkg.github.com`). The tarball is already built. `pnpm add` does not compile it, and it does not belong in `onlyBuiltDependencies`.
-
-`.npmrc` next to the app (or the workspace root):
-
-```
-@shiftsec:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
-```
-
-Locally, `GITHUB_TOKEN` is a classic personal access token with `read:packages`. In GitHub Actions, it is the workflow `GITHUB_TOKEN` with `packages: read`. That token can install the package only after an admin grants the consumer repository access under the package's **Manage Actions access**. `ShiftSec/shift-platform` is the first consumer. The steps are in [Releasing](releasing.md#manual-post-publish-checklist).
+Install from git. The package on the tag is already built. Nothing runs at install time, and it does not belong in `onlyBuiltDependencies`. Commit the same dependency in every environment (a laptop, CI, and Docker):
 
 ```bash
-pnpm add @shiftsec/dashkit@^0.1.0
+pnpm add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
 ```
 
-The package stays on `0.x` until the API is stable. A minor bump may break. See [Upgrading](releasing.md#upgrading).
+```bash
+npm install git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
+```
+
+```bash
+yarn add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
+```
+
+```json
+"@shiftsec/dashkit": "git+ssh://git@github.com/ShiftSec/dashkit.git#vX.Y.Z"
+```
+
+Pin a tag (`#vX.Y.Z`). Always a tag, never `#release`. The `release` branch moves on every publish, so a branch pin is not a version.
+
+The package stays on `0.x` until the API is stable. A minor bump may break.
+
+### HTTPS-only checkouts
+
+Keep the `git+ssh` spec above. If the machine has HTTPS credentials (GitHub CLI or a credential helper) and no SSH key, add this once:
+
+```bash
+git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+```
+
+Git then fetches that URL over HTTPS. The committed dependency does not change.
+
+### Upgrade
+
+Bump the tag on purpose, install again, then read the changelog for that version (`CHANGELOG.md` on the tag):
+
+```bash
+pnpm add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.2.0
+```
+
+Use the same URL with `npm install` or `yarn add`. Do not float past a tag you have not read. Until `1.0`, a minor bump may change or remove exports.
+
+### CI and Docker installs
+
+A laptop can use the developer's own GitHub login. CI, the Docker image build, and a Cursor cloud agent have no personal login. shift-platform's `GITHUB_TOKEN` cannot read `ShiftSec/dashkit` contents. Use a read-only deploy key on `ShiftSec/dashkit`, stored as a secret in the consumer repo. The dependency spec stays `git+ssh://git@github.com/ShiftSec/dashkit.git#vX.Y.Z`.
+
+GitHub Actions, with the private key in `DASHKIT_DEPLOY_KEY`:
+
+```yaml
+- uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555 # v0.10.0
+  with:
+    ssh-private-key: ${{ secrets.DASHKIT_DEPLOY_KEY }}
+- run: pnpm install --frozen-lockfile
+```
+
+`pnpm install` reads `git+ssh://git@github.com/ShiftSec/dashkit.git#vX.Y.Z` from `package.json`. The agent holds the key for that step.
+
+Docker BuildKit. The host agent must already have the key (`ssh-add`), then:
+
+```bash
+docker build --ssh default .
+```
+
+```dockerfile
+# syntax=docker/dockerfile:1
+FROM node:24
+COPY package.json pnpm-lock.yaml ./
+RUN --mount=type=ssh pnpm install --frozen-lockfile
+```
+
+A GitHub App is the later path, once several private repos have to be read or the token has to be short-lived and audited. An installation token replaces the deploy key. The dependency spec stays the same. This repo does not mint an app.
+
+GitHub Packages remains a second channel. It still needs a `read:packages` token and `.npmrc`. Prefer the git URL above. Registry setup is in [Releasing](releasing.md).
 
 ## 2. Register the provider and commands
 

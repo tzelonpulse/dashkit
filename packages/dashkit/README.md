@@ -4,18 +4,23 @@ Filament-inspired admin toolkit for AdonisJS v7, Inertia (React), and Tailwind v
 
 ## Install
 
-`.npmrc`:
-
-```
-@shiftsec:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
-```
-
-Locally, `GITHUB_TOKEN` is a classic personal access token with `read:packages`. In GitHub Actions it is the workflow token with `packages: read`, and the repository must be granted access on the package (Manage Actions access). See the repo's `docs/releasing.md`.
+The package is already built. Pin a tag. Never `#release`.
 
 ```bash
-pnpm add @shiftsec/dashkit@^0.1.0
+pnpm add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
 ```
+
+```json
+"@shiftsec/dashkit": "git+ssh://git@github.com/ShiftSec/dashkit.git#vX.Y.Z"
+```
+
+`npm install` and `yarn add` take that same URL. Upgrade by bumping the tag, then read `CHANGELOG.md`. HTTPS-only machines keep the `git+ssh` URL and run:
+
+```bash
+git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+```
+
+CI and Docker use a read-only deploy key (`ssh-agent` or BuildKit `--ssh`). See the repo's `docs/getting-started.md`. GitHub Packages is a second channel and still needs a token.
 
 `0.x` is not stable: a minor bump may break.
 

@@ -106,7 +106,7 @@ jobs:
   pack:
     name: tarball smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -121,3 +121,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Pack, install, and load the tarball
         run: node scripts/pack-smoke.mjs
+      - name: Git install smoke
+        run: node scripts/git-install-smoke.mjs
