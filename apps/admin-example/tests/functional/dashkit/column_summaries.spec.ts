@@ -180,6 +180,41 @@ test.group('Dashkit column summaries', (group) => {
     assert.equal(manyRows, oneRow)
   })
 
+  test('a price sum of 12.50 and 0.25 is the number 12.75', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    await Post.createMany([
+      {
+        title: 'Priced',
+        body: null,
+        status: 'draft',
+        publishedAt: null,
+        visibility: 'public',
+        price: '12.50',
+      },
+      {
+        title: 'Cheap',
+        body: null,
+        status: 'draft',
+        publishedAt: null,
+        visibility: 'public',
+        price: '0.25',
+      },
+    ])
+
+    const response = await client.get('/admin/posts').withInertia().loginAs(admin)
+    response.assertStatus(200)
+    const table = response.inertiaProps.table as SummaryTable
+    assert.strictEqual(summary(table, 'price', 'sum'), 12.75)
+    assert.strictEqual(summary(table, 'title', 'count'), 2)
+
+    // SQLite returns a number here. Postgres returns a numeric string, and
+    // the summary above is only meaningful if readAggregate coerced that string.
+    if (db.connection().dialect.name === 'postgres') {
+      const row = await Post.query().sum('price', 't').firstOrFail()
+      assert.equal(typeof row.$extras.t, 'string')
+    }
+  })
+
   test('an ApiSource resource has no summary row and no error', async ({ client, assert }) => {
     const admin = await createAdmin()
     const response = await client.get('/admin/products').withInertia().loginAs(admin)

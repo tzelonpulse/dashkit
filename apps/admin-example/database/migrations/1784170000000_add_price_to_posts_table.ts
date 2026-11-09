@@ -5,9 +5,10 @@ export default class extends BaseSchema {
 
   async up() {
     this.schema.alterTable(this.tableName, (table) => {
-      // string, not decimal: the money cell must accept the numeric strings
-      // pg and mysql drivers return for decimal columns
-      table.string('price').nullable()
+      // numeric so Postgres sum/avg are numeric aggregates (the driver
+      // returns those as strings). The Post model normalizes the cell
+      // value to a 2-decimal string on every engine.
+      table.decimal('price', 12, 2).nullable()
     })
   }
 

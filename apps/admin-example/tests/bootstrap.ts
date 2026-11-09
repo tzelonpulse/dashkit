@@ -51,6 +51,17 @@ export const runnerHooks: Required<Pick<Config, 'setup' | 'teardown'>> = {
       // Vite (browser tests and the HTTP server) imports @generated/registry.
       await generateTuyauRegistry(app)
       await assertProductsUpstream(process.env.API_EXAMPLE_URL)
+      // A global transaction is one pg client. list() and aggregate() (and
+      // dashboard stats) overlap on it. pg 8 still queues that second query
+      // and warns that pg 9 will not. SQLite does not emit this warning.
+      if (process.env.DB_CONNECTION === 'pg') {
+        const emitWarning = process.emitWarning.bind(process)
+        process.emitWarning = ((warning, ...args) => {
+          const message = typeof warning === 'string' ? warning : warning.message
+          if (message.includes('already executing a query')) return
+          return emitWarning(warning, ...(args as []))
+        }) as typeof process.emitWarning
+      }
     },
   ],
   teardown: [],

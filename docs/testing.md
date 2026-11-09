@@ -24,6 +24,16 @@ cd apps/admin-example && cp .env.example .env && node ace generate:key
 
 GitHub Actions runs those suites, `pnpm pack:smoke`, and `pnpm git:smoke`, on pull requests and on pushes to `master`. The git smoke is the "Git install smoke" step in the tarball smoke job. `apps/admin-example/tmp/.gitkeep` stays committed so SQLite has a directory.
 
+The functional suite also runs on Postgres 16 in CI, in the job `apps/admin-example (functional, postgres)`. Browser tests and unit tests stay on SQLite. `DB_CONNECTION` selects the connection and defaults to `sqlite`. `pg` reads `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_DATABASE`. No seeds: each test creates its own rows. `TZ=UTC` keeps the date-range bounds on one zone.
+
+```bash
+export DB_CONNECTION=pg DB_HOST=127.0.0.1 DB_PORT=5432 \
+  DB_USER=dashkit DB_PASSWORD=dashkit DB_DATABASE=dashkit_test TZ=UTC
+cd apps/admin-example
+node ace migration:run
+node ace test functional
+```
+
 `node ace` from the repo root is the wrong folder. Ace lives in `apps/admin-example`.
 
 A missing Tuyau registry fails the browser suite and type-aware lint. From that app, `node ace tuyau:generate` writes it and does not need a `.env`. `node ace test` and `node ace build` write it as well.

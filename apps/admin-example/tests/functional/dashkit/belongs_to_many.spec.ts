@@ -350,10 +350,10 @@ test.group('BelongsToMany attach and detach', (group) => {
       assert.isNotNull(await Tag.find(open.id))
       assert.isNotNull(await Tag.find(locked.id))
 
-      const selects = sql.filter((statement) => /from `tags`/i.test(statement))
+      const selects = sql.filter((statement) => /from [`"]tags[`"]/i.test(statement))
       assert.lengthOf(selects, 1)
       assert.match(selects[0], /in \(/i)
-      assert.notMatch(selects[0], /`id`\s*=\s*\?/i)
+      assert.notMatch(selects[0], /[`"]id[`"]\s*=\s*(\?|\$\d+)/i)
     } finally {
       posts.authorize = previous
     }

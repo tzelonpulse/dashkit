@@ -5,7 +5,7 @@ import { DateTime } from 'luxon'
 import Comment from '#models/comment'
 import Post from '#models/post'
 import User from '#models/user'
-import { useTimeZone } from '#tests/helpers/timezone'
+import { syncDatabaseTimeZone, useTimeZone } from '#tests/helpers/timezone'
 
 async function createAdmin() {
   return User.create({
@@ -310,6 +310,7 @@ test.group('Dashkit table filters', (group) => {
 
     {
       using _tz = useTimeZone(zone)
+      await syncDatabaseTimeZone()
       const response = await client
         .get('/admin/posts')
         .qs({ filter: { publishedAt: { from: '2026-10-01' } } })
@@ -333,6 +334,7 @@ test.group('Dashkit table filters', (group) => {
 
     {
       using _tz = useTimeZone(zone)
+      await syncDatabaseTimeZone()
       const response = await client
         .get('/admin/posts')
         .qs({ filter: { publishedAt: { until: '2026-10-15' } } })
@@ -358,6 +360,7 @@ test.group('Dashkit table filters', (group) => {
 
     {
       using _tz = useTimeZone(zone)
+      await syncDatabaseTimeZone()
       const response = await client
         .get('/admin/posts')
         .qs({ filter: { publishedAt: { from: '2026-10-01', until: '2026-10-15' } } })

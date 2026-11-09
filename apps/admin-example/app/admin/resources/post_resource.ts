@@ -125,7 +125,11 @@ export default defineResource({
       .label('Tag')
       .options(tagOptions)
       .query((query, value) => {
-        query.whereLike('tags', `%${value}%`)
+        // json has no LIKE operator on Postgres. Cast to text. ILIKE is
+        // case-insensitive there; SQLite LIKE already is, and has no ILIKE.
+        // The query's own client, so a non-default connection stays correct.
+        const like = query.client.dialect.name === 'postgres' ? 'ILIKE' : 'LIKE'
+        query.whereRaw(`CAST(?? AS TEXT) ${like} ?`, ['tags', `%${value}%`])
       }),
     filter.select('visibility').options(visibilityOptions).default('public'),
     filter
