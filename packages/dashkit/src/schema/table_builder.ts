@@ -111,6 +111,7 @@ export async function buildTable<T>(
     search: echoedSearch,
     filters: parsed.values,
     filterQueries: parsed.filterQueries,
+    dateRanges: parsed.dateRanges,
   })
 
   const urls = options.urls ?? { index: base, create: `${base}/create` }
@@ -206,6 +207,7 @@ async function loadPage<T>(
     search: string | null
     filters?: Record<string, unknown>
     filterQueries?: ListParams['filterQueries']
+    dateRanges?: ListParams['dateRanges']
   }
 ) {
   const listParams = {
@@ -215,6 +217,7 @@ async function loadPage<T>(
     ...(input.search && { search: input.search }),
     ...(input.filters && Object.keys(input.filters).length > 0 && { filters: input.filters }),
     ...(input.filterQueries && { filterQueries: input.filterQueries }),
+    ...(input.dateRanges && { dateRanges: input.dateRanges }),
   }
   const planned = planAggregates(columnDefs)
   // list (page + total) and aggregate start together. No aggregate call
@@ -233,6 +236,7 @@ function aggregatePromise<T>(
     search?: string
     filters?: Record<string, unknown>
     filterQueries?: ListParams['filterQueries']
+    dateRanges?: ListParams['dateRanges']
   }
 ): Promise<Record<string, number | null> | undefined> {
   if (planned.length === 0 || !source.aggregate) return Promise.resolve(undefined)
@@ -241,6 +245,7 @@ function aggregatePromise<T>(
     ...(list.search ? { search: list.search } : {}),
     ...(list.filters ? { filters: list.filters } : {}),
     ...(list.filterQueries ? { filterQueries: list.filterQueries } : {}),
+    ...(list.dateRanges ? { dateRanges: list.dateRanges } : {}),
   })
 }
 

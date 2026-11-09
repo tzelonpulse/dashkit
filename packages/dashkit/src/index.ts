@@ -8,6 +8,8 @@ export type {
   AggregateFn,
   AggregateParams,
   DataSource,
+  AppliedDateRange,
+  DateRangeInstant,
   FilterValue,
   ListParams,
   ManyToManyCapability,

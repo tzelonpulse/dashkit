@@ -5,6 +5,7 @@ import {
   RELATION_OPTIONS_LIMIT,
   type AggregateFn,
   type AggregateParams,
+  type AppliedDateRange,
   type DataSource,
   type FilterValue,
   type ListParams,
@@ -32,35 +33,82 @@ function applySearch(
   })
 }
 
+/**
+ * Postgres `timestamptz` reads an offset instant as that instant, so the
+ * session TimeZone does not move the bound and the column stays bare
+ * (sargable). Other dialects, including sqlite and mysql, store wall time
+ * in the app zone. `timestamp without time zone` ignores the offset.
+ */
+export function formatDateRangeBound(at: DateTime, dialect: string): string {
+  if (dialect === 'postgres') {
+    const iso = at.toUTC().toISO()
+    if (iso) return iso
+    throw new Error('LucidSource: date range bound is not a valid instant.')
+  }
+  return at.toFormat('yyyy-MM-dd HH:mm:ss')
+}
+
+function applyDateRange(
+  query: ModelQueryBuilderContract<LucidModel>,
+  range: AppliedDateRange
+): void {
+  if (!range.from && !range.until) return
+  const dialect = query.client.dialect.name
+  query.where((sub) => {
+    if (range.from) {
+      sub.where(range.column, range.from.operator, formatDateRangeBound(range.from.at, dialect))
+    }
+    if (range.until) {
+      sub.where(range.column, range.until.operator, formatDateRangeBound(range.until.at, dialect))
+    }
+  })
+}
+
+function applyOneFilter(
+  query: ModelQueryBuilderContract<LucidModel>,
+  key: string,
+  value: unknown,
+  filterQueries: ListParams['filterQueries'],
+  dateRanges: ListParams['dateRanges']
+): void {
+  const callback = filterQueries?.[key]
+  if (callback) {
+    query.where((sub) => {
+      callback(sub, value as FilterValue)
+    })
+    return
+  }
+
+  const range = dateRanges?.[key]
+  if (range) {
+    applyDateRange(query, range)
+    return
+  }
+
+  if (Array.isArray(value)) {
+    query.whereIn(key, value as string[])
+    return
+  }
+  if (typeof value === 'object') {
+    throw new Error(
+      `LucidSource: filter "${key}" has an object value and no .query(). Form filters need a callback.`
+    )
+  }
+  query.where(key, value as string | number | boolean)
+}
+
 function applyFilters(
   query: ModelQueryBuilderContract<LucidModel>,
   filters: Record<string, unknown> | undefined,
-  filterQueries: ListParams['filterQueries']
+  filterQueries: ListParams['filterQueries'],
+  dateRanges: ListParams['dateRanges']
 ) {
   if (!filters) return
 
   for (const [key, value] of Object.entries(filters)) {
     if (value === undefined || value === null || value === '') continue
     if (Array.isArray(value) && value.length === 0) continue
-
-    const callback = filterQueries?.[key]
-    if (callback) {
-      query.where((sub) => {
-        callback(sub, value as FilterValue)
-      })
-      continue
-    }
-
-    if (Array.isArray(value)) {
-      query.whereIn(key, value as string[])
-      continue
-    }
-    if (typeof value === 'object') {
-      throw new Error(
-        `LucidSource: filter "${key}" has an object value and no .query(). Form filters need a callback.`
-      )
-    }
-    query.where(key, value as string | number | boolean)
+    applyOneFilter(query, key, value, filterQueries, dateRanges)
   }
 }
 
@@ -181,10 +229,10 @@ export class LucidSource<M extends LucidModel>
   }
 
   /** Search, filters, and filter callbacks. `list`, `count`, and `aggregate` share it. */
-  private prepare(params: Pick<ListParams, 'filters' | 'filterQueries' | 'search'>) {
+  private prepare(params: Pick<ListParams, 'filters' | 'filterQueries' | 'dateRanges' | 'search'>) {
     const query = this.model.query()
     applySearch(query, params.search, this.searchColumns)
-    applyFilters(query, params.filters, params.filterQueries)
+    applyFilters(query, params.filters, params.filterQueries, params.dateRanges)
     return query
   }
 
@@ -378,7 +426,7 @@ class LucidManyToMany<M extends LucidModel> implements ManyToManyCapability<any>
 
     const query = manyClient(owner, this.name).query()
     applySearch(query, params.search, this.searchColumns)
-    applyFilters(query, params.filters, params.filterQueries)
+    applyFilters(query, params.filters, params.filterQueries, params.dateRanges)
     if (params.sort) query.orderBy(params.sort.key, params.sort.dir)
 
     const result = await query.paginate(params.page, params.perPage)

@@ -1,7 +1,9 @@
 import { DateTime } from 'luxon'
 import {
   RELATION_OPTIONS_LIMIT,
+  type AppliedDateRange,
   type DataSource,
+  type DateRangeInstant,
   type FilterValue,
   type RelationLookupOptions,
   type RelationOption,
@@ -335,15 +337,8 @@ export interface DateRangeOptions {
   column?: string
 }
 
-export interface DateBound {
-  operator: '>=' | '<=' | '<'
-  /**
-   * `yyyy-MM-dd HH:mm:ss` in the boundary's zone. Lucid's sqlite and mysql
-   * dialects persist a DateTime with `toFormat` in that DateTime's zone,
-   * so the bound uses the same wall time instead of a UTC instant.
-   */
-  value: string
-}
+/** Instant in the requested zone. The source formats it for the dialect. */
+export type DateBound = DateRangeInstant
 
 /**
  * The app timezone is the process `TZ` variable (Adonis `.env` `TZ`).
@@ -359,10 +354,9 @@ export function appTimeZone(): string {
 /**
  * Half-open day bounds in `zone`: `from` is `>= startOfDay(from)` and
  * `until` is `< startOfDay(until + 1 day)`. `{ time: true }` is exact
- * `>=` and `<=`, formatted in that same zone. An invalid timestamp is
- * omitted. A later `from` than `until` is not swapped.
- * Values are `yyyy-MM-dd HH:mm:ss`, which is what Lucid writes for sqlite
- * and mysql datetime columns.
+ * `>=` and `<=` in that same zone. An invalid timestamp is omitted. A
+ * later `from` than `until` is not swapped. The result is an instant.
+ * Dialect formatting belongs to the source.
  */
 export function dateRangeBounds(
   data: DateRangeData,
@@ -372,36 +366,32 @@ export function dateRangeBounds(
   if (options.time) {
     const from = exactBound(data.from, options.zone)
     const until = exactBound(data.until, options.zone)
-    if (from) bounds.from = { operator: '>=', value: from }
-    if (until) bounds.until = { operator: '<=', value: until }
+    if (from) bounds.from = { operator: '>=', at: from }
+    if (until) bounds.until = { operator: '<=', at: until }
     return bounds
   }
   const from = dayBound(data.from, options.zone, false)
   const until = dayBound(data.until, options.zone, true)
-  if (from) bounds.from = { operator: '>=', value: from }
-  if (until) bounds.until = { operator: '<', value: until }
+  if (from) bounds.from = { operator: '>=', at: from }
+  if (until) bounds.until = { operator: '<', at: until }
   return bounds
 }
 
-function exactBound(iso: string | null, zone: string): string | undefined {
+function exactBound(iso: string | null, zone: string): DateTime | undefined {
   if (!iso) return undefined
   const parsed = DateTime.fromISO(iso, { setZone: true }).setZone(zone)
   if (!parsed.isValid) return undefined
-  return sqlDateTime(parsed)
+  return parsed
 }
 
-function dayBound(iso: string | null, zone: string, nextDay: boolean): string | undefined {
+function dayBound(iso: string | null, zone: string, nextDay: boolean): DateTime | undefined {
   if (!iso) return undefined
   let parsed = DateTime.fromISO(iso, { zone })
   if (!parsed.isValid) return undefined
   parsed = parsed.startOf('day')
   if (nextDay) parsed = parsed.plus({ days: 1 })
   if (!parsed.isValid) return undefined
-  return sqlDateTime(parsed)
-}
-
-function sqlDateTime(value: DateTime): string {
-  return value.toFormat('yyyy-MM-dd HH:mm:ss')
+  return parsed
 }
 
 /**
@@ -414,7 +404,10 @@ export class FormFilter<TData extends FormData, Q = unknown> extends BaseFilter<
   Extract<keyof TData, string>
 > {
   readonly fields: readonly FilterField[]
-  /** Set by `dateRange()`. The default query and chips read it at request time. */
+  /**
+   * Set by `dateRange()`. When there is no custom `.query()`, the source
+   * applies this range. Chips read `time` for the label.
+   */
   range: { column: string; time: boolean } | null = null
 
   constructor(key: string, fields: readonly FilterField[]) {
@@ -486,6 +479,11 @@ export interface ParsedFilters {
   echo: Record<string, FilterValue>
   /** Callbacks for applied keys that declared `.query()`. */
   filterQueries?: Record<string, (query: unknown, value: FilterValue) => void>
+  /**
+   * Date ranges with no custom `.query()`. The source applies these.
+   * A custom `.query()` omits the key and receives the raw value.
+   */
+  dateRanges?: Record<string, AppliedDateRange>
 }
 
 export interface ResolvedRelationFilters {
@@ -520,6 +518,7 @@ export function parseFilterInput(
   const values: Record<string, FilterValue> = {}
   const echo: Record<string, FilterValue> = {}
   const filterQueries: Record<string, (query: unknown, value: FilterValue) => void> = {}
+  const dateRanges: Record<string, AppliedDateRange> = {}
 
   for (const wide of defs) {
     if (wide instanceof CheckboxFilter) {
@@ -527,7 +526,7 @@ export function parseFilterInput(
       continue
     }
     if (wide instanceof FormFilter) {
-      parseForm(wide, input, values, echo, filterQueries)
+      parseForm(wide, input, values, echo, filterQueries, dateRanges)
       continue
     }
     if (!(wide instanceof FilterDef)) continue
@@ -556,6 +555,7 @@ export function parseFilterInput(
     values,
     echo,
     ...(Object.keys(filterQueries).length > 0 ? { filterQueries } : {}),
+    ...(Object.keys(dateRanges).length > 0 ? { dateRanges } : {}),
   }
 }
 
@@ -787,6 +787,8 @@ export function assertResourceFilters(defs: WideFilter[], source: DataSource<any
 function assertNeedsQuery(def: WideFilter, source: DataSource<any>): void {
   if (def.type !== 'form' && def.type !== 'checkbox') return
   if (def.queryFn || !source.requiresFilterQuery) return
+  // A date range with no custom query is applied by the source.
+  if (def instanceof FormFilter && def.range) return
   throw new Error(
     `Filter "${def.key}": ${def.type} filters need .query() on LucidSource. ApiSource forwards the value.`
   )
@@ -1037,10 +1039,6 @@ function collectValues(raw: unknown): unknown[] | null {
 
 const FORM_FIELD_TYPES = new Set<string>(['text', 'number', 'select', 'date', 'checkbox'])
 
-interface ComparableColumnQuery {
-  where(column: string, operator: string, value: string): unknown
-}
-
 function makeDateRange<Q>(key: string, options: DateRangeOptions): FormFilter<DateRangeData, Q> {
   const from = field.date('from').label('From')
   const until = field.date('until').label('Until')
@@ -1050,29 +1048,22 @@ function makeDateRange<Q>(key: string, options: DateRangeOptions): FormFilter<Da
   }
   const def = new FormFilter<DateRangeData, Q>(key, [from, until])
   def.range = { column: options.column ?? key, time: options.time === true }
-  def.queryFn = (query, value) => {
-    applyDefaultDateRange(query as ComparableColumnQuery, value, def.range ?? { column: key, time: false })
-  }
   def.indicatorFn = (data, indicate) => dateRangeIndicators(def, data, indicate)
   return def
 }
 
-function applyDefaultDateRange(
-  query: ComparableColumnQuery,
-  value: unknown,
-  range: { column: string; time: boolean }
-): void {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return
-  const record = value as Record<string, unknown>
+function appliedDateRange(
+  range: { column: string; time: boolean },
+  data: FormData
+): AppliedDateRange {
   const bounds = dateRangeBounds(
     {
-      from: typeof record.from === 'string' ? record.from : null,
-      until: typeof record.until === 'string' ? record.until : null,
+      from: typeof data.from === 'string' ? data.from : null,
+      until: typeof data.until === 'string' ? data.until : null,
     },
     { time: range.time, zone: appTimeZone() }
   )
-  if (bounds.from) query.where(range.column, bounds.from.operator, bounds.from.value)
-  if (bounds.until) query.where(range.column, bounds.until.operator, bounds.until.value)
+  return { column: range.column, ...bounds }
 }
 
 function dateRangeIndicators(
@@ -1156,10 +1147,11 @@ function parseForm(
   input: Record<string, unknown>,
   values: Record<string, FilterValue>,
   echo: Record<string, FilterValue>,
-  filterQueries: Record<string, (query: unknown, value: FilterValue) => void>
+  filterQueries: Record<string, (query: unknown, value: FilterValue) => void>,
+  dateRanges: Record<string, AppliedDateRange>
 ): void {
   if (!Object.prototype.hasOwnProperty.call(input, def.key)) {
-    fillForm(def, null, values, echo, filterQueries)
+    fillForm(def, null, values, echo, filterQueries, dateRanges)
     return
   }
   const raw = input[def.key]
@@ -1168,10 +1160,10 @@ function parseForm(
     return
   }
   if (typeof raw !== 'object' || Array.isArray(raw)) {
-    fillForm(def, null, values, echo, filterQueries)
+    fillForm(def, null, values, echo, filterQueries, dateRanges)
     return
   }
-  fillForm(def, raw as Record<string, unknown>, values, echo, filterQueries)
+  fillForm(def, raw as Record<string, unknown>, values, echo, filterQueries, dateRanges)
 }
 
 function fillForm(
@@ -1179,7 +1171,8 @@ function fillForm(
   record: Record<string, unknown> | null,
   values: Record<string, FilterValue>,
   echo: Record<string, FilterValue>,
-  filterQueries: Record<string, (query: unknown, value: FilterValue) => void>
+  filterQueries: Record<string, (query: unknown, value: FilterValue) => void>,
+  dateRanges: Record<string, AppliedDateRange>
 ): void {
   const data: FormData = {}
   const echoed: Record<string, string | number | boolean> = {}
@@ -1193,9 +1186,12 @@ function fillForm(
   if (Object.keys(echoed).length > 0) echo[def.key] = echoed
   if (!active) return
   values[def.key] = data
-  if (!def.queryFn) return
-  const fn = def.queryFn
-  filterQueries[def.key] = (query, value) => fn(query, value)
+  if (def.queryFn) {
+    const fn = def.queryFn
+    filterQueries[def.key] = (query, value) => fn(query, value)
+    return
+  }
+  if (def.range) dateRanges[def.key] = appliedDateRange(def.range, data)
 }
 
 function fillFormField(

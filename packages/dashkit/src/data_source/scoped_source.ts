@@ -113,16 +113,18 @@ export class ScopedSource<T, TQuery = unknown> implements DataSource<T, TQuery> 
   }
 
   /**
-   * The foreign key is a plain filter. A callback on that key is dropped so
-   * a child filter cannot replace the owner scope. `list` and `count` pass
-   * the full list params. `aggregate` passes only search, filters, and the
-   * aggregates, with no page or sort.
+   * The foreign key is a plain filter. A callback or a date range on that
+   * key is dropped so a child filter cannot replace the owner scope.
+   * `list` and `count` pass the full list params. `aggregate` passes search,
+   * filters, `dateRanges`, and the aggregates, with no page or sort.
    */
-  private withOwnerScope<T extends Pick<ListParams, 'filters' | 'filterQueries' | 'search'>>(
-    params: T
-  ): T {
+  private withOwnerScope<
+    T extends Pick<ListParams, 'filters' | 'filterQueries' | 'dateRanges' | 'search'>,
+  >(params: T): T {
     const filterQueries = params.filterQueries ? { ...params.filterQueries } : undefined
     if (filterQueries) delete filterQueries[this.foreignKey]
+    const dateRanges = params.dateRanges ? { ...params.dateRanges } : undefined
+    if (dateRanges) delete dateRanges[this.foreignKey]
 
     const next: T = {
       ...params,
@@ -130,6 +132,8 @@ export class ScopedSource<T, TQuery = unknown> implements DataSource<T, TQuery> 
     }
     if (filterQueries && Object.keys(filterQueries).length > 0) next.filterQueries = filterQueries
     else delete next.filterQueries
+    if (dateRanges && Object.keys(dateRanges).length > 0) next.dateRanges = dateRanges
+    else delete next.dateRanges
     return next
   }
 

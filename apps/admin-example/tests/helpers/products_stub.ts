@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http'
-import { DateTime } from 'luxon'
+import type { DateTime } from 'luxon'
 import { dateRangeBounds } from '@shiftsec/dashkit'
 
 /**
@@ -87,14 +87,12 @@ function seedRows(): ProductRow[] {
 
 function createdAtInBounds(
   createdAt: string,
-  bounds: { from?: { operator: string; value: string }; until?: { operator: string; value: string } },
-  zone: string
+  bounds: { from?: { operator: string; at: DateTime }; until?: { operator: string; at: DateTime } }
 ): boolean {
   const time = Date.parse(createdAt)
-  const millis = (value: string) => DateTime.fromFormat(value, 'yyyy-MM-dd HH:mm:ss', { zone }).toMillis()
-  if (bounds.from && time < millis(bounds.from.value)) return false
+  if (bounds.from && time < bounds.from.at.toMillis()) return false
   if (bounds.until) {
-    const end = millis(bounds.until.value)
+    const end = bounds.until.at.toMillis()
     if (bounds.until.operator === '<' ? time >= end : time > end) return false
   }
   return true
@@ -149,7 +147,7 @@ export function startProductsStub({
           { from: createdFrom, until: createdUntil },
           { time: false, zone }
         )
-        filtered = filtered.filter((row) => createdAtInBounds(row.createdAt, bounds, zone))
+        filtered = filtered.filter((row) => createdAtInBounds(row.createdAt, bounds))
       }
 
       const brands = url.searchParams.getAll('brandId[]')

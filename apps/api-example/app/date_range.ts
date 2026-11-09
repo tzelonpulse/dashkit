@@ -6,9 +6,10 @@ export interface DateBound {
 }
 
 /**
- * Same half-open day rule as dashkit's `dateRangeBounds`. api-example cannot
- * import dashkit, so the products endpoint keeps its own copy. `zone` is the
- * process `TZ`, falling back to UTC.
+ * Half-open day bounds as `yyyy-MM-dd HH:mm:ss` wall time. api-example cannot
+ * import dashkit. ApiSource forwards the raw `from` / `until` strings, and
+ * this endpoint applies them. `zone` is the process `TZ`, falling back to UTC.
+ * dashkit's `dateRangeBounds` returns instants; LucidSource formats those.
  */
 export function dateRangeBounds(
   data: { from: string | null; until: string | null },

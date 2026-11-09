@@ -1,11 +1,14 @@
 import { test } from '@japa/runner'
+import vine from '@vinejs/vine'
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
+import { LucidSource, column, defineResource } from '@shiftsec/dashkit'
+import dashkit from '@shiftsec/dashkit/services/main'
 import Comment from '#models/comment'
 import Post from '#models/post'
 import User from '#models/user'
-import { syncDatabaseTimeZone, useTimeZone } from '#tests/helpers/timezone'
+import { useTimeZone } from '#tests/helpers/timezone'
 
 async function createAdmin() {
   return User.create({
@@ -22,7 +25,25 @@ function containsFunction(value: unknown): boolean {
 }
 
 test.group('Dashkit table filters', (group) => {
-  group.setup(() => testUtils.db().migrate())
+  group.setup(async () => {
+    await testUtils.db().migrate()
+    dashkit.register([
+      defineResource({
+        name: 'instantPosts',
+        nav: { hidden: true },
+        source: new LucidSource(Post),
+        transformer: (post) => ({ title: post.title }),
+        validator: vine.object({}),
+        form: () => [],
+        table: () => [column('title')],
+        filters: (tableFilter) => [
+          tableFilter
+            .dateRange('publishedAt', { column: 'published_at', time: true })
+            .label('Published'),
+        ],
+      }),
+    ])
+  })
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   test('filter narrows the table and is echoed back', async ({ client, assert }) => {
@@ -310,7 +331,6 @@ test.group('Dashkit table filters', (group) => {
 
     {
       using _tz = useTimeZone(zone)
-      await syncDatabaseTimeZone()
       const response = await client
         .get('/admin/posts')
         .qs({ filter: { publishedAt: { from: '2026-10-01' } } })
@@ -334,7 +354,6 @@ test.group('Dashkit table filters', (group) => {
 
     {
       using _tz = useTimeZone(zone)
-      await syncDatabaseTimeZone()
       const response = await client
         .get('/admin/posts')
         .qs({ filter: { publishedAt: { until: '2026-10-15' } } })
@@ -360,7 +379,6 @@ test.group('Dashkit table filters', (group) => {
 
     {
       using _tz = useTimeZone(zone)
-      await syncDatabaseTimeZone()
       const response = await client
         .get('/admin/posts')
         .qs({ filter: { publishedAt: { from: '2026-10-01', until: '2026-10-15' } } })
@@ -388,6 +406,86 @@ test.group('Dashkit table filters', (group) => {
           },
         ]
       )
+    }
+  })
+
+  async function useNewYorkSession(): Promise<void> {
+    if (db.connection().dialect.name !== 'postgres') return
+    await db.rawQuery(`SET LOCAL TIME ZONE 'America/New_York'`)
+  }
+
+  function titles(table: { rows: Array<{ values: { title: string } }> }): string[] {
+    return table.rows.map((row) => row.values.title).sort()
+  }
+
+  test('a from bound includes 00:30 in the app zone when the session zone differs', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await createAdmin()
+    await Post.createMany([
+      postOn('Outside', DateTime.fromISO('2026-09-30T23:30:00+03:00', { setZone: true })),
+      postOn('Inside', DateTime.fromISO('2026-10-01T00:30:00+03:00', { setZone: true })),
+    ])
+
+    {
+      using _tz = useTimeZone('Asia/Jerusalem')
+      await useNewYorkSession()
+      const response = await client
+        .get('/admin/posts')
+        .qs({ filter: { publishedAt: { from: '2026-10-01' } } })
+        .withInertia()
+        .loginAs(admin)
+      const table = response.inertiaProps.table as any
+      assert.deepEqual(titles(table), ['Inside'])
+    }
+  })
+
+  test('an until bound excludes the next app-zone midnight when the session zone differs', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await createAdmin()
+    await Post.createMany([
+      postOn('Outside', DateTime.fromISO('2026-09-30T23:30:00+03:00', { setZone: true })),
+      postOn('Inside', DateTime.fromISO('2026-10-01T00:30:00+03:00', { setZone: true })),
+    ])
+
+    {
+      using _tz = useTimeZone('Asia/Jerusalem')
+      await useNewYorkSession()
+      const response = await client
+        .get('/admin/posts')
+        .qs({ filter: { publishedAt: { until: '2026-09-30' } } })
+        .withInertia()
+        .loginAs(admin)
+      const table = response.inertiaProps.table as any
+      assert.deepEqual(titles(table), ['Outside'])
+    }
+  })
+
+  test('time mode compares the exact instant when the session zone differs', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await createAdmin()
+    await Post.createMany([
+      postOn('Outside', DateTime.fromISO('2026-09-30T23:30:00+03:00', { setZone: true })),
+      postOn('Inside', DateTime.fromISO('2026-10-01T00:30:00+03:00', { setZone: true })),
+    ])
+    const instant = '2026-09-30T23:30:00+03:00'
+
+    {
+      using _tz = useTimeZone('Asia/Jerusalem')
+      await useNewYorkSession()
+      const response = await client
+        .get('/admin/instantPosts')
+        .qs({ filter: { publishedAt: { from: instant, until: instant } } })
+        .withInertia()
+        .loginAs(admin)
+      const table = response.inertiaProps.table as any
+      assert.deepEqual(table.filters.publishedAt, { from: instant, until: instant })
+      assert.deepEqual(titles(table), ['Outside'])
     }
   })
 

@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
 import { ScopedSource, type DataSource, type ListParams } from '../src/index.ts'
 
 interface Row {
@@ -104,6 +105,47 @@ test.group('ScopedSource', () => {
     assert.deepEqual(calls[0].filters, { status: ['pending', 'spam'], postId: 7 })
     assert.strictEqual(calls[0].filterQueries?.status, statusQuery)
     assert.isUndefined(calls[0].filterQueries?.postId)
+  })
+
+  test('keeps the owner id and drops a date range on the foreign key', async ({ assert }) => {
+    const calls: ListParams[] = []
+    const inner: DataSource<Row> = {
+      async list(params) {
+        calls.push(params)
+        return { rows: [], total: 0, page: params.page, perPage: params.perPage }
+      },
+      async find() {
+        return null
+      },
+      async create(input) {
+        return { id: 1, postId: input.postId as number, body: '' }
+      },
+      async update(id) {
+        return { id: Number(id), postId: 7, body: '' }
+      },
+      async delete() {},
+    }
+
+    const published = {
+      column: 'published_at',
+      from: { operator: '>=' as const, at: DateTime.fromISO('2026-10-01T00:00:00.000Z') },
+    }
+    await new ScopedSource(inner, 'postId', 7).list({
+      page: 1,
+      perPage: 15,
+      filters: { publishedAt: { from: '2026-10-01', until: null }, postId: 9 },
+      dateRanges: {
+        publishedAt: published,
+        postId: {
+          column: 'post_id',
+          from: { operator: '>=', at: DateTime.fromISO('2026-01-01T00:00:00.000Z') },
+        },
+      },
+    })
+
+    assert.equal(calls[0].filters?.postId, 7)
+    assert.isUndefined(calls[0].dateRanges?.postId)
+    assert.strictEqual(calls[0].dateRanges?.publishedAt, published)
   })
 
   test('passes options and optionLabels through to the inner source', async ({ assert }) => {

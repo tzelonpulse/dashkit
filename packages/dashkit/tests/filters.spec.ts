@@ -1,5 +1,6 @@
 import type { LucidModel } from '@adonisjs/lucid/types/model'
 import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
 import vine from '@vinejs/vine'
 import {
   ApiSource,
@@ -18,6 +19,7 @@ import {
   type DataSource,
   type ListParams,
 } from '../src/index.ts'
+import { formatDateRangeBound } from '../src/data_source/lucid_source.ts'
 import { useTimeZone } from './helpers/timezone.ts'
 
 const statusOptions = [
@@ -658,27 +660,46 @@ test.group('form filters', () => {
 })
 
 test.group('date range filters', () => {
-  test('day bounds in Asia/Jerusalem are half-open and converted to UTC', ({ assert }) => {
-    assert.deepEqual(
-      dateRangeBounds({ from: '2026-01-15', until: '2026-01-15' }, { time: false, zone: 'Asia/Jerusalem' }),
-      {
-        from: { operator: '>=', value: '2026-01-15 00:00:00' },
-        until: { operator: '<', value: '2026-01-16 00:00:00' },
-      }
+  test('day bounds in Asia/Jerusalem are half-open instants', ({ assert }) => {
+    const bounds = dateRangeBounds(
+      { from: '2026-01-15', until: '2026-01-15' },
+      { time: false, zone: 'Asia/Jerusalem' }
     )
+    assert.equal(bounds.from?.operator, '>=')
+    assert.equal(bounds.from?.at.zoneName, 'Asia/Jerusalem')
+    assert.equal(bounds.from?.at.toISO(), '2026-01-15T00:00:00.000+02:00')
+    assert.equal(bounds.until?.operator, '<')
+    assert.equal(bounds.until?.at.toISO(), '2026-01-16T00:00:00.000+02:00')
   })
 
-  test('time mode in Asia/Jerusalem uses that zone wall time', ({ assert }) => {
-    assert.deepEqual(
-      dateRangeBounds(
-        { from: '2026-01-15T10:00:00.000Z', until: '2026-01-15T12:00:00.000Z' },
-        { time: true, zone: 'Asia/Jerusalem' }
-      ),
-      {
-        from: { operator: '>=', value: '2026-01-15 12:00:00' },
-        until: { operator: '<=', value: '2026-01-15 14:00:00' },
-      }
+  test('day bounds span the Asia/Jerusalem late-October fallback', ({ assert }) => {
+    const bounds = dateRangeBounds(
+      { from: '2026-10-25', until: '2026-10-25' },
+      { time: false, zone: 'Asia/Jerusalem' }
     )
+    assert.equal(bounds.from?.at.toISO(), '2026-10-25T00:00:00.000+03:00')
+    assert.equal(bounds.until?.at.toISO(), '2026-10-26T00:00:00.000+02:00')
+    assert.equal(bounds.until?.at.toUTC().toISO(), '2026-10-25T22:00:00.000Z')
+  })
+
+  test('time mode in Asia/Jerusalem keeps the instant', ({ assert }) => {
+    const bounds = dateRangeBounds(
+      { from: '2026-01-15T10:00:00.000Z', until: '2026-01-15T12:00:00.000Z' },
+      { time: true, zone: 'Asia/Jerusalem' }
+    )
+    assert.equal(bounds.from?.operator, '>=')
+    assert.equal(bounds.from?.at.toISO(), '2026-01-15T12:00:00.000+02:00')
+    assert.equal(bounds.until?.operator, '<=')
+    assert.equal(bounds.until?.at.toISO(), '2026-01-15T14:00:00.000+02:00')
+  })
+
+  test('time mode keeps both offsets of the Asia/Jerusalem fallback hour', ({ assert }) => {
+    const bounds = dateRangeBounds(
+      { from: '2026-10-25T01:30:00+03:00', until: '2026-10-25T01:30:00+02:00' },
+      { time: true, zone: 'Asia/Jerusalem' }
+    )
+    assert.equal(bounds.from?.at.toUTC().toISO(), '2026-10-24T22:30:00.000Z')
+    assert.equal(bounds.until?.at.toUTC().toISO(), '2026-10-24T23:30:00.000Z')
   })
 
   test('an inverted range is kept and not swapped', ({ assert }) => {
@@ -688,18 +709,75 @@ test.group('date range filters', () => {
     assert.deepEqual(parsed.values.createdAt, { from: '2026-10-15', until: '2026-10-01' })
   })
 
-  test('the default query uses the column option and the app timezone', ({ assert }) => {
+  test('buildTable sends app-zone instants when a date range has no custom query', async ({
+    assert,
+  }) => {
     using _tz = useTimeZone('Asia/Jerusalem')
-    const calls: Array<[string, string, string]> = []
-    const def = filter.dateRange('publishedAt', { column: 'published_at' })
-    def.queryFn?.(
-      { where: (column: string, operator: string, value: string) => calls.push([column, operator, value]) },
-      { from: '2026-01-15', until: '2026-01-15' }
-    )
-    assert.deepEqual(calls, [
-      ['published_at', '>=', '2026-01-15 00:00:00'],
-      ['published_at', '<', '2026-01-16 00:00:00'],
-    ])
+    const received: ListParams[] = []
+    const source = {
+      async list(params: ListParams) {
+        received.push(params)
+        return { rows: [], total: 0, page: params.page, perPage: params.perPage }
+      },
+    } as unknown as DataSource
+    const resource = defineResource({
+      name: 'posts',
+      source,
+      transformer: (record) => record as Record<string, unknown>,
+      validator: vine.object({}),
+      form: () => [],
+      table: () => [column('title')],
+      filters: () => [filter.dateRange('publishedAt', { column: 'published_at' })],
+    })
+
+    await buildTable(resource, {
+      page: 1,
+      perPage: 15,
+      filters: { publishedAt: { from: '2026-10-01', until: '2026-10-15' } },
+      prefix: '/admin',
+    })
+
+    assert.deepEqual(received[0].filters?.publishedAt, { from: '2026-10-01', until: '2026-10-15' })
+    assert.isUndefined(received[0].filterQueries)
+    assert.equal(received[0].dateRanges?.publishedAt.column, 'published_at')
+    assert.equal(received[0].dateRanges?.publishedAt.from?.operator, '>=')
+    assert.equal(received[0].dateRanges?.publishedAt.from?.at.toISO(), '2026-10-01T00:00:00.000+03:00')
+    assert.equal(received[0].dateRanges?.publishedAt.until?.operator, '<')
+    assert.equal(received[0].dateRanges?.publishedAt.until?.at.toISO(), '2026-10-16T00:00:00.000+03:00')
+  })
+
+  test('a custom date-range query receives the raw value', ({ assert }) => {
+    const seen: unknown[] = []
+    const def = filter.dateRange('publishedAt', { column: 'published_at' }).query((_query, data) => {
+      seen.push(data)
+    })
+    const parsed = parseFilterInput([def], {
+      publishedAt: { from: '2026-10-01', until: '2026-10-15' },
+    })
+    assert.isUndefined(parsed.dateRanges)
+    parsed.filterQueries?.publishedAt({}, parsed.values.publishedAt as never)
+    assert.deepEqual(seen, [{ from: '2026-10-01', until: '2026-10-15' }])
+  })
+
+  test('a date range without .query() is allowed on LucidSource', ({ assert }) => {
+    const resource = defineResource({
+      name: 'posts',
+      source: new LucidSource({} as never),
+      transformer: (record) => record as Record<string, unknown>,
+      validator: vine.object({}),
+      form: () => [],
+      table: () => [column('title')],
+      filters: () => [filter.dateRange('createdAt')],
+    })
+    assert.equal(resource.filters?.()[0]?.key, 'createdAt')
+  })
+
+  test('postgres binds a UTC offset instant and other dialects keep wall time', ({ assert }) => {
+    const at = DateTime.fromISO('2026-10-25T00:00:00.000+03:00', { setZone: true })
+    assert.equal(formatDateRangeBound(at, 'postgres'), '2026-10-24T21:00:00.000Z')
+    assert.equal(formatDateRangeBound(at, 'better-sqlite3'), '2026-10-25 00:00:00')
+    assert.equal(formatDateRangeBound(at, 'mysql'), '2026-10-25 00:00:00')
+    assert.equal(formatDateRangeBound(at, 'oracle'), '2026-10-25 00:00:00')
   })
 
   test('chips name each bound and can be removed separately', ({ assert }) => {

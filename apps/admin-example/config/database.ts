@@ -68,13 +68,6 @@ const dbConfig = defineConfig({
       schemaGeneration: {
         rulesPaths: ['#database/schema_rules'],
       },
-      pool: {
-        afterCreate: (conn, done) => {
-          const zone =
-            process.env.TZ && /^[A-Za-z0-9_/+-]+$/.test(process.env.TZ) ? process.env.TZ : 'UTC'
-          conn.query(`SET TIME ZONE '${zone}'`, (error: Error | undefined) => done(error, conn))
-        },
-      },
       debug: app.inDev,
     },
 

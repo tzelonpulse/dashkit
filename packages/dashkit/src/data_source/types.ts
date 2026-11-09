@@ -1,3 +1,25 @@
+import type { DateTime } from 'luxon'
+
+/**
+ * One side of a date-range comparison. `at` is an instant in the app
+ * timezone. The source formats it. `filters.ts` does not.
+ */
+export interface DateRangeInstant {
+  operator: '>=' | '<=' | '<'
+  at: DateTime
+}
+
+/**
+ * A date-range filter with no custom `.query()`. LucidSource formats each
+ * `at` for the query's dialect and compares the column. ApiSource ignores
+ * this and forwards the raw `from` / `until` strings.
+ */
+export interface AppliedDateRange {
+  column: string
+  from?: DateRangeInstant
+  until?: DateRangeInstant
+}
+
 /**
  * A parsed filter value. A single select is a string, a multi-select is a
  * string[], and a ternary is a boolean. A form filter is a record of its
@@ -20,6 +42,10 @@ export type FilterValue =
  * runs each one inside its own `where` group. ApiSource ignores them.
  * A foreign key pinned by ScopedSource stays a plain filter value, with no
  * callback, so the owner scope cannot be replaced.
+ *
+ * `dateRanges` carries date-range filters that have no custom `.query()`.
+ * A custom `.query()` wins: that key is absent here and the callback
+ * receives the raw value. There is no third callback argument.
  */
 export interface ListParams {
   page: number
@@ -27,6 +53,7 @@ export interface ListParams {
   sort?: { key: string; dir: 'asc' | 'desc' }
   filters?: Record<string, unknown>
   filterQueries?: Record<string, (query: unknown, value: FilterValue) => void>
+  dateRanges?: Record<string, AppliedDateRange>
   search?: string
 }
 
@@ -36,7 +63,7 @@ export type AggregateFn = 'sum' | 'avg' | 'count'
  * Same constraints as `list`, with no page, perPage, or sort. Aliases are
  * generated (`a0`, `a1`, ...) and never come from user input.
  */
-export type AggregateParams = Pick<ListParams, 'filters' | 'filterQueries' | 'search'> & {
+export type AggregateParams = Pick<ListParams, 'filters' | 'filterQueries' | 'dateRanges' | 'search'> & {
   aggregates: Array<{ alias: string; fn: AggregateFn; column: string }>
 }
 
@@ -174,8 +201,10 @@ export interface DataSource<T = Record<string, unknown>, TQuery = unknown> {
    * callback. That comparison cannot take an object, and a checkbox has
    * no column value of its own. LucidSource sets this. A `form()` or
    * `checkbox()` filter without `.query()` then throws when the resource
-   * is defined. ApiSource leaves it unset and forwards the value.
-   * `defineResource` reads the flag. It does not check the source's class.
+   * is defined. A `dateRange` with no `.query()` does not throw: the
+   * source applies `ListParams.dateRanges`. ApiSource leaves the flag
+   * unset and forwards the value. `defineResource` reads the flag. It
+   * does not check the source's class.
    */
   requiresFilterQuery?: boolean
   /**
