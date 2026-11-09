@@ -110,6 +110,8 @@ node ace make:dashkit:resource Post
 
 This scaffolds `app/admin/resources/post_resource.ts` with the full skeleton (source, transformer, validator, form, table) and reminds you to register it in `start/dashkit.ts`. Fill in the blanks — see [Resources](resources.md) — and visit `/admin/posts`.
 
+A page that is not a resource (settings, a report) is `node ace make:dashkit:page Settings`. See [Custom pages](pages.md).
+
 ## Toasts (optional but expected)
 
 Dashkit flashes `"Post saved"`-style messages through the session (`success` key). If your Inertia middleware shares flash messages and your layout renders them (the Adonis starter does both, via sonner), save/create/delete toasts work out of the box. Without sessions, dashkit degrades silently.

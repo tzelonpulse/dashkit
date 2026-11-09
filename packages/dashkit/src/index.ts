@@ -46,8 +46,11 @@ export type {
   ResourceDefinition,
 } from './define_resource.ts'
 
+export { definePage } from './define_page.ts'
+export type { PageConfig, PageContext, PageDefinition, PageQuery } from './define_page.ts'
+
 export { buildNav } from './schema/nav_builder.ts'
-export type { BuildNavOptions } from './schema/nav_builder.ts'
+export type { BuildNavOptions, NavEntry } from './schema/nav_builder.ts'
 export type { NavItem, NavSchema } from './schema/nav_types.ts'
 
 export { action, ActionDef } from './actions.ts'
@@ -139,6 +142,7 @@ export type {
   Operation,
   RelationSelectNode,
   RepeaterNode,
+  PageSchema,
   SchemaNode,
   SectionNode,
   SelectNode,

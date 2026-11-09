@@ -1,7 +1,8 @@
 import type { ComponentType, ReactNode } from 'react'
 // Type-only imports from the server half — erased at compile time, so no
 // server code ever reaches the browser bundle.
-import type { FieldNode, LayoutNode, SchemaNode } from '../schema/types'
+import type { NavItem, NavSchema } from '../schema/nav_types'
+import type { FieldNode, LayoutNode, PageSchema, SchemaNode } from '../schema/types'
 
 export type {
   ActionSpec,
@@ -31,7 +32,8 @@ export type {
 export type { FilterIndicator, FilterSpec, TableColumn, TableRow, TableSchema } from '../schema/table_types'
 export type { FilterValue } from '../data_source/types'
 export type { RelationSchema, RelationTab } from '../schema/relation_types'
-export type { NavItem, NavSchema } from '../schema/nav_types'
+export type { NavItem, NavSchema }
+export type { PageSchema }
 
 export interface FieldProps {
   node: FieldNode
@@ -68,3 +70,9 @@ export interface NodeResolverProps {
 export type FieldRegistry = Record<string, ComponentType<FieldProps>>
 export type LayoutRegistry = Record<string, ComponentType<LayoutProps>>
 export type DisplayRegistry = Record<string, ComponentType<DisplayProps>>
+
+/** Props an app page receives. `T` is the loader's return value. */
+export type PageProps<T extends Record<string, unknown> = Record<string, never>> = {
+  page: PageSchema
+  nav?: NavSchema
+} & T

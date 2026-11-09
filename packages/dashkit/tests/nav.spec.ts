@@ -1,6 +1,6 @@
 import { test } from '@japa/runner'
 import vine from '@vinejs/vine'
-import { buildNav, defineResource, type DataSource } from '../src/index.ts'
+import { buildNav, defineResource, humanize, type DataSource, type NavEntry } from '../src/index.ts'
 
 function makeResource(name: string, nav?: Parameters<typeof defineResource>[0]['nav']) {
   return defineResource({
@@ -13,10 +13,19 @@ function makeResource(name: string, nav?: Parameters<typeof defineResource>[0]['
   })
 }
 
+function asEntries(resources: Array<ReturnType<typeof makeResource>>, prefix = '/admin'): NavEntry[] {
+  return resources.map((resource, registrationIndex) => ({
+    label: resource.nav?.label ?? humanize(resource.name),
+    url: `${prefix}/${resource.name}`,
+    nav: resource.nav,
+    registrationIndex,
+  }))
+}
+
 test.group('buildNav', () => {
   test('derives items from resources: labels, urls, groups, sort, badges', async ({ assert }) => {
     const nav = await buildNav(
-      [
+      asEntries([
         makeResource('posts', { group: 'Content', sort: 1 }),
         makeResource('comments', {
           group: 'Content',
@@ -26,8 +35,8 @@ test.group('buildNav', () => {
         makeResource('products', { label: 'Catalog items', group: 'Catalog' }),
         makeResource('secrets', { hidden: true }),
         makeResource('tags'),
-      ],
-      { prefix: '/admin', brand: 'Dashkit Demo' }
+      ]),
+      { brand: 'Dashkit Demo' }
     )
 
     assert.deepEqual(nav, {
@@ -43,12 +52,12 @@ test.group('buildNav', () => {
 
   test('sorts by nav.sort then registration order', async ({ assert }) => {
     const nav = await buildNav(
-      [
+      asEntries([
         makeResource('zebras'),
         makeResource('apples', { sort: -1 }),
         makeResource('middles'),
-      ],
-      { prefix: '/admin', brand: 'X' }
+      ]),
+      { brand: 'X' }
     )
 
     assert.deepEqual(

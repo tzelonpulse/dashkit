@@ -20,6 +20,7 @@ import {
   inertiaOf,
   navProps,
   promoteFileFields,
+  requireResource,
 } from './handler_context.ts'
 
 function trimSlash(prefix: string): string {
@@ -104,7 +105,7 @@ async function openRelation(
   parentAbility: 'view' | 'update',
   childAbility: ResourceAbility
 ): Promise<OpenedRelation | null> {
-  const parent = registry.get(ctx.params.resource)
+  const parent = requireResource(ctx, registry)
   const parentRecord = await parent.source.find(ctx.params.id)
   if (!parentRecord) {
     notFound(ctx, parent.name, ctx.params.id)

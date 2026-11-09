@@ -23,7 +23,7 @@ export interface EmptyStateConfig {
 }
 
 export interface NavConfig {
-  /** Menu label; defaults to the humanized resource name */
+  /** Menu label; defaults to the humanized resource name, or the page title */
   label?: string
   /** Collapasible-group heading the item sits under */
   group?: string
@@ -32,6 +32,10 @@ export interface NavConfig {
   /** Server-computed badge (e.g. a pending count), resolved per render */
   badge?: () => Promise<string | number | null> | string | number | null
   hidden?: boolean
+  /**
+   * Reserved for nav icons (#20). Accepted on the config and not rendered yet.
+   */
+  icon?: IconName
 }
 
 export interface ResourceConfig<T, S extends DataSource<T> = DataSource<T>> {
@@ -76,6 +80,7 @@ export interface ResourceConfig<T, S extends DataSource<T> = DataSource<T>> {
 }
 
 export interface ResourceDefinition<T = Record<string, unknown>> {
+  kind: 'resource'
   name: string
   source: DataSource<T>
   serialize: SerializeFn<T>
@@ -90,6 +95,8 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   nav?: NavConfig
   authorize?: AuthorizeHook
   idKey: string
+  /** Set by `DashkitRegistry.register`. Sort fallback for the merged nav. */
+  registrationIndex: number
 }
 
 function assertEmptyState(name: string, emptyState: EmptyStateConfig | undefined): void {
@@ -137,6 +144,7 @@ export function defineResource<T, S extends DataSource<T>>(
   assertResourceFilters(filters?.() ?? [], config.source)
 
   return {
+    kind: 'resource',
     name: config.name,
     source: config.source,
     serialize: normalizeTransformer(config.transformer),
@@ -150,5 +158,6 @@ export function defineResource<T, S extends DataSource<T>>(
     nav: config.nav,
     authorize: config.authorize,
     idKey: config.idKey ?? 'id',
+    registrationIndex: 0,
   }
 }

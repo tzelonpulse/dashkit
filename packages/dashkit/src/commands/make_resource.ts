@@ -1,8 +1,7 @@
-import { access, mkdir, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
 import { BaseCommand, args } from '@adonisjs/core/ace'
 import type { CommandOptions } from '@adonisjs/core/types/ace'
 import string from '@adonisjs/core/helpers/string'
+import { writeNewFile } from './write_stub.ts'
 
 function stubFor(entity: string, modelFile: string, slug: string): string {
   return `import vine from '@vinejs/vine'
@@ -60,21 +59,9 @@ export default class MakeDashkitResource extends BaseCommand {
     const modelFile = string.snakeCase(entity)
     const slug = string.pluralize(string.snakeCase(entity))
     const relativePath = `app/admin/resources/${modelFile}_resource.ts`
-    const path = this.app.makePath(relativePath)
+    const created = await writeNewFile(this, relativePath, stubFor(entity, modelFile, slug))
+    if (!created) return
 
-    const alreadyExists = await access(path)
-      .then(() => true)
-      .catch(() => false)
-    if (alreadyExists) {
-      this.logger.error(`${relativePath} already exists`)
-      this.exitCode = 1
-      return
-    }
-
-    await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, stubFor(entity, modelFile, slug))
-
-    this.logger.success(`created ${relativePath}`)
     this.logger.info(
       `register it in start/dashkit.ts: dashkit.register([..., ${entity}Resource])`
     )

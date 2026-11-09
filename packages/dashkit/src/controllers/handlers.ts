@@ -30,6 +30,7 @@ import {
   canFor,
   denialMessage,
   ensureAuthorized,
+  requireResource,
   flashError,
   flashSuccess,
   formInputFromQuery,
@@ -38,6 +39,7 @@ import {
   promoteFileFields,
 } from './handler_context.ts'
 import { resourceLabels } from '../schema/resource_labels.ts'
+import { handlePage } from './page_handlers.ts'
 import { ownerRelations } from './relation_handlers.ts'
 
 /** POST :prefix/uploads — out-of-band multipart; the form only ever sees the token */
@@ -187,7 +189,7 @@ function sendGate(ctx: HttpContext, gate: Extract<ActionGate, { ok: false }>) {
  * Success, denial, cancel, and an unknown record flash a toast and redirect.
  */
 export async function handleAction(ctx: HttpContext, registry: DashkitRegistry) {
-  const resource = registry.get(ctx.params.resource)
+  const resource = requireResource(ctx, registry)
   const definition = resource.actions?.().find((def) => def.name === ctx.params.name)
 
   if (!definition?.handler) {
@@ -281,7 +283,7 @@ async function runHandler(
  * Registered beside the POST action route, before any `/:id` route.
  */
 export async function handleActionForm(ctx: HttpContext, registry: DashkitRegistry) {
-  const resource = registry.get(ctx.params.resource)
+  const resource = requireResource(ctx, registry)
   const definition = resource.actions?.().find((def) => def.name === ctx.params.name)
 
   if (!definition?.handler) {
@@ -355,7 +357,7 @@ async function readRelationOptions(
 }
 
 export async function handleRelationOptions(ctx: HttpContext, registry: DashkitRegistry) {
-  const resource = registry.get(ctx.params.resource)
+  const resource = requireResource(ctx, registry)
   if (!(await ensureAuthorized(ctx, resource, 'viewAny'))) return
   const options = await readRelationOptions(ctx, resource, ctx.params.field)
   if (!options) return
@@ -364,7 +366,7 @@ export async function handleRelationOptions(ctx: HttpContext, registry: DashkitR
 
 /** Options for one relation filter, using that filter's scope and label. */
 export async function handleFilterRelationOptions(ctx: HttpContext, registry: DashkitRegistry) {
-  const resource = registry.get(ctx.params.resource)
+  const resource = requireResource(ctx, registry)
   if (!(await ensureAuthorized(ctx, resource, 'viewAny'))) return
 
   const def = (resource.filters?.() ?? []).find(
@@ -387,7 +389,10 @@ export async function handleFilterRelationOptions(ctx: HttpContext, registry: Da
 }
 
 export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
-  const resource = registry.get(ctx.params.resource)
+  const page = registry.page(ctx.params.resource)
+  if (page) return handlePage(ctx, registry, page)
+
+  const resource = requireResource(ctx, registry)
   if (!(await ensureAuthorized(ctx, resource, 'viewAny'))) return
   const qs = ctx.request.qs()
 
@@ -410,7 +415,7 @@ export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
 }
 
 export async function handleCreate(ctx: HttpContext, registry: DashkitRegistry) {
-  const resource = registry.get(ctx.params.resource)
+  const resource = requireResource(ctx, registry)
   if (!(await ensureAuthorized(ctx, resource, 'create'))) return
 
   const queryString = ctx.request.qs()
@@ -433,7 +438,7 @@ export async function handleStore(
   registry: DashkitRegistry,
   uploads: UploadService
 ) {
-  const resource = registry.get(ctx.params.resource)
+  const resource = requireResource(ctx, registry)
   if (!(await ensureAuthorized(ctx, resource, 'create'))) return
 
   const payload = (await ctx.request.validateUsing(resource.validator as any)) as Record<
@@ -451,7 +456,7 @@ export async function handleStore(
 }
 
 export async function handleShow(ctx: HttpContext, registry: DashkitRegistry) {
-  const resource = registry.get(ctx.params.resource)
+  const resource = requireResource(ctx, registry)
   const record = await resource.source.find(ctx.params.id)
 
   if (!record) {
@@ -482,7 +487,7 @@ export async function handleShow(ctx: HttpContext, registry: DashkitRegistry) {
 }
 
 export async function handleDestroy(ctx: HttpContext, registry: DashkitRegistry) {
-  const resource = registry.get(ctx.params.resource)
+  const resource = requireResource(ctx, registry)
   const record = await resource.source.find(ctx.params.id)
 
   if (!record) {
@@ -500,7 +505,7 @@ export async function handleDestroy(ctx: HttpContext, registry: DashkitRegistry)
 }
 
 export async function handleEdit(ctx: HttpContext, registry: DashkitRegistry) {
-  const resource = registry.get(ctx.params.resource)
+  const resource = requireResource(ctx, registry)
   const record = await resource.source.find(ctx.params.id)
 
   if (!record) {
@@ -542,7 +547,7 @@ export async function handleUpdate(
   registry: DashkitRegistry,
   uploads: UploadService
 ) {
-  const resource = registry.get(ctx.params.resource)
+  const resource = requireResource(ctx, registry)
 
   const existing = await resource.source.find(ctx.params.id)
   if (!(await ensureAuthorized(ctx, resource, 'update', existing))) return

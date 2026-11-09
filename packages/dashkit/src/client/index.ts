@@ -1,4 +1,5 @@
 export { AdminShell } from './admin_shell'
+export { PanelPage } from './panel_page'
 export {
   DISPLAY_REGISTRY,
   FIELD_REGISTRY,
@@ -32,6 +33,8 @@ export type {
   NavItem,
   NavSchema,
   NodeResolverProps,
+  PageProps,
+  PageSchema,
   OptionSpec,
   Operation,
   RelationSelectNode,

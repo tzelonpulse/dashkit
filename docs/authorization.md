@@ -56,6 +56,7 @@ Requires `@adonisjs/bouncer` configured in the host app (`node ace add @adonisjs
 
 | Ability | Checked on | Record-level? |
 |---|---|---|
+| `access` | a custom page and its nav item | no |
 | `viewAny` | index page, relation-options endpoint, **nav visibility** | no |
 | `create` | create page, store | no |
 | `view` | show page | yes |
@@ -65,6 +66,7 @@ Requires `@adonisjs/bouncer` configured in the host app (`node ace add @adonisjs
 
 ## UI consequences (automatic)
 
+- `access` denied on a page → the page disappears from the sidebar and a direct GET is 403. The page loader does not run. See [Custom pages](pages.md).
 - `viewAny` denied → the resource disappears from the sidebar and its pages 403.
 - `create` denied → no New button (+ 403 on the routes).
 - `update` denied per record → Save disabled on that record's form. A delete action is hidden, or disabled with a tooltip when it opted in.

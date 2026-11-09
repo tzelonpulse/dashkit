@@ -195,11 +195,27 @@ meta.emptyState?: {
   "items": [{ "label": "Comments", "url": "/admin/comments", "group": "Content", "badge": 3 }] }
 ```
 
-Attached to every full page render; viewAny-denied resources are pre-filtered out.
+Attached to every full page render. Resources that fail `viewAny`, and pages that fail `access`, are left out. Items from both kinds share one list, sorted by `nav.sort` and then `registrationIndex`.
+
+### PageSchema
+
+A custom page is app React. Dashkit renders the app's Inertia component with `{ page, nav, ...loaderProps }`. `PageSchema` is plain JSON:
+
+```ts
+interface PageSchema {
+  slug: string
+  url: string
+  title: string
+  heading: string
+  subheading?: string
+}
+```
+
+`GET :prefix/:slug` is the existing index route. `handleIndex` resolves `registry.page(slug)` before the resource lookup. No new route is registered. A path under that slug (`/create`, `/:id`) still goes through the resource handlers. The shared lookup checks `registry.has()` and throws Adonis's not-found exception, so a page slug and an unknown resource name are both a 404 with the same body. See [Custom pages](pages.md).
 
 ## HTTP endpoints
 
-All mounted by `router.dashkit({ prefix, brand, middleware })` — one macro, resource-agnostic handlers resolving via `registry.get(params.resource)`:
+All mounted by `router.dashkit({ prefix, brand, middleware })` — one macro, resource-agnostic handlers resolving via `registry.get(params.resource)`. `GET :prefix/:resource` checks a page first:
 
 ```
 GET    :prefix/:resource                 index    (ability: viewAny)
@@ -240,8 +256,9 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 
 | Module | Role |
 |---|---|
-| `define_resource.ts` | config → normalized `ResourceDefinition` (transformer + validator normalized once) |
-| `registry.ts` | name → definition; holds `prefix`/`brand`; populated by the preload via `services/main.ts` |
+| `define_resource.ts` | config → normalized `ResourceDefinition` (transformer + validator normalized once). `kind: 'resource'` |
+| `define_page.ts` | `definePage` → `PageDefinition` (`kind: 'page'`). `url()` reads the registry prefix when called |
+| `registry.ts` | resources and pages in separate maps; one registration counter; holds `prefix`/`brand` |
 | `providers/dashkit_provider.ts` | container bindings (`dashkit.registry`, `dashkit.uploads`) + the `router.dashkit` macro |
 | `schema/builder.ts` | `buildForm`, `buildActionForm`, ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
 | `schema/action_access.ts` | `resolveActionAccess` (hidden, then allowed, then disabled) and the per-request `(ability, recordKey)` memo of `AccessResult` |
@@ -252,15 +269,16 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `prebuilt_actions.ts` | `actions.delete()` and `actions.bulkDelete()`. Ordinary `ActionDef`s; the handler calls `source.delete(id)` |
 | `schema/relation_builder.ts` | `buildRelations` — owner page tabs + a scoped child `TableSchema` |
 | `data_source/scoped_source.ts` | forces a foreign key on list/create/update/delete; passes `options` and `optionLabels` through |
-| `schema/nav_builder.ts` | `buildNav` (labels, groups, sort, badges) |
+| `schema/nav_builder.ts` | `buildNav` from a merged `NavEntry[]` (labels, groups, sort, badges) |
 | `schema/hints.ts` | Vine `toJSONSchema()` → advisory field hints (incl. array items for repeaters) |
-| `controllers/handlers.ts` | the seven CRUD handlers + rel/action/action-form/upload handlers |
-| `controllers/handler_context.ts` | shared authorization gate, nav, flash, file promotion |
+| `controllers/handlers.ts` | the seven CRUD handlers + rel/action/action-form/upload handlers. `handleIndex` delegates to a page when the slug matches one |
+| `controllers/page_handlers.ts` | `handlePage` — authorize `access`, then the loader, then Inertia |
+| `controllers/handler_context.ts` | shared authorization gate, nav, flash, file promotion. `pageAccessFor` shares the per-request memo |
 | `controllers/relation_handlers.ts` | HasMany managers: open the owner, render or save the child |
 | `data_source/` | the contract + `LucidSource` + `ApiSource` |
 | `uploads/upload_service.ts` | token/temp/promote/TTL machinery (fs + sidecar JSON, no DB) |
 | `authorization.ts` | `AuthorizeHook`, `AccessResult`, `CanFn`, `AccessFn`, `bouncerPolicy`, ability types |
-| `commands/` | `make:dashkit:resource` |
+| `commands/` | `make:dashkit:resource`, `make:dashkit:page` |
 
 ## Client pieces (`packages/dashkit/src/client`) — uncompiled TSX
 
@@ -268,6 +286,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 |---|---|
 | `resolver.tsx` | `FIELD_REGISTRY` (inputs), `DISPLAY_REGISTRY` (view entries), `LAYOUT_REGISTRY` (sections), `NodeResolver` (dispatch, incl. `display` mode), `collectValues` |
 | `pages/form.tsx` / `pages/index.tsx` | the two generic Inertia pages (form + infolist branch; table + filters + selection) |
+| `panel_page.tsx` | `PanelPage` — `AdminShell`, `<Head title>`, heading, subheading. The app supplies the body |
 | `pages.ts` | `dashkitPages` map for the consumer's Inertia resolver (local page with same name overrides) |
 | `fields/` `entries/` | one input component and one display entry per field type |
 | `actions/` | ActionBar + ActionButton (confirm dialog / form modal / plain; `useHttp` submit; body includes `context: 'record' \| 'table'`; ActionResult interpretation). A table passes its own refresh so an embedded relation table reloads only itself |
@@ -353,7 +372,7 @@ fallow follows a named import through `index.ts` to the file that defines the na
 - **New column kind**: extend `ColumnKind`, the `TableColumn` union, and `cellRenderers` in `client/cells/renderers.tsx`. `ResourceTable` only looks the renderer up.
 - **Relation manager**: `relations: () => [relation.hasMany('comments', 'postId')]` on the owner. The child must already be a registered resource.
 - **New data source**: implement `DataSource` — nothing else changes.
-- **Custom pages**: any Inertia page; wrap in `AdminShell` for the chrome; add nav items via a hidden resource or (future) explicit nav config.
+- **Custom pages**: `definePage` plus an app Inertia component. Dashkit owns the route, the nav entry, authorization, and `PanelPage`. See [Custom pages](pages.md).
 - **Page override**: create `inertia/pages/dashkit/form.tsx` (or `index.tsx`) in the consumer app — local pages win in the resolver.
 
 ## Executable specification

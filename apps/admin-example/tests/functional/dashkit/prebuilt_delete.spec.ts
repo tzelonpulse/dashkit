@@ -71,7 +71,7 @@ test.group('Dashkit prebuilt delete', (group) => {
     const stub = await startProductsStub()
     dashkit.register([
       defineResource({
-        name: 'widgets',
+        name: 'gadgets',
         nav: { hidden: true },
         source: new ApiSource(stub.url),
         transformer: (product) => ({ name: product.name }),
@@ -205,21 +205,21 @@ test.group('Dashkit prebuilt delete', (group) => {
     const admin = await createAdmin()
 
     const response = await client
-      .post('/admin/widgets/actions/delete')
+      .post('/admin/gadgets/actions/delete')
       .withInertia()
-      .header('Referer', '/admin/widgets/20/edit')
+      .header('Referer', '/admin/gadgets/20/edit')
       .withCsrfToken()
       .loginAs(admin)
       .json({ recordId: 20, context: 'record' })
 
     response.assertStatus(200)
-    assert.include(String(response.body().url), '/admin/widgets')
+    assert.include(String(response.body().url), '/admin/gadgets')
     assert.equal(
       (response.inertiaProps as { flash?: { success?: string } }).flash?.success,
-      'Widget deleted'
+      'Gadget deleted'
     )
 
-    const missing = await client.get('/admin/widgets/20/edit').withInertia().loginAs(admin)
+    const missing = await client.get('/admin/gadgets/20/edit').withInertia().loginAs(admin)
     missing.assertStatus(404)
   })
 
@@ -227,9 +227,9 @@ test.group('Dashkit prebuilt delete', (group) => {
     const admin = await createAdmin()
 
     const response = await client
-      .post('/admin/widgets/actions/bulkDelete')
+      .post('/admin/gadgets/actions/bulkDelete')
       .withInertia()
-      .header('Referer', '/admin/widgets')
+      .header('Referer', '/admin/gadgets')
       .withCsrfToken()
       .loginAs(admin)
       .json({ recordIds: [21, 22], context: 'table' })
@@ -237,11 +237,11 @@ test.group('Dashkit prebuilt delete', (group) => {
     response.assertStatus(200)
     assert.equal(
       (response.inertiaProps as { flash?: { success?: string } }).flash?.success,
-      '2 widgets deleted'
+      '2 gadgets deleted'
     )
 
-    const first = await client.get('/admin/widgets/21').loginAs(admin)
-    const second = await client.get('/admin/widgets/22').loginAs(admin)
+    const first = await client.get('/admin/gadgets/21').loginAs(admin)
+    const second = await client.get('/admin/gadgets/22').loginAs(admin)
     first.assertStatus(404)
     second.assertStatus(404)
   })

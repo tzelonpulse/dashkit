@@ -37,7 +37,7 @@
 | Authorization (policies, per-record, strict mode) | [Resources overview](https://filamentphp.com/docs/5.x/resources/overview), [Users](https://filamentphp.com/docs/5.x/users/overview) | **Missing** — `abilities` shape exists in `FormSchema.meta` / `TableSchema.meta` but hardcoded `true` |
 | Auth pages (login, registration, password reset, email verification, profile, MFA) | [Users](https://filamentphp.com/docs/5.x/users/overview), [MFA](https://filamentphp.com/docs/5.x/users/multi-factor-authentication) | **Missing** (host app's concern today) |
 | Multi-tenancy | [Tenancy](https://filamentphp.com/docs/5.x/users/tenancy) | **Missing** |
-| Custom pages / custom widgets / custom fields | [Custom pages](https://filamentphp.com/docs/5.x/navigation/custom-pages), [Custom fields](https://filamentphp.com/docs/5.x/forms/custom-fields) | **Missing** (no extension registry for client field kinds) |
+| Custom pages / custom widgets / custom fields | [Custom pages](https://filamentphp.com/docs/5.x/navigation/custom-pages), [Custom fields](https://filamentphp.com/docs/5.x/forms/custom-fields) | **Partial** — custom pages via `definePage` ([pages](pages.md)). Custom fields, columns, and widgets are still missing |
 | Theming, dark mode, branding | [Styling](https://filamentphp.com/docs/5.x/styling/overview) | **Missing** (fixed `theme.css`, no dark-mode toggle, no branding API) |
 | Panel configuration (multi-panel, SPA mode, unsaved-changes alert, render hooks) | [Panel configuration](https://filamentphp.com/docs/5.x/panel-configuration) | **Missing** |
 | Testing helpers | [Testing](https://filamentphp.com/docs/5.x/testing/overview) | **Has** (`dashkit/testing`: columns, rows, fields, action state, flash, redirect) |

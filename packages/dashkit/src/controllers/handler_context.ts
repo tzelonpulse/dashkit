@@ -1,10 +1,12 @@
+import { createError } from '@adonisjs/core/exceptions'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { AccessFn, AccessResult, CanFn, ResourceAbility } from '../authorization.ts'
+import { panelPath, type PageDefinition } from '../define_page.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { abilityMemo, memoizeAccess } from '../schema/action_access.ts'
-import { FieldDef, RepeaterDef, type FormDef } from '../fields.ts'
+import { FieldDef, RepeaterDef, humanize, type FormDef } from '../fields.ts'
 import type { DashkitRegistry } from '../registry.ts'
-import { buildNav } from '../schema/nav_builder.ts'
+import { buildNav, type NavEntry } from '../schema/nav_builder.ts'
 import type { UploadService } from '../uploads/upload_service.ts'
 
 interface InertiaLike {
@@ -60,6 +62,19 @@ export function canFor(resource: ResourceDefinition<any>, ctx: HttpContext): Can
   return async (ability, record) => (await access(ability, record)).allowed
 }
 
+/**
+ * Page `access` check. The `page:<slug>` scope keeps the memo key off the
+ * resource keys. `navProps` and `handlePage` share one call per request.
+ */
+function pageAccessFor(page: PageDefinition, ctx: HttpContext): AccessFn {
+  return memoizeAccess(
+    (ability, record) => (page.authorize ? page.authorize({ http: ctx, ability, record }) : true),
+    'id',
+    abilityMemo(ctx),
+    `page:${page.slug}`
+  )
+}
+
 /** Policy text when the denial carried one; otherwise the generic sentence. */
 export function denialMessage(result: AccessResult, fallback: string): string {
   if (!result.allowed && result.message) return result.message
@@ -87,17 +102,73 @@ export async function ensureAuthorized(
   return false
 }
 
+/** Page `access` gate. The 403 uses the same denial text as resources. */
+export async function ensurePageAccess(ctx: HttpContext, page: PageDefinition): Promise<boolean> {
+  const result = await pageAccessFor(page, ctx)('access')
+  if (result.allowed) return true
+  ctx.response.forbidden({
+    message: denialMessage(result, `Not authorized to access page "${page.slug}"`),
+  })
+  return false
+}
+
+const UnknownResource = createError('Unknown resource', 'E_UNKNOWN_RESOURCE', 404)
+
+/**
+ * The resource named by `:resource`. A page slug and any other unknown name
+ * are Adonis's 404, not a thrown lookup error.
+ */
+export function requireResource(ctx: HttpContext, registry: DashkitRegistry) {
+  const name = String(ctx.params.resource)
+  if (!registry.has(name)) throw new UnknownResource()
+  return registry.get(name)
+}
+
 /**
  * Nav rides every full page render; reactive partial reloads skip it.
- * Resources failing viewAny disappear from the menu entirely.
+ * Resources failing viewAny, and pages failing access, disappear entirely.
+ * Access checks run together; badge closures run together inside `buildNav`.
  */
 export async function navProps(registry: DashkitRegistry, ctx: HttpContext) {
-  const visible: ResourceDefinition<any>[] = []
-  for (const resource of registry.all()) {
-    if (await canFor(resource, ctx)('viewAny')) visible.push(resource)
+  const resources = registry.all()
+  const pages = registry.pages()
+  const [resourceAccess, pageAccess] = await Promise.all([
+    Promise.all(
+      resources.map(async (resource) => ({
+        resource,
+        allowed: (await accessFor(resource, ctx)('viewAny')).allowed,
+      }))
+    ),
+    Promise.all(
+      pages.map(async (page) => ({
+        page,
+        allowed: (await pageAccessFor(page, ctx)('access')).allowed,
+      }))
+    ),
+  ])
+
+  const entries: NavEntry[] = []
+  for (const { resource, allowed } of resourceAccess) {
+    if (!allowed) continue
+    entries.push({
+      label: resource.nav?.label ?? humanize(resource.name),
+      url: panelPath(registry.prefix, resource.name),
+      nav: resource.nav,
+      registrationIndex: resource.registrationIndex,
+    })
   }
+  for (const { page, allowed } of pageAccess) {
+    if (!allowed) continue
+    entries.push({
+      label: page.nav?.label ?? page.title,
+      url: page.url(),
+      nav: page.nav,
+      registrationIndex: page.registrationIndex,
+    })
+  }
+
   return {
-    nav: await buildNav(visible, { prefix: registry.prefix, brand: registry.brand }),
+    nav: await buildNav(entries, { brand: registry.brand }),
   }
 }
 

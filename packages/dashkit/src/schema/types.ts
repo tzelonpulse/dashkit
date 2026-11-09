@@ -192,3 +192,12 @@ export interface FormSchema {
     back?: { url: string; label: string }
   }
 }
+
+/** Props dashkit passes to an app page component. Loader keys are spread beside this. */
+export interface PageSchema {
+  slug: string
+  url: string
+  title: string
+  heading: string
+  subheading?: string
+}
