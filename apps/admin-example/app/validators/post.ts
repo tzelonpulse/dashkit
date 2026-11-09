@@ -3,7 +3,8 @@ import vine from '@vinejs/vine'
 // Raw schemas — dashkit compiles them once at defineResource time
 export const postValidator = vine.object({
   title: vine.string().trim().maxLength(255),
-  body: vine.string().optional(),
+  // Fixture copy stays under 50. A longer value fails on the server.
+  body: vine.string().maxLength(50).optional(),
   status: vine.enum(['draft', 'published']),
   publishedAt: vine
     .date({

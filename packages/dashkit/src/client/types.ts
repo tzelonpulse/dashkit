@@ -22,7 +22,12 @@ export type {
   RadioNode,
   RelationSelectNode,
   RepeaterNode,
+  ColumnCounts,
+  FieldsetNode,
+  GridNode,
   SchemaNode,
+  TabNode,
+  TabsNode,
   ToggleNode,
   SectionNode,
   SelectNode,
@@ -58,6 +63,8 @@ export interface FieldProps {
 export interface LayoutProps {
   node: LayoutNode
   children: ReactNode
+  errors: Record<string, string | undefined>
+  display?: boolean
 }
 
 /** Read-only entry (infolist) rendering — no onChange, no errors */

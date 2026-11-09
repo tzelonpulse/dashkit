@@ -3,7 +3,18 @@ import type { ActionDef } from '../actions.ts'
 import type { AccessFn, CanFn } from '../authorization.ts'
 import type { DataSource } from '../data_source/types.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
-import { FieldDef, RepeaterDef, humanize, type FormDef, type GetFn } from '../fields.ts'
+import {
+  FieldDef,
+  RepeaterDef,
+  humanize,
+  type FieldsetDef,
+  type FormDef,
+  type GetFn,
+  type GridDef,
+  type SectionDef,
+  type TabDef,
+  type TabsDef,
+} from '../fields.ts'
 import { resolveFileUrl } from '../files.ts'
 import { resolveActionAccess } from './action_access.ts'
 import {
@@ -13,7 +24,17 @@ import {
   type IntrospectableValidator,
 } from './hints.ts'
 import { resourceLabels } from './resource_labels.ts'
-import type { ActionSpec, ConfirmSpec, FieldNode, FormSchema, Operation, RepeaterNode, SchemaNode } from './types.ts'
+import { createTabsKeyState, prepareFormDefs, takeTabsKey, type TabsKeyState } from './form_keys.ts'
+import type {
+  ActionSpec,
+  ConfirmSpec,
+  FieldNode,
+  FormSchema,
+  Operation,
+  RepeaterNode,
+  SchemaNode,
+  TabNode,
+} from './types.ts'
 
 export interface BuildFormOptions<T> {
   operation: Operation
@@ -58,6 +79,8 @@ interface BuildContext {
   view: boolean
   /** Raw source row. Lucid model or API object. */
   record: unknown
+  /** Shared with repeater templates via the spread below. One counter per build. */
+  tabsKeys: TabsKeyState
 }
 
 export async function buildForm<T>(
@@ -86,10 +109,14 @@ export async function buildForm<T>(
     omitKeys: new Set(options.omitKeys ?? []),
     view: operation === 'view',
     record: record ?? null,
+    tabsKeys: createTabsKeyState(),
   }
 
+  const defs = resource.form()
+  prepareFormDefs(defs)
+
   const layout: SchemaNode[] = []
-  for (const def of resource.form()) {
+  for (const def of defs) {
     const node = await buildNode(def, context)
     if (node) layout.push(node)
   }
@@ -254,10 +281,14 @@ export async function buildActionForm<T>(
     omitKeys: new Set(),
     view: false,
     record: null,
+    tabsKeys: createTabsKeyState(),
   }
 
+  const defs = def.formDefs ?? []
+  prepareFormDefs(defs)
+
   const form: SchemaNode[] = []
-  for (const fieldDef of def.formDefs ?? []) {
+  for (const fieldDef of defs) {
     const node = await buildNode(fieldDef, context)
     if (node) form.push(node)
   }
@@ -271,20 +302,86 @@ async function buildNode(def: FormDef, context: BuildContext): Promise<SchemaNod
     return buildFieldNode(def, context)
   }
 
-  if (def instanceof RepeaterDef) {
-    return buildRepeaterNode(def, context)
-  }
+  if (def instanceof RepeaterDef) return buildRepeaterNode(def, context)
+  return buildLayout(def, context)
+}
 
+async function buildLayout(
+  def: SectionDef | TabsDef | GridDef | FieldsetDef,
+  context: BuildContext
+): Promise<SchemaNode | null> {
+  switch (def.kind) {
+    case 'section':
+      return buildSection(def, context)
+    case 'tabs':
+      return buildTabs(def, context)
+    case 'grid':
+      return buildGrid(def, context)
+    case 'fieldset':
+      return buildFieldset(def, context)
+    default: {
+      const unexpected: never = def
+      throw new Error(`Unknown layout kind "${(unexpected as { kind: string }).kind}"`)
+    }
+  }
+}
+
+async function buildChildren(defs: FormDef[], context: BuildContext): Promise<SchemaNode[]> {
   const children: SchemaNode[] = []
-  for (const child of def.children) {
-    const node = await buildNode(child, context)
+  for (const def of defs) {
+    const node = await buildNode(def, context)
     if (node) children.push(node)
   }
+  return children
+}
 
+async function buildSection(def: SectionDef, context: BuildContext): Promise<SchemaNode | null> {
+  const children = await buildChildren(def.children, context)
   if (children.length === 0) return null
-
   return {
     type: 'section',
+    key: def.key,
+    label: def.label,
+    ...(def.columns !== undefined && { columns: def.columns }),
+    children,
+  }
+}
+
+async function buildTabs(def: TabsDef, context: BuildContext): Promise<SchemaNode | null> {
+  const key = takeTabsKey(def, context.tabsKeys)
+  const children: TabNode[] = []
+  for (const child of def.children) {
+    const node = await buildTab(child, context)
+    if (node) children.push(node)
+  }
+  if (children.length === 0) return null
+  return { type: 'tabs', key, children }
+}
+
+async function buildTab(def: TabDef, context: BuildContext): Promise<TabNode | null> {
+  const children = await buildChildren(def.children, context)
+  if (children.length === 0) return null
+  return {
+    type: 'tab',
+    key: def.key,
+    label: def.label,
+    ...(def.icon !== undefined && { icon: def.icon }),
+    ...(def.badge !== undefined && { badge: def.badge }),
+    children,
+  }
+}
+
+async function buildGrid(def: GridDef, context: BuildContext): Promise<SchemaNode | null> {
+  const children = await buildChildren(def.children, context)
+  if (children.length === 0) return null
+  return { type: 'grid', key: def.key, columns: def.columns, children }
+}
+
+async function buildFieldset(def: FieldsetDef, context: BuildContext): Promise<SchemaNode | null> {
+  const children = await buildChildren(def.children, context)
+  if (children.length === 0) return null
+  return {
+    type: 'fieldset',
     key: def.key,
     label: def.label,
     ...(def.columns !== undefined && { columns: def.columns }),
@@ -305,11 +402,7 @@ async function buildRepeaterNode(def: RepeaterDef, context: BuildContext): Promi
     record: null,
   }
 
-  const template: SchemaNode[] = []
-  for (const child of def.children) {
-    const node = await buildNode(child, templateContext)
-    if (node) template.push(node)
-  }
+  const template = await buildChildren(def.children, templateContext)
 
   return {
     type: 'repeater',

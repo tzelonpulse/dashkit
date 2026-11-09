@@ -6,8 +6,8 @@ export {
   FIELD_REGISTRY,
   LAYOUT_REGISTRY,
   NodeResolver,
-  collectValues,
 } from './resolver.js'
+export { collectValues } from './collect_values.js'
 export { EntryShell } from './entries/entry_shell.js'
 export { dashkitPages } from './pages.js'
 
@@ -16,7 +16,11 @@ export { TextField } from './fields/text_field.js'
 export { TextareaField } from './fields/textarea_field.js'
 export { SelectField } from './fields/select_field.js'
 export { DatetimeField } from './fields/datetime_field.js'
+export { FieldsetLayout } from './layouts/fieldset_layout.js'
+export { GridLayout } from './layouts/grid_layout.js'
 export { SectionLayout } from './layouts/section_layout.js'
+export { TabLayout } from './layouts/tab_layout.js'
+export { TabsLayout } from './layouts/tabs_layout.js'
 
 export type {
   ActionSpec,
@@ -40,8 +44,13 @@ export type {
   Operation,
   RelationSelectNode,
   RepeaterNode,
+  ColumnCounts,
+  FieldsetNode,
+  GridNode,
   SchemaNode,
   SectionNode,
+  TabNode,
+  TabsNode,
   SelectNode,
   TableColumn,
   TableRow,

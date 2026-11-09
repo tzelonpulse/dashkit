@@ -6,6 +6,7 @@ import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import Post from '#models/post'
 import User from '#models/user'
+import { findSchemaNode } from '#tests/helpers/find_schema_node'
 
 const FIXTURE = new URL('../../fixtures/pixel.png', import.meta.url).pathname
 
@@ -144,7 +145,7 @@ test.group('Dashkit uploads', (group) => {
     const response = await client.get(`/admin/posts/${post.id}/edit`).withInertia().loginAs(admin)
 
     const schema = response.inertiaProps.schema as any
-    const fileField = schema.layout[0].children.find((child: any) => child.key === 'coverImage')
+    const fileField = findSchemaNode(schema.layout, 'coverImage')
 
     assert.equal(fileField.type, 'file')
     assert.equal(fileField.valuePreviewUrl, '/admin/files/posts/some-key.png')

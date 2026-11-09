@@ -31,8 +31,30 @@ export type { FieldHints, IntrospectableValidator } from './schema/hints.ts'
 export { normalizeTransformer } from './transformer.ts'
 export type { SerializeFn, TransformerClass, TransformerInput } from './transformer.ts'
 
-export { entry, field, repeater, section, FieldDef, RepeaterDef, humanize } from './fields.ts'
-export type { FieldType, FormDef, SectionDef, GetFn, VisiblePredicate } from './fields.ts'
+export {
+  entry,
+  field,
+  fieldset,
+  grid,
+  repeater,
+  section,
+  tab,
+  tabs,
+  FieldDef,
+  RepeaterDef,
+  humanize,
+} from './fields.ts'
+export type {
+  FieldType,
+  FieldsetDef,
+  FormDef,
+  GetFn,
+  GridDef,
+  SectionDef,
+  TabDef,
+  TabsDef,
+  VisiblePredicate,
+} from './fields.ts'
 
 export { bouncerPolicy } from './authorization.ts'
 export type {
@@ -155,7 +177,10 @@ export type {
 
 export type {
   ActionSpec,
+  ColumnCounts,
   DatetimeNode,
+  FieldsetNode,
+  GridNode,
   FieldNode,
   FileNode,
   FormSchema,
@@ -167,6 +192,8 @@ export type {
   PageSchema,
   SchemaNode,
   SectionNode,
+  TabNode,
+  TabsNode,
   SelectNode,
   TextNode,
   TextareaNode,

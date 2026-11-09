@@ -16,10 +16,13 @@ import {
   group,
   sum,
   field,
+  fieldset,
+  grid,
   indicator,
   relation,
   repeater,
-  section,
+  tab,
+  tabs,
 } from '@shiftsec/dashkit'
 
 const statusOptions = [
@@ -59,34 +62,40 @@ export default defineResource({
   transformer: PostTransformer,
   validator: postValidator,
   form: () => [
-    section('Content', { columns: 2 }, [
-      field.text('title').span(2),
-      field.textarea('body').span(2),
-      field.select('status').options(statusOptions).reactive(),
-      field
-        .datetime('publishedAt')
-        .label('Publish at')
-        .visibleWhen((get) => get('status') === 'published'),
-      field.relation('authorId').label('Author').searchable(),
-      field
-        .file('coverImage')
-        .label('Cover image')
-        .accept(['image/png', 'image/jpeg'])
-        .maxSizeKb(5120)
-        .span(2),
-    ]),
-    section('Settings', { columns: 2 }, [
-      field.toggle('featured'),
-      field.checkbox('allowComments').label('Allow comments'),
-      field.radio('visibility').options(visibilityOptions),
-      field.checkboxList('tags').options([
-        { value: 'news', label: 'News' },
-        { value: 'tips', label: 'Tips' },
-        { value: 'release', label: 'Release' },
-        { value: 'deep-dive', label: 'Deep dive' },
+    tabs([
+      tab('Content', [
+        grid({ columns: { sm: 1, md: 2 } }, [
+          field.text('title').span(2),
+          field.select('status').options(statusOptions).reactive(),
+          field
+            .datetime('publishedAt')
+            .label('Publish at')
+            .visibleWhen((get) => get('status') === 'published'),
+          field.relation('authorId').label('Author').searchable(),
+          field
+            .file('coverImage')
+            .label('Cover image')
+            .accept(['image/png', 'image/jpeg'])
+            .maxSizeKb(5120)
+            .span(2),
+        ]),
       ]),
-      // carried through the form untouched — e.g. set by integrations
-      field.hidden('internalRef'),
+      tab('Settings', [
+        grid({ columns: { sm: 1, md: 2 } }, [
+          field.toggle('featured'),
+          field.checkbox('allowComments').label('Allow comments'),
+          field.radio('visibility').options(visibilityOptions).reactive(),
+          field.checkboxList('tags').options([
+            { value: 'news', label: 'News' },
+            { value: 'tips', label: 'Tips' },
+            { value: 'release', label: 'Release' },
+            { value: 'deep-dive', label: 'Deep dive' },
+          ]),
+        ]),
+        fieldset('Details', [field.textarea('body')]),
+        // carried through the form untouched — e.g. set by integrations
+        field.hidden('internalRef'),
+      ]),
     ]),
     repeater('blocks', [
       field.select('type').options(blockTypeOptions),

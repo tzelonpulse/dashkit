@@ -5,7 +5,7 @@ The resource's `form: () => FormDef[]` declares the create/edit/view UI. The ser
 ## Field types
 
 ```ts
-import { field, repeater, section } from '@shiftsec/dashkit'
+import { field, fieldset, grid, repeater, section, tab, tabs } from '@shiftsec/dashkit'
 ```
 
 | Factory | Renders as | Value | Extra chainables |
@@ -31,17 +31,38 @@ Common chainables on every field: `.label('…')` (default: humanized key — ca
 
 ```ts
 form: () => [
-  section('Content', { columns: 2 }, [
-    field.text('title').span(2),        // spans both columns
-    field.select('status').options(statusOptions),
-    field.datetime('publishedAt'),
+  tabs([
+    tab('Content', [
+      field.text('title'),
+      field.textarea('body'),
+    ]),
+    tab('Settings', [
+      grid({ columns: { sm: 1, md: 2 } }, [
+        field.select('status').options(statusOptions),
+        field.select('visibility').options(visibilityOptions),
+      ]),
+      fieldset('SEO', [field.text('slug'), field.text('metaDescription')]),
+    ]),
+  ]),
+  section('Notes', { columns: 2 }, [
+    field.text('note').span(2),
   ]),
   repeater('blocks', [ /* row template fields */ ])
     .label('Content blocks').max(20).reorderable().itemLabel('heading', 'Block'),
 ]
 ```
 
-`section(label, { columns?, key? }, children)` renders a Card with a CSS grid. Sections may nest fields and repeaters.
+`section(label, { columns?, key? }, children)` renders a Card. `tabs([tab(label, children, options?)], { key? })`, `grid({ columns, key? }, children)`, and `fieldset(label, children, { key?, columns? })` are the other layouts. Keys default to `slugify(label)`. A keyless `grid()` is `grid-<index>` among the grids in its parent. A keyless `tabs()` is `tabs-<index>` from one counter for the whole form, in declared order, so tabs in different parents and tabs nested inside a tab do not share a key. The same explicit tabs key twice throws `duplicate tabs key "…"`. The built key is not written back onto the definition. `tab()` accepts an optional Lucide `icon` and a `badge`.
+
+`columns` is a number or `{ default?, sm?, md?, lg?, xl? }`. A missing breakpoint copies the one below it, and an omitted default is 1. The same helper lays out sections, grids, and fieldsets. `.span(n)` is clamped to the column count at each breakpoint, so `span(2)` in a one-column grid does not open a second column.
+
+Inactive tabs stay mounted and hidden (`forceMount` plus `hidden`). Their values are in the form state and are submitted. A tab whose fields have errors shows a dot. On a failed submit, if the active tab has no errors, the form switches to the first tab in declared order that does. The choice lives in page state, so a reactive reload keeps the tab you were on.
+
+Fields must not set a native `required` attribute. They use `aria-invalid` and `maxLength`. A native `required` control inside a hidden tab blocks submit with "invalid form control is not focusable".
+
+A layout with no remaining children is omitted. That includes an empty tab, and a `tabs` whose tabs were all omitted. `buildForm` throws `duplicate field key "…" in form()` when two fields share a key. Repeater templates are their own scope, so a row field may reuse a parent key. It throws `duplicate layout key "…" in form()` when two layouts in the same parent share a key.
+
+The same nodes render on the view page. Layout nodes never carry a `value`.
 
 ## Visibility & reactivity — the core mechanic
 

@@ -64,7 +64,40 @@ GET /admin/posts/7/edit
 }
 ```
 
-Invariants: `key` is unique and maps 1:1 to a transformer field + validator field; `value` is always the serialized value (never a model); `visible`/`options`/`validation` are server-computed every render — the client never infers them; `validation` is advisory (the server re-validates on submit regardless).
+Invariants: a field `key` is unique across the form and maps 1:1 to a transformer field + validator field. Repeater templates are a separate scope, so a row field may reuse a parent key. Layout keys are unique among siblings (`duplicate field key "…" in form()` and `duplicate layout key "…" in form()`). A tabs key is unique across the whole form, not just its parent. A keyless `tabs()` takes the next `tabs-<n>` from one counter, in declared order, including tabs nested inside a tab. The same explicit key twice throws `duplicate tabs key "…"`. The counter runs while the form is built and does not write the key back onto the definition. `value` is always the serialized value (never a model) and layout nodes never carry one; `visible`/`options`/`validation` are server-computed every render — the client never infers them; `validation` is advisory (the server re-validates on submit regardless).
+
+### Layout nodes
+
+`LayoutNode` is `SectionNode | TabsNode | TabNode | GridNode | FieldsetNode`. A `TabNode` is only built as a child of a `TabsNode` (`tabs()` accepts `TabDef[]` only).
+
+```ts
+type TabsNode = { type: 'tabs'; key: string; children: TabNode[] }
+type TabNode = {
+  type: 'tab'
+  key: string
+  label: string
+  icon?: string
+  badge?: string | number
+  children: SchemaNode[]
+}
+type GridNode = {
+  type: 'grid'
+  key: string
+  columns: { default?: number; sm?: number; md?: number; lg?: number; xl?: number }
+  children: SchemaNode[]
+}
+type FieldsetNode = {
+  type: 'fieldset'
+  key: string
+  label: string
+  columns?: number | GridNode['columns']
+  children: SchemaNode[]
+}
+```
+
+`section` and `fieldset` `columns` are a number or that same map. Inactive tabs stay mounted and hidden, so their values and errors are already on the page. Fields must not set a native `required` attribute. They use `aria-invalid` and `maxLength`. A native `required` input inside a hidden tab blocks submit with "invalid form control is not focusable".
+
+The edit page keeps one map from each tabs node's key to the active tab key and passes it through context. Those keys are unique for the form, so two tabs sets do not share an entry. The page remounts only when the submit URL changes, so the active tab survives a reactive reload. When submit fails and the active tab has no errors, `onError` selects the first tab in declared order for which `nodeHasErrors` is true, including tabs nested inside other layouts.
 
 ### TableSchema (abridged)
 
@@ -354,7 +387,8 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 
 | Module | Role |
 |---|---|
-| `resolver.tsx` | `FIELD_REGISTRY` (inputs), `DISPLAY_REGISTRY` (view entries), `LAYOUT_REGISTRY` (sections), `NodeResolver` (dispatch, incl. `display` mode), `collectValues` |
+| `resolver.tsx` | `FIELD_REGISTRY` (inputs), `DISPLAY_REGISTRY` (view entries), `LAYOUT_REGISTRY` (section, tabs, tab, grid, fieldset), `NodeResolver` (passes `errors` and `display` into every layout) |
+| `collect_values.ts` | `collectValues` — every layout, including inactive tabs |
 | `pages/form.tsx` / `pages/index.tsx` | the two generic Inertia pages (form + infolist branch; table + filters + selection) |
 | `panel_page.tsx` | `PanelPage` — `AdminShell`, `<Head title>`, heading, subheading. The app supplies the body |
 | `pages.ts` | `dashkitPages` map for the consumer's Inertia resolver (local page with same name overrides) |

@@ -25,16 +25,18 @@ import { NumberField } from './fields/number_field.js'
 import { TextField } from './fields/text_field.js'
 import { TextareaField } from './fields/textarea_field.js'
 import { resolveEntry, resolveField } from './custom_registry.js'
+import { FieldsetLayout } from './layouts/fieldset_layout.js'
+import { GridLayout } from './layouts/grid_layout.js'
 import { SectionLayout } from './layouts/section_layout.js'
+import { TabLayout } from './layouts/tab_layout.js'
+import { TabsLayout } from './layouts/tabs_layout.js'
 import { UnknownNode } from './unknown_node.js'
 import type {
   CustomFieldNode,
   DisplayRegistry,
   FieldRegistry,
-  FormSchema,
   LayoutRegistry,
   NodeResolverProps,
-  SchemaNode,
 } from './types.js'
 
 /**
@@ -60,6 +62,10 @@ export const FIELD_REGISTRY: FieldRegistry = {
 
 export const LAYOUT_REGISTRY: LayoutRegistry = {
   section: SectionLayout,
+  tabs: TabsLayout,
+  tab: TabLayout,
+  grid: GridLayout,
+  fieldset: FieldsetLayout,
 }
 
 /** Read-only entries for the view page (infolist) — one per field type */
@@ -123,7 +129,7 @@ export function NodeResolver({
     if (!Layout) return <UnknownNode type={node.type} />
 
     return (
-      <Layout node={node}>
+      <Layout node={node} errors={errors} display={display}>
         {node.children.map((child) => (
           <NodeResolver
             key={child.key}
@@ -173,22 +179,4 @@ export function NodeResolver({
       onChange={(value) => onChange(node.key, value)}
     />
   )
-}
-
-/** Initial form state: every field's server-serialized value, keyed by field key. */
-export function collectValues(schema: FormSchema): Record<string, unknown> {
-  const values: Record<string, unknown> = {}
-
-  function walk(nodes: SchemaNode[]) {
-    for (const node of nodes) {
-      if ('children' in node) {
-        walk(node.children)
-      } else {
-        values[node.key] = node.value
-      }
-    }
-  }
-
-  walk(schema.layout)
-  return values
 }

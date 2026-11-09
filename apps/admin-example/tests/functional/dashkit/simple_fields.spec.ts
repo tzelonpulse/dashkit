@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import Post from '#models/post'
 import User from '#models/user'
+import { findSchemaNode } from '#tests/helpers/find_schema_node'
 
 async function createAdmin() {
   return User.create({
@@ -32,20 +33,23 @@ test.group('Dashkit simple field types', (group) => {
     const response = await client.get(`/admin/posts/${post.id}/edit`).withInertia().loginAs(admin)
 
     const schema = response.inertiaProps.schema as any
-    const settings = schema.layout.find((node: any) => node.key === 'settings')
-    const byKey = Object.fromEntries(settings.children.map((child: any) => [child.key, child]))
+    const featured = findSchemaNode(schema.layout, 'featured')
+    const allowComments = findSchemaNode(schema.layout, 'allowComments')
+    const visibility = findSchemaNode(schema.layout, 'visibility')
+    const tags = findSchemaNode(schema.layout, 'tags')
+    const internalRef = findSchemaNode(schema.layout, 'internalRef')
 
-    assert.equal(byKey.featured.type, 'toggle')
-    assert.equal(byKey.featured.value, true)
-    assert.equal(byKey.allowComments.type, 'checkbox')
-    assert.equal(byKey.allowComments.value, false)
-    assert.equal(byKey.visibility.type, 'radio')
-    assert.equal(byKey.visibility.value, 'members')
-    assert.lengthOf(byKey.visibility.options, 3)
-    assert.equal(byKey.tags.type, 'checkbox-list')
-    assert.deepEqual(byKey.tags.value, ['news', 'tips'])
-    assert.equal(byKey.internalRef.type, 'hidden')
-    assert.equal(byKey.internalRef.value, 'crm-77')
+    assert.equal(featured.type, 'toggle')
+    assert.equal(featured.value, true)
+    assert.equal(allowComments.type, 'checkbox')
+    assert.equal(allowComments.value, false)
+    assert.equal(visibility.type, 'radio')
+    assert.equal(visibility.value, 'members')
+    assert.lengthOf(visibility.options, 3)
+    assert.equal(tags.type, 'checkbox-list')
+    assert.deepEqual(tags.value, ['news', 'tips'])
+    assert.equal(internalRef.type, 'hidden')
+    assert.equal(internalRef.value, 'crm-77')
   })
 
   test('update persists booleans, radio choice, tag array — hidden survives untouched', async ({

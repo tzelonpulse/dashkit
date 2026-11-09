@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import Post from '#models/post'
 import User from '#models/user'
+import { findSchemaNode } from '#tests/helpers/find_schema_node'
 
 async function createAdmin() {
   return User.create({
@@ -38,17 +39,14 @@ test.group('Dashkit posts resource', (group) => {
     assert.equal(schema.operation, 'edit')
     assert.deepEqual(schema.record, { id: post.id })
     assert.deepEqual(schema.meta.submit, { method: 'put', url: `/admin/posts/${post.id}` })
-    assert.deepEqual(schema.meta.reloadOn, ['status'])
+    assert.deepEqual(schema.meta.reloadOn, ['status', 'visibility'])
 
-    const section = schema.layout[0]
-    assert.equal(section.type, 'section')
-    const byKey = Object.fromEntries(section.children.map((child: any) => [child.key, child]))
-
-    assert.equal(byKey.title.value, 'Hello')
-    assert.deepEqual(byKey.title.validation, { required: true, maxLength: 255 })
-    assert.equal(byKey.status.value, 'draft')
+    const title = findSchemaNode(schema.layout, 'title')
+    assert.equal(title.value, 'Hello')
+    assert.deepEqual(title.validation, { required: true, maxLength: 255 })
+    assert.equal(findSchemaNode(schema.layout, 'status').value, 'draft')
     // draft post → server-computed visibility hides the publish date
-    assert.equal(byKey.publishedAt.visible, false)
+    assert.equal(findSchemaNode(schema.layout, 'publishedAt').visible, false)
   })
 
   test('reactive reload: current input in the query string recomputes visibility', async ({
@@ -69,14 +67,11 @@ test.group('Dashkit posts resource', (group) => {
     response.assertStatus(200)
 
     const schema = response.inertiaProps.schema as any
-    const byKey = Object.fromEntries(
-      schema.layout[0].children.map((child: any) => [child.key, child])
-    )
 
     // the record still says draft, but the in-flight input says published
-    assert.equal(byKey.publishedAt.visible, true)
+    assert.equal(findSchemaNode(schema.layout, 'publishedAt').visible, true)
     // input overrides record in the value scope too
-    assert.equal(byKey.status.value, 'published')
+    assert.equal(findSchemaNode(schema.layout, 'status').value, 'published')
   })
 
   test('edit requires authentication', async ({ client }) => {

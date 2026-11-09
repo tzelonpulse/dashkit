@@ -1,13 +1,13 @@
 import type { BooleanStateColors } from './shared/column_format.ts'
 import { assertJsonObject, syncJsonFunction, type JsonObject } from './shared/json.ts'
-import { assertColumnColor } from './columns.ts'
+import { assertColumnColor, assertIconName } from './columns.ts'
 import type {
   ComponentPropsOf,
   CustomComponentName,
   CustomEntries,
   CustomFields,
 } from '@shiftsec/dashkit/types'
-import type { OptionSpec } from './schema/types.ts'
+import type { ColumnCounts, OptionSpec } from './schema/types.ts'
 
 export type GetFn = (key: string) => unknown
 export type VisiblePredicate = (get: GetFn) => boolean
@@ -189,7 +189,38 @@ export interface SectionDef {
   kind: 'section'
   key: string
   label: string
-  columns?: number
+  columns?: number | ColumnCounts
+  children: FormDef[]
+}
+
+export interface TabDef {
+  kind: 'tab'
+  key: string
+  label: string
+  icon?: string
+  badge?: string | number
+  children: FormDef[]
+}
+
+export interface TabsDef {
+  kind: 'tabs'
+  /** Set only when the caller passed `{ key }`. A keyless tabs def stays unset. */
+  key?: string
+  children: TabDef[]
+}
+
+export interface GridDef {
+  kind: 'grid'
+  key: string
+  columns: ColumnCounts
+  children: FormDef[]
+}
+
+export interface FieldsetDef {
+  kind: 'fieldset'
+  key: string
+  label: string
+  columns?: number | ColumnCounts
   children: FormDef[]
 }
 
@@ -240,7 +271,7 @@ export function repeater(key: string, children: FormDef[]): RepeaterDef {
   return new RepeaterDef(key, children)
 }
 
-export type FormDef = FieldDef | SectionDef | RepeaterDef
+export type FormDef = FieldDef | SectionDef | RepeaterDef | TabsDef | GridDef | FieldsetDef
 
 function named<const N extends string, T extends FieldType>(type: T, name: N) {
   return new FieldDef(type, name)
@@ -308,7 +339,7 @@ function customField<K extends string, const N extends string>(
 
 export function section(
   label: string,
-  options: { key?: string; columns?: number },
+  options: { key?: string; columns?: number | ColumnCounts },
   children: FormDef[]
 ): SectionDef {
   return {
@@ -316,6 +347,57 @@ export function section(
     key: options.key ?? slugify(label),
     label,
     columns: options.columns,
+    children,
+  }
+}
+
+/** Only `tab()` values. A tab cannot be declared outside `tabs()`. */
+export function tabs(children: TabDef[], options?: { key?: string }): TabsDef {
+  return {
+    kind: 'tabs',
+    ...(options?.key !== undefined ? { key: options.key } : {}),
+    children,
+  }
+}
+
+export function tab(
+  label: string,
+  children: FormDef[],
+  options?: { key?: string; icon?: string; badge?: string | number }
+): TabDef {
+  if (options?.icon !== undefined) assertIconName(options.icon, `tab("${label}")`)
+  return {
+    kind: 'tab',
+    key: options?.key ?? slugify(label),
+    label,
+    ...(options?.icon !== undefined ? { icon: options.icon } : {}),
+    ...(options?.badge !== undefined ? { badge: options.badge } : {}),
+    children,
+  }
+}
+
+export function grid(
+  options: { columns: ColumnCounts; key?: string },
+  children: FormDef[]
+): GridDef {
+  return {
+    kind: 'grid',
+    key: options.key ?? '',
+    columns: options.columns,
+    children,
+  }
+}
+
+export function fieldset(
+  label: string,
+  children: FormDef[],
+  options?: { key?: string; columns?: number | ColumnCounts }
+): FieldsetDef {
+  return {
+    kind: 'fieldset',
+    key: options?.key ?? slugify(label),
+    label,
+    ...(options?.columns !== undefined ? { columns: options.columns } : {}),
     children,
   }
 }

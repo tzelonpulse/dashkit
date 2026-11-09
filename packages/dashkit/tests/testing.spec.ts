@@ -164,14 +164,32 @@ test.group('dashkit/testing', () => {
     assert.deepEqual(error.actual, { title: 'Hello' })
   })
 
-  test('a field nested in a section or repeater is found when it is visible', () => {
+  test('a field nested in a layout or repeater is found when it is visible', () => {
     const schema = form([
       {
-        type: 'section',
-        key: 'content',
-        label: 'Content',
+        type: 'tabs',
+        key: 'tabs-0',
         children: [
-          text('title'),
+          {
+            type: 'tab',
+            key: 'content',
+            label: 'Content',
+            children: [
+              {
+                type: 'grid',
+                key: 'grid-0',
+                columns: { md: 2 },
+                children: [text('title')],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        type: 'fieldset',
+        key: 'blocks-set',
+        label: 'Blocks',
+        children: [
           {
             type: 'repeater',
             key: 'blocks',

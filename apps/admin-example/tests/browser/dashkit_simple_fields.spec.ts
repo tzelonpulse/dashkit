@@ -32,12 +32,17 @@ test.group('Dashkit simple field types (browser)', (group) => {
     await browserContext.loginAs(admin)
     const page = await visit(`/admin/posts/${post.id}/edit`)
 
+    await page.getByRole('tab', { name: 'Settings' }).click()
     // toggle featured ON
     await page.locator('#featured').click()
     // uncheck allow comments
     await page.locator('#allowComments').click()
-    // radio: pick Members only
+    // visibility is reactive — wait for the schema reload before the next click
+    const reload = page.waitForResponse(
+      (response) => response.url().includes(`/admin/posts/${post.id}/edit`) && response.ok()
+    )
     await page.locator('#visibility-members').click()
+    await reload
     // checkbox-list: pick two tags
     await page.locator('#tags-news').click()
     await page.locator('#tags-release').click()
@@ -55,6 +60,7 @@ test.group('Dashkit simple field types (browser)', (group) => {
     // the view page renders them as entries
     await page.goto(`${new URL(page.url()).origin}/admin/posts/${post.id}`)
     await page.waitForLoadState('networkidle')
+    await page.getByRole('tab', { name: 'Settings' }).click()
     await page.getByText('Members only').waitFor()
     await page.getByText('News', { exact: true }).waitFor()
     await page.getByText('Release', { exact: true }).waitFor()

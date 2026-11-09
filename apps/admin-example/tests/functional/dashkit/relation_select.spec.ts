@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import Post from '#models/post'
 import User from '#models/user'
+import { findSchemaNode } from '#tests/helpers/find_schema_node'
 
 async function createAdmin() {
   return User.create({
@@ -51,7 +52,7 @@ test.group('Dashkit relation-select', (group) => {
     const response = await client.get(`/admin/posts/${post.id}/edit`).withInertia().loginAs(admin)
 
     const schema = response.inertiaProps.schema as any
-    const authorNode = schema.layout[0].children.find((child: any) => child.key === 'authorId')
+    const authorNode = findSchemaNode(schema.layout, 'authorId')
 
     assert.equal(authorNode.type, 'relation-select')
     assert.equal(authorNode.value, author.id)

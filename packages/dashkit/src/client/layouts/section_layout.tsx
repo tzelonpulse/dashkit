@@ -1,10 +1,7 @@
-import type { CSSProperties } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card.js'
+import { cn } from '../lib/utils.js'
 import type { LayoutProps, SectionNode } from '../types.js'
-
-function columnsStyle(node: SectionNode): CSSProperties {
-  return { gridTemplateColumns: `repeat(${node.columns ?? 1}, minmax(0, 1fr))` }
-}
+import { GRID_COLUMN_CLASS, columnVariables } from './columns.js'
 
 export function SectionLayout({ node, children }: LayoutProps) {
   const sectionNode = node as SectionNode
@@ -14,7 +11,10 @@ export function SectionLayout({ node, children }: LayoutProps) {
       <CardHeader>
         <CardTitle>{sectionNode.label}</CardTitle>
       </CardHeader>
-      <CardContent className="grid gap-6" style={columnsStyle(sectionNode)}>
+      <CardContent
+        className={cn('grid gap-6', GRID_COLUMN_CLASS)}
+        style={columnVariables(sectionNode.columns)}
+      >
         {children}
       </CardContent>
     </Card>

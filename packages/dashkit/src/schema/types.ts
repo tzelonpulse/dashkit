@@ -151,15 +151,54 @@ export type FieldNode =
   | HiddenNode
   | CustomFieldNode
 
+/** Responsive column counts. A missing breakpoint cascades from the one below it. */
+export interface ColumnCounts {
+  default?: number
+  sm?: number
+  md?: number
+  lg?: number
+  xl?: number
+}
+
 export interface SectionNode {
   type: 'section'
   key: string
   label: string
-  columns?: number
+  columns?: number | ColumnCounts
   children: SchemaNode[]
 }
 
-export type LayoutNode = SectionNode
+export interface TabsNode {
+  type: 'tabs'
+  key: string
+  children: TabNode[]
+}
+
+export interface TabNode {
+  type: 'tab'
+  key: string
+  label: string
+  icon?: string
+  badge?: string | number
+  children: SchemaNode[]
+}
+
+export interface GridNode {
+  type: 'grid'
+  key: string
+  columns: ColumnCounts
+  children: SchemaNode[]
+}
+
+export interface FieldsetNode {
+  type: 'fieldset'
+  key: string
+  label: string
+  columns?: number | ColumnCounts
+  children: SchemaNode[]
+}
+
+export type LayoutNode = SectionNode | TabsNode | TabNode | GridNode | FieldsetNode
 export type SchemaNode = FieldNode | LayoutNode
 
 /** Client-facing description of one action — behavior stays on the server */

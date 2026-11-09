@@ -47,7 +47,7 @@ test.group('Dashkit relation manager (browser)', (group) => {
     await page.waitForURL(new RegExp(`/admin/posts/${post.id}/edit\\?relation=comments$`))
 
     await page.getByRole('table').getByText('Written from the post').waitFor()
-    await page.locator('#body').waitFor()
+    // Body sits on the Settings tab, which is mounted but hidden.
     assert.equal(await page.locator('#body').inputValue(), 'Body')
     assert.match(page.url(), new RegExp(`/admin/posts/${post.id}/edit\\?relation=comments$`))
 

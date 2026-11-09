@@ -4,7 +4,7 @@ import type { AccessFn, AccessResult, CanFn, ResourceAbility } from '../authoriz
 import { panelPath, panelRoot, type PageDefinition } from '../define_page.ts'
 import type { ResourceDefinition } from '../define_resource.ts'
 import { abilityMemo, memoizeAccess } from '../schema/action_access.ts'
-import { FieldDef, RepeaterDef, humanize, type FormDef } from '../fields.ts'
+import { FieldDef, RepeaterDef, humanize, type FormDef, type TabDef } from '../fields.ts'
 import type { DashkitRegistry } from '../registry.ts'
 import { buildNav, type NavEntry } from '../schema/nav_builder.ts'
 import type { UploadService } from '../uploads/upload_service.ts'
@@ -193,7 +193,7 @@ export function formInputFromQuery(qs: Record<string, unknown>): Record<string, 
 function fileFieldKeys(resource: ResourceDefinition<any>): string[] {
   const keys: string[] = []
 
-  function walk(defs: FormDef[]) {
+  function walk(defs: readonly (FormDef | TabDef)[]) {
     for (const def of defs) {
       if (def instanceof FieldDef) {
         if (def.type === 'file') keys.push(def.key)

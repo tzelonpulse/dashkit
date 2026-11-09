@@ -2,10 +2,12 @@ import { Link, router, useForm } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import { ActionBar } from '../actions/action_bar.js'
 import { AdminShell } from '../admin_shell.js'
+import { ActiveTabsContext, useTabsState } from '../layouts/active_tabs.js'
 import { RelationManagers } from '../relation_managers.js'
 import { Button } from '../ui/button.js'
 import { cn } from '../lib/utils.js'
-import { NodeResolver, collectValues } from '../resolver.js'
+import { collectValues } from '../collect_values.js'
+import { NodeResolver } from '../resolver.js'
 import { humanizeTitle } from '../title.js'
 import type { FormSchema, NavSchema, RelationSchema } from '../types.js'
 
@@ -75,28 +77,32 @@ function FormFrame({
 /** The view operation renders read-only entries (infolist), not dead inputs. */
 function ResourceInfolist({ schema, nav, relations }: ResourceFormPageProps) {
   const values = collectValues(schema)
+  const tabs = useTabsState(schema.layout)
 
   return (
     <FormFrame schema={schema} nav={nav} relations={relations}>
       <PageHeader schema={schema} />
-      <div data-slot="infolist" className="flex flex-col gap-6">
-        {schema.layout.map((node) => (
-          <NodeResolver
-            key={node.key}
-            node={node}
-            values={values}
-            errors={{}}
-            display
-            onChange={() => {}}
-          />
-        ))}
-      </div>
+      <ActiveTabsContext.Provider value={tabs}>
+        <div data-slot="infolist" className="flex flex-col gap-6">
+          {schema.layout.map((node) => (
+            <NodeResolver
+              key={node.key}
+              node={node}
+              values={values}
+              errors={{}}
+              display
+              onChange={() => {}}
+            />
+          ))}
+        </div>
+      </ActiveTabsContext.Provider>
     </FormFrame>
   )
 }
 
 function ResourceEditForm({ schema, nav, relations }: ResourceFormPageProps) {
   const form = useForm<FormValues>(collectValues(schema) as FormValues)
+  const tabs = useTabsState(schema.layout)
 
   function handleChange(key: string, value: unknown) {
     form.setData(key, value)
@@ -115,32 +121,39 @@ function ResourceEditForm({ schema, nav, relations }: ResourceFormPageProps) {
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
+    const options = {
+      onError(errors: Record<string, string>) {
+        tabs.onErrors(errors)
+      },
+    }
     if (schema.meta.submit.method === 'post') {
-      form.post(schema.meta.submit.url)
+      form.post(schema.meta.submit.url, options)
     } else {
-      form.put(schema.meta.submit.url)
+      form.put(schema.meta.submit.url, options)
     }
   }
 
   return (
     <FormFrame schema={schema} nav={nav} relations={relations}>
       <PageHeader schema={schema} />
-      <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-        {schema.layout.map((node) => (
-          <NodeResolver
-            key={node.key}
-            node={node}
-            values={form.data}
-            errors={form.errors as Record<string, string | undefined>}
-            onChange={handleChange}
-          />
-        ))}
-        <div className="flex justify-end">
-          <Button type="submit" disabled={form.processing || !schema.meta.abilities.update}>
-            Save
-          </Button>
-        </div>
-      </form>
+      <ActiveTabsContext.Provider value={tabs}>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+          {schema.layout.map((node) => (
+            <NodeResolver
+              key={node.key}
+              node={node}
+              values={form.data}
+              errors={form.errors as Record<string, string | undefined>}
+              onChange={handleChange}
+            />
+          ))}
+          <div className="flex justify-end">
+            <Button type="submit" disabled={form.processing || !schema.meta.abilities.update}>
+              Save
+            </Button>
+          </div>
+        </form>
+      </ActiveTabsContext.Provider>
     </FormFrame>
   )
 }

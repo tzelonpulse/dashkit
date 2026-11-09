@@ -1,14 +1,10 @@
-import type { CSSProperties } from 'react'
 import { booleanStateLabel } from '#shared/column_format'
+import { cn } from '../lib/utils.js'
+import { spanProps } from '../layouts/columns.js'
 import { Checkbox } from '../ui/checkbox.js'
 import { Label } from '../ui/label.js'
 import { Switch } from '../ui/switch.js'
-import type { CheckboxNode, FieldNode, FieldProps, ToggleNode } from '../types.js'
-
-function spanStyle(node: FieldNode): CSSProperties | undefined {
-  if (node.span === undefined) return undefined
-  return { gridColumn: `span ${node.span} / span ${node.span}` }
-}
+import type { CheckboxNode, FieldProps, ToggleNode } from '../types.js'
 
 interface BooleanRowProps extends FieldProps {
   control: 'checkbox' | 'switch'
@@ -17,9 +13,10 @@ interface BooleanRowProps extends FieldProps {
 /** Inline control + label row — the boolean-field convention */
 function BooleanRow({ node, value, error, disabled, onChange, control }: BooleanRowProps) {
   const checked = Boolean(value)
+  const span = spanProps(node.span)
 
   return (
-    <div className="flex flex-col gap-1" style={spanStyle(node)}>
+    <div className={cn('flex flex-col gap-1', span.className)} style={span.style}>
       <div className="flex items-center gap-2">
         {control === 'checkbox' ? (
           <Checkbox
@@ -60,9 +57,10 @@ function triLabels(node: CheckboxNode | ToggleNode) {
 function TriStateField({ node, value, error, disabled, onChange }: FieldProps) {
   const labels = triLabels(node as CheckboxNode)
   const current = value === true ? 'true' : value === false ? 'false' : ''
+  const span = spanProps(node.span)
 
   return (
-    <div className="flex flex-col gap-1" style={spanStyle(node)}>
+    <div className={cn('flex flex-col gap-1', span.className)} style={span.style}>
       <Label htmlFor={node.key}>
         {node.label}
         {node.validation?.required && <span className="text-destructive">*</span>}

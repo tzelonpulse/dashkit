@@ -78,6 +78,7 @@ export {
   SelectValue,
 } from './select.js'
 export { Switch } from './switch.js'
+export { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs.js'
 export {
   Table,
   TableBody,
