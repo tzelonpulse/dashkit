@@ -35,6 +35,7 @@ table: () => [
 | `.icon({ map, colors? })` | value → any Lucide icon, loaded on demand |
 | `.image({ size?, rounded? })` | thumbnail; stored keys become file URLs |
 | `.dateTime()` | cell renders as a localized date-time |
+| `.toggleable({ hiddenByDefault? })` | the user can hide the column. Omitted `hiddenByDefault` starts visible |
 
 Kind setters are exclusive: the last call wins and replaces any previous format. `column('x').badge().money('USD')` is a money column. Combining styles (a badge that is also money) is a later slice.
 
@@ -87,6 +88,21 @@ column('coverImage').label('Cover').image({ size: 40, rounded: true })
 - `null`, `''`, and temp tokens (`upl_…`) become `null` (the cell shows "—")
 
 Only columns whose kind is `image` are rewritten, and the key list is computed once per table. Relation managers use `buildTable`, so their image columns resolve the same way. The rendered `<img>` uses the column label as `alt`.
+
+## Column visibility
+
+```ts
+column('price').money('USD').toggleable(),
+column('internalRef').label('Internal ref').toggleable({ hiddenByDefault: true }),
+```
+
+`.toggleable()` puts `toggleable: { hiddenByDefault: boolean }` on that column in `TableSchema`. Omitting `hiddenByDefault` stores `false`, so the column starts visible. The server still sends every column and every cell. Nothing is added to the query string and there is no new route.
+
+The toolbar shows a Columns menu when at least one column is toggleable. The menu lists those columns only. A column without `.toggleable()` is always shown and is not in the menu. The row-actions header and the bulk checkbox are not columns, so they are not in the menu either.
+
+The choice lives in `localStorage` under `dashkit:<panelPrefix>:<resourceSlug>:columns`. `<panelPrefix>` is `TableSchema.meta.prefix` (the mount prefix, `/admin` in the example app) and `<resourceSlug>` is the resource name, so an embedded relation table shares the index page's choices. The value is an explicit `{ [columnKey]: boolean }` map. `true` shows the column and `false` hides it. A key that is missing uses the column's current default, so a column that later gets `hiddenByDefault` stays hidden until the user shows it. Keys for unknown columns, and keys for columns that are no longer toggleable, are ignored. If the stored value is not JSON or is not a map of booleans, the table uses the defaults and does not throw.
+
+`useColumnVisibility` is the only reader. It uses `useSyncExternalStore`. The server snapshot is the defaults, so a hydrated render does not read storage and then disagree with the HTML.
 
 ## Sort, search, pagination
 

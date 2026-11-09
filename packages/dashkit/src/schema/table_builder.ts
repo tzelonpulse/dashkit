@@ -70,6 +70,7 @@ export async function buildTable<T>(
     ...(options.extraColumns ?? []),
   ]
   const columns: TableColumn[] = columnDefs.map((def) => toTableColumn(def))
+  const panelPrefix = mountPrefix(prefix)
   const appliedSort = appliedSortFor(columnDefs, options.sort)
 
   // Image URL rewrite is per column, not per cell. Relation tables call
@@ -165,6 +166,7 @@ export async function buildTable<T>(
     meta: {
       idKey: resource.idKey,
       urls,
+      prefix: panelPrefix,
       abilities: {
         create: options.readOnly || options.allowCreate === false ? false : await can('create'),
         update: !options.readOnly,
@@ -293,6 +295,7 @@ function toTableColumn(def: ColumnDef): TableColumn {
     key: def.key,
     label: def.labelText ?? humanize(def.key),
     sortable: def.isSortable,
+    ...(def.toggleableSpec ? { toggleable: def.toggleableSpec } : {}),
   }
   const spec = def.spec
 
@@ -437,4 +440,10 @@ function indicatorLabels(
 
 function trimTrailingSlash(prefix: string): string {
   return prefix.endsWith('/') ? prefix.slice(0, -1) : prefix
+}
+
+/** `/` and `''` are the site root. A trailing slash does not change the key. */
+function mountPrefix(prefix: string): string {
+  const trimmed = trimTrailingSlash(prefix)
+  return trimmed === '' ? '/' : trimmed
 }

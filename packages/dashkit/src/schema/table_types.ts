@@ -141,6 +141,11 @@ interface TableColumnBase {
   key: string
   label: string
   sortable: boolean
+  /**
+   * Present when the column called `.toggleable()`. The server still sends
+   * the column. The client decides whether to draw it.
+   */
+  toggleable?: { hiddenByDefault: boolean }
 }
 
 /**
@@ -212,6 +217,12 @@ export interface TableSchema {
   meta: {
     idKey: string
     urls: { index: string; create: string }
+    /**
+     * Mount prefix the table was built with (`/admin`). Embedded tables
+     * share it with the index. The client uses it in the column-visibility
+     * storage key. It is not a query param.
+     */
+    prefix: string
     /**
      * Table-level hints. `create` hides New. `update` / `delete` mean the
      * table is not read-only — a row may still deny them. Per-row truth

@@ -2,6 +2,8 @@ import { Link, router } from '@inertiajs/react'
 import { useRef, useState } from 'react'
 import { ActionBar } from './actions/action_bar.js'
 import { ActionButton } from './actions/action_button.js'
+import { useColumnVisibility } from './column_visibility.js'
+import { ColumnPicker } from './column_picker.js'
 import { renderCell } from './cells/renderers.js'
 import { TableEmptyState } from './table_empty_state.js'
 import { ActiveFilterChips, FilterControls, type FilterVisit } from './table_filters.js'
@@ -18,6 +20,10 @@ import {
 } from './ui/table.js'
 import { humanizeTitle } from './title.js'
 import type { TableColumn, TableRow as TableRowData, TableSchema } from './types.js'
+
+function columnShown(column: TableColumn, visibility: Record<string, boolean>): boolean {
+  return !column.toggleable || visibility[column.key] === true
+}
 
 function cleanQuery(query: Record<string, unknown>) {
   for (const [key, value] of Object.entries(query)) {
@@ -209,6 +215,12 @@ export function ResourceTable({
   const onApply: FilterVisit = (filters, options) => {
     visitIndex(table, { filter: filters, page: 1 }, options)
   }
+  const { visibility, setVisible } = useColumnVisibility(
+    table.meta.prefix,
+    table.resource,
+    table.columns
+  )
+  const columns = table.columns.filter((column) => columnShown(column, visibility))
 
   return (
     <div className="flex flex-col gap-4">
@@ -232,6 +244,7 @@ export function ResourceTable({
             className="max-w-xs"
           />
           <FilterControls table={table} onApply={onApply} />
+          <ColumnPicker columns={table.columns} visibility={visibility} onVisibleChange={setVisible} />
           <RelationToolbar table={table} embedded={embedded} />
         </div>
         <ActiveFilterChips table={table} onApply={onApply} />
@@ -269,7 +282,7 @@ export function ResourceTable({
                     />
                   </TableHead>
                 )}
-                {table.columns.map((col) => (
+                {columns.map((col) => (
                   <TableHead key={col.key}>
                     <SortableHeader table={table} column={col} />
                   </TableHead>
@@ -292,7 +305,7 @@ export function ResourceTable({
                       />
                     </TableCell>
                   )}
-                  {table.columns.map((col) => (
+                  {columns.map((col) => (
                     <TableCell key={col.key}>
                       <CellValue column={col} row={row} />
                     </TableCell>

@@ -45,6 +45,7 @@ function table(options: {
     meta: {
       idKey: 'id',
       urls: { index: '/admin/posts', create: '/admin/posts/create' },
+      prefix: '/admin',
       abilities: { create: true },
       actions: options.actions ?? [],
       bulkActions: options.bulkActions ?? [],

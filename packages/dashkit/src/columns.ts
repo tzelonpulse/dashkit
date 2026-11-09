@@ -126,6 +126,11 @@ export class ColumnDef {
   /** Per-row value from the raw source row. Not copied onto the column. */
   stateFn?: (row: any) => unknown
   spec: ColumnSpec = { kind: 'text' }
+  /**
+   * Set by `.toggleable()`. Copied onto the column. The name is not
+   * `toggleable`, because that is the method.
+   */
+  toggleableSpec?: { hiddenByDefault: boolean }
 
   constructor(readonly key: string) {}
 
@@ -276,6 +281,15 @@ export class ColumnDef {
 
   dateTime(): this {
     this.spec = { kind: 'datetime' }
+    return this
+  }
+
+  /**
+   * The user may hide this column. The server still sends it. Omitted
+   * `hiddenByDefault` starts visible. Visibility is stored in the browser.
+   */
+  toggleable(options?: { hiddenByDefault?: boolean }): this {
+    this.toggleableSpec = { hiddenByDefault: options?.hiddenByDefault === true }
     return this
   }
 

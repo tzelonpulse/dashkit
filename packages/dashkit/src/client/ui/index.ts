@@ -36,6 +36,12 @@ export {
   CommandShortcut,
 } from './command.js'
 export {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from './dropdown-menu.js'
+export {
   Dialog,
   DialogClose,
   DialogContent,

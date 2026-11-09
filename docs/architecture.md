@@ -82,8 +82,13 @@ type TableColumn =
   | { kind: 'image'; format: { size: number; rounded: boolean } }
   | { kind: 'custom'; component: string; props: JsonObject }
 // every variant also has key, label, sortable
+// optional toggleable?: { hiddenByDefault: boolean }
 // boolean may carry format: { trueLabel?, falseLabel?, nullLabel?, colors? }
 ```
+
+`.toggleable()` is the only writer of `toggleable`. `hiddenByDefault: false` is the value when the call omits the option, and the property is absent when the column never called it. The server still sends the column and its cells. The client hides a toggleable column when its resolved visibility is `false`. Row actions and the bulk checkbox are not columns.
+
+Visibility is not in the URL. `useColumnVisibility` (`client/column_visibility.ts`) reads `localStorage` key `dashkit:<panelPrefix>:<resourceSlug>:columns`, an explicit `{ [columnKey]: boolean }` map (`true` shows the column). A missing key is shown unless `hiddenByDefault` is true, so a column that gains the flag later stays hidden until the user shows it. Unknown keys and keys for columns that are not toggleable are dropped. Unparseable JSON, or JSON that is not a map of booleans, falls back to the defaults and does not throw. The hook uses `useSyncExternalStore`. Its server snapshot is those defaults, so hydration does not read storage. `<panelPrefix>` is `TableSchema.meta.prefix`, the mount prefix already passed to `buildTable` (`/admin`, or `/` when the panel is mounted at the root). Embedded tables carry the same prefix, so they share the index key even though their `urls.index` is a nested path.
 
 `kind: 'custom'` is the only open member. `component` is a name the app registered. `props` is plain JSON, sent once on the column. A `.state()` callback replaces `row.values[key]` for that column after `source.list` and is not copied onto the column. The callback is synchronous. `.sortable()` on a `.state()` column requires the source key; the schema still echoes the column key.
 
@@ -311,7 +316,8 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `schema/builder.ts` | `buildForm`, `buildActionForm`, ActionSpec building (visibleWhen, hints, valueLabel, abilities, action filtering) |
 | `schema/action_access.ts` | `resolveActionAccess` (hidden, then allowed, then disabled) and the per-request `(ability, recordKey)` memo of `AccessResult` |
 | `filters.ts` | `filter.select` / `filter.ternary` / `filter.relation` / `filter.checkbox` / `filter.form` / `filter.dateRange`, `parseFilterInput` (one parser for index and relation tables), `resolveRelationFilters` (one batched label lookup per relation filter, before `list()`), `buildFilterIndicators` |
-| `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, per-row abilities and actions, `meta.emptyState` when `total === 0`) |
+| `schema/table_builder.ts` | `buildTable` (sort/filter validation, source.list, per-row abilities and actions, `meta.emptyState` when `total === 0`, `meta.prefix`, `toggleable` copied from the column) |
+| `shared/column_visibility.ts` | visibility map: defaults, corrupt JSON, unknown and non-toggleable keys |
 | `schema/empty_state.ts` | `resolveEmptyState` — variant, heading, description, and icon from `total`, search, and removable chips. The heading's plural comes from `resourceLabels` |
 | `schema/resource_labels.ts` | `resourceLabels(resource)` → `{ singular, plural }`. One helper for empty states, flashes, and prebuilt delete copy |
 | `prebuilt_actions.ts` | `actions.delete()` and `actions.bulkDelete()`. Ordinary `ActionDef`s; the handler calls `source.delete(id)` |
@@ -344,6 +350,8 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `fields/` `entries/` | one input component and one display entry per field type |
 | `actions/` | ActionBar + ActionButton (confirm dialog / form modal / plain; `useHttp` submit; body includes `context: 'record' \| 'table'`; ActionResult interpretation). A table passes its own refresh so an embedded relation table reloads only itself |
 | `admin_shell.tsx` | sidebar chrome from NavSchema |
+| `column_visibility.ts` | `useColumnVisibility` — the one reader of the per-resource column map |
+| `column_picker.tsx` | toolbar menu of `.toggleable()` columns |
 | `ui/` | vendored shadcn primitives (dashkit-owned; consumers never run shadcn) |
 | `theme.css` | shadcn design tokens — the consumer's theming surface |
 
@@ -351,7 +359,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 
 ### Client state
 
-Fetch from event handlers, not from effects. A popover opens or an input changes, and that handler starts the request. Derive state instead of copying it: a selection belongs to the row ids it was made from, and a different page reads as an empty selection. An effect is only for syncing with something outside React. The relation-options hook's one effect aborts the in-flight request and clears its debounce timer when the component unmounts.
+Fetch from event handlers, not from effects. A popover opens or an input changes, and that handler starts the request. Derive state instead of copying it: a selection belongs to the row ids it was made from, and a different page reads as an empty selection. An effect is only for syncing with something outside React. The relation-options hook's one effect aborts the in-flight request and clears its debounce timer when the component unmounts. Column visibility is the other external store: `useColumnVisibility` reads `localStorage` through `useSyncExternalStore`, and its server snapshot is the column defaults.
 
 Oxlint enforces that rule. `useEffect` and `useLayoutEffect` are banned, including `React.useEffect` and `React.useLayoutEffect` reached through a namespace or default import. The one allowlisted file is `packages/dashkit/src/client/relation_search.ts`. A new effect is a config change a reviewer can see. See [Lint and codebase health](lint.md).
 

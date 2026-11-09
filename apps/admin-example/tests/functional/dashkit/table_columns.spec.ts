@@ -139,4 +139,40 @@ test.group('Dashkit table column types', (group) => {
     assert.equal(status?.kind, 'badge')
     assert.notProperty(status ?? {}, 'format')
   })
+
+  test('toggleable columns stay on the schema and in the row', async ({ client, assert }) => {
+    const admin = await User.create({
+      fullName: 'Admin',
+      email: 'admin@example.com',
+      password: 'secret-password',
+    })
+    const post = await Post.create({
+      title: 'Priced',
+      body: null,
+      status: 'published',
+      publishedAt: null,
+      featured: true,
+      visibility: 'public',
+      price: '1234.50',
+      internalRef: 'crm-27',
+    })
+
+    const response = await client.get('/admin/posts').withInertia().loginAs(admin)
+    response.assertStatus(200)
+    const table = response.inertiaProps.table as {
+      columns: Array<Record<string, unknown>>
+      rows: Array<{ id: number; values: Record<string, unknown> }>
+    }
+    const byKey = Object.fromEntries(table.columns.map((column) => [column.key, column]))
+
+    assert.notProperty(byKey.title, 'toggleable')
+    assert.deepEqual(byKey.price.toggleable, { hiddenByDefault: false })
+    assert.deepEqual(byKey.internalRef.toggleable, { hiddenByDefault: true })
+    assert.equal(byKey.price.kind, 'money')
+
+    const row = table.rows.find((candidate) => candidate.id === post.id)!
+    assert.equal(row.values.price, '1234.50')
+    assert.equal(row.values.internalRef, 'crm-27')
+    assert.equal(row.values.title, 'Priced')
+  })
 })

@@ -118,6 +118,7 @@ test.group('buildTable', () => {
       meta: {
         idKey: 'id',
         urls: { index: '/admin/posts', create: '/admin/posts/create' },
+        prefix: '/admin',
         abilities: { create: true, update: true, delete: true },
         actions: [],
         bulkActions: [],

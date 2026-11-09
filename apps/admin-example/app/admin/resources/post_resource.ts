@@ -103,8 +103,9 @@ export default defineResource({
       colors: { public: 'success', members: 'info', private: 'danger' },
     }),
     column('coverImage').label('Cover').image({ size: 40, rounded: true }),
-    column('price').money('USD'),
+    column('price').money('USD').toggleable(),
     column('publishedAt').label('Published at').dateTime().sortable(),
+    column('internalRef').label('Internal ref').toggleable({ hiddenByDefault: true }),
   ],
   emptyState: {
     heading: 'No posts yet',
