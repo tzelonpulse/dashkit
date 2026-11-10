@@ -131,7 +131,7 @@ Dashkit ships the client as prebuilt JavaScript. **Your** Tailwind scans it. In 
 @source '../../node_modules/@shiftsec/dashkit/dist/client';   /* scan the prebuilt client */
 ```
 
-Theme by overriding the CSS variables from `theme.css` (`--primary`, `--radius`, …).
+Theme by overriding the CSS variables from `theme.css`, or scaffold a named theme with `node ace make:dashkit:theme ocean`. Defaults live in `@layer base`, so a later override wins. See [Theme dashkit in 5 minutes](theming.md).
 
 > **Important:** don't ship global bare-element CSS (`button { … }`, `input { … }`). Dashkit's components are stock shadcn and assume only Tailwind's preflight. Scope any legacy element styles under a class.
 

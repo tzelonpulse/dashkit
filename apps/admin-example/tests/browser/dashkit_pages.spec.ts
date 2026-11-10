@@ -30,7 +30,9 @@ test.group('Dashkit custom pages (browser)', (group) => {
     assert.include(await page.title(), 'Settings')
 
     const settingsLink = page.locator('aside').getByRole('link', { name: 'Settings' })
-    assert.match((await settingsLink.getAttribute('class')) ?? '', /bg-accent/)
+    assert.isTrue(
+      ((await settingsLink.getAttribute('class')) ?? '').split(/\s+/).includes('bg-sidebar-accent')
+    )
   })
 
   test('a non-admin does not see Settings and the URL is forbidden', async ({

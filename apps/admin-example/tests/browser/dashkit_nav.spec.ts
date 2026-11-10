@@ -34,7 +34,9 @@ test.group('Dashkit navigation (browser)', (group) => {
 
     // active state on the current resource
     const postsLink = sidebar.getByRole('link', { name: 'Posts' })
-    assert.match((await postsLink.getAttribute('class')) ?? '', /bg-accent/)
+    assert.isTrue(
+      ((await postsLink.getAttribute('class')) ?? '').split(/\s+/).includes('bg-sidebar-accent')
+    )
 
     // navigate via the sidebar
     await sidebar.getByRole('link', { name: /Comments/ }).click()
@@ -42,6 +44,8 @@ test.group('Dashkit navigation (browser)', (group) => {
     await page.getByRole('cell', { name: 'pending!' }).waitFor()
 
     const commentsLink = page.locator('aside').getByRole('link', { name: /Comments/ })
-    assert.match((await commentsLink.getAttribute('class')) ?? '', /bg-accent/)
+    assert.isTrue(
+      ((await commentsLink.getAttribute('class')) ?? '').split(/\s+/).includes('bg-sidebar-accent')
+    )
   })
 })

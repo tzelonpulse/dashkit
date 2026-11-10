@@ -2,6 +2,7 @@ import { Link, router, useForm } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import { ActionBar } from '../actions/action_bar.js'
 import { AdminShell } from '../admin_shell.js'
+import { PageHeader } from '../page_header.js'
 import { ActiveTabsContext, useTabsState } from '../layouts/active_tabs.js'
 import { RelationManagers } from '../relation_managers.js'
 import { Button } from '../ui/button.js'
@@ -23,28 +24,28 @@ interface ResourceFormPageProps {
  */
 type FormValues = Record<string, any>
 
-function PageHeader({ schema }: { schema: FormSchema }) {
+function FormHeading({ schema }: { schema: FormSchema }) {
   const editUrl = schema.meta.submit.url + '/edit'
 
   return (
-    <div className="flex items-center justify-between gap-4">
-      <h1 className="text-2xl font-semibold">
-        {humanizeTitle(schema.operation, schema.resource, schema.record?.id)}
-      </h1>
-      <div className="flex items-center gap-2">
-        {schema.operation === 'view' && schema.meta.abilities.update && (
-          <Button variant="outline" size="sm" asChild>
-            <Link href={editUrl}>Edit</Link>
-          </Button>
-        )}
-        <ActionBar
-          actions={schema.meta.actions}
-          disabledActions={schema.meta.disabledActions}
-          recordId={schema.record?.id ?? null}
-          context="record"
-        />
-      </div>
-    </div>
+    <PageHeader
+      title={humanizeTitle(schema.operation, schema.resource, schema.record?.id)}
+      actions={
+        <>
+          {schema.operation === 'view' && schema.meta.abilities.update && (
+            <Button variant="outline" size="sm" asChild>
+              <Link href={editUrl}>Edit</Link>
+            </Button>
+          )}
+          <ActionBar
+            actions={schema.meta.actions}
+            disabledActions={schema.meta.disabledActions}
+            recordId={schema.record?.id ?? null}
+            context="record"
+          />
+        </>
+      }
+    />
   )
 }
 
@@ -81,7 +82,7 @@ function ResourceInfolist({ schema, nav, relations }: ResourceFormPageProps) {
 
   return (
     <FormFrame schema={schema} nav={nav} relations={relations}>
-      <PageHeader schema={schema} />
+      <FormHeading schema={schema} />
       <ActiveTabsContext.Provider value={tabs}>
         <div data-slot="infolist" className="flex flex-col gap-6">
           {schema.layout.map((node) => (
@@ -135,7 +136,7 @@ function ResourceEditForm({ schema, nav, relations }: ResourceFormPageProps) {
 
   return (
     <FormFrame schema={schema} nav={nav} relations={relations}>
-      <PageHeader schema={schema} />
+      <FormHeading schema={schema} />
       <ActiveTabsContext.Provider value={tabs}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-6">
           {schema.layout.map((node) => (

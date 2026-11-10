@@ -4,7 +4,7 @@ import Post from '#models/post'
 import User from '#models/user'
 
 function markedActive(className: string | null): boolean {
-  return (className ?? '').split(/\s+/).includes('bg-accent')
+  return (className ?? '').split(/\s+/).includes('bg-sidebar-accent')
 }
 
 test.group('Dashkit dashboard (browser)', (group) => {

@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import '@shiftsec/dashkit/theme.css';
+@import './themes/warm.css';
+@import './themes/cool.css';
 @source '../../node_modules/@shiftsec/dashkit/dist/client';
 
 /*
@@ -26,10 +28,10 @@
   html,
   body {
     height: 100%;
-    font-family: system-ui, sans-serif;
+    font-family: var(--font-sans), sans-serif;
     -webkit-font-smoothing: antialiased;
-    background: var(--gray-2);
-    color: var(--gray-10);
+    background: var(--muted);
+    color: var(--foreground);
     font-size: 16px;
     line-height: 1.5;
   }
@@ -43,32 +45,37 @@
     display: none;
   }
 
-  /* Header */
-  header {
+  /* Marketing header. Scoped so it does not reach dashkit's page header slot. */
+  .app-header {
     max-width: 1440px;
     margin: auto;
     padding: 0 30px;
   }
-  header > div {
+  .app-header > div {
     display: flex;
     justify-content: space-between;
     align-items: center;
     height: 64px;
   }
-  header nav {
+  .app-header-end {
     display: flex;
     align-items: center;
     gap: 26px;
   }
-  header nav a {
+  .app-header nav {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+  }
+  .app-header nav a {
     font-weight: 500;
     color: var(--gray-8);
   }
-  header nav a:hover,
-  header nav a.current {
+  .app-header nav a:hover,
+  .app-header nav a.current {
     color: var(--gray-12);
   }
-  header nav button {
+  .app-header nav button {
     border-radius: 4px;
     font: inherit;
     font-weight: 500;
@@ -77,8 +84,30 @@
     border: none;
     padding: 8px 14px;
   }
-  header nav button:hover {
+  .app-header nav button:hover {
     background: var(--gray-10);
+  }
+
+  .theme-switcher {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .theme-switcher label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .theme-switcher select,
+  .theme-switcher button {
+    font: inherit;
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--foreground);
+    border-radius: var(--radius);
+    padding: 6px 10px;
   }
 
   /* Content wrapper (frames both marketing and admin pages) */
@@ -88,8 +117,8 @@
     display: flex;
     flex-direction: column;
     min-height: calc(100vh - 65px);
-    background: #fff;
-    border: 1px solid var(--gray-3);
+    background: var(--background);
+    border: 1px solid var(--border);
   }
 
   /* Marketing home page */

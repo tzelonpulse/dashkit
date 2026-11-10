@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import { AdminShell } from './admin_shell.js'
+import { PageHeader } from './page_header.js'
 import type { NavSchema, PageSchema } from './types.js'
 
 interface PanelPageProps {
@@ -18,12 +19,7 @@ export function PanelPage({ page, nav, children }: PanelPageProps) {
     <AdminShell nav={nav}>
       <Head title={page.title} />
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-        <header className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold">{page.heading}</h1>
-          {page.subheading ? (
-            <p className="text-sm text-muted-foreground">{page.subheading}</p>
-          ) : null}
-        </header>
+        <PageHeader title={page.heading} description={page.subheading} />
         {children}
       </div>
     </AdminShell>

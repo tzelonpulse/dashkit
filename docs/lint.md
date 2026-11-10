@@ -69,7 +69,7 @@ Zones, first match wins. `requireAllFiles` is on. The diagram and the full impor
 7. `adapters` — the rest of `data_source/**`. `contracts` and `source_core`. The only place that imports `@adonisjs/lucid`.
 8. `compile` — the rest of `schema/**`. `dsl`, `contracts`, `source_core`, `shared`.
 9. `http` — controllers, providers, services, uploads, `registry.ts`. `compile`, `dsl`, `contracts`, `source_core`, `shared`. Not `adapters`.
-10. `commands` — `commands/**`. Nothing else.
+10. `commands` — `commands/**`. May import `shared` (the theme token list). Nothing else.
 11. `testing` — `packages/dashkit/src/testing/**`. Type-only `contracts`. This is the `@shiftsec/dashkit/testing` export. Oxlint rejects a runtime import from `@japa/` or `@adonisjs/` (a `import type` is allowed). `client` cannot import it.
 12. `dsl` — top-level `src/*.ts`. `contracts` and `shared`.
 13. `admin_example` — `apps/admin-example/**`.

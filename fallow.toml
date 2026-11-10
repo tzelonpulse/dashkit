@@ -167,9 +167,10 @@ allow = ["dsl", "contracts", "source_core", "shared"]
 from = "http"
 allow = ["compile", "dsl", "contracts", "source_core", "shared"]
 
+# make:dashkit:theme reads the shared token list. Nothing else in commands does.
 [[boundaries.rules]]
 from = "commands"
-allow = []
+allow = ["shared"]
 
 [[boundaries.rules]]
 from = "dsl"

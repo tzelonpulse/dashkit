@@ -3,6 +3,7 @@ import { toast, Toaster } from 'sonner'
 import { usePage } from '@inertiajs/react'
 import { type ReactNode, useEffect } from 'react'
 import { Form, Link } from '@adonisjs/inertia/react'
+import { ThemeSwitcher } from '../theme/switcher'
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { url, props } = usePage<Data.SharedProps>()
@@ -21,7 +22,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <header>
+      <header className="app-header">
         <div>
           <div>
             <Link route="home">
@@ -39,7 +40,8 @@ export default function Layout({ children }: { children: ReactNode }) {
               </svg>
             </Link>
           </div>
-          <div>
+          <div className="app-header-end">
+            <ThemeSwitcher />
             <nav>
               {props.user ? (
                 <>

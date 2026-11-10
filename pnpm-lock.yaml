@@ -276,6 +276,9 @@ importers:
       '@poppinss/ts-exec':
         specifier: ^1.4.4
         version: 1.4.4
+      '@tailwindcss/node':
+        specifier: 4.3.2
+        version: 4.3.2
       '@types/luxon':
         specifier: ^3.7.1
         version: 3.7.2
@@ -300,6 +303,9 @@ importers:
       react-dom:
         specifier: 19.2.6
         version: 19.2.6(react@19.2.6)
+      tailwindcss:
+        specifier: 4.3.2
+        version: 4.3.2
       typescript:
         specifier: ~6.0.3
         version: 6.0.3

@@ -381,7 +381,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `data_source/` | the contract + `LucidSource` + `ApiSource` |
 | `uploads/upload_service.ts` | token/temp/promote/TTL machinery (fs + sidecar JSON, no DB) |
 | `authorization.ts` | `AuthorizeHook`, `AccessResult`, `CanFn`, `AccessFn`, `bouncerPolicy`, ability types |
-| `commands/` | `make:dashkit:resource`, `make:dashkit:page`, `make:dashkit:widget`, `make:dashkit:relation-manager`, `make:dashkit:field`, `make:dashkit:column`, `make:dashkit:entry` |
+| `commands/` | `make:dashkit:resource`, `make:dashkit:page`, `make:dashkit:widget`, `make:dashkit:relation-manager`, `make:dashkit:field`, `make:dashkit:column`, `make:dashkit:entry`, `make:dashkit:theme` |
 
 ## Client pieces (`packages/dashkit/src/client`) — prebuilt with `tsc` into `dist/client`
 
@@ -396,11 +396,11 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `widgets/renderers.tsx` | `widgetRenderers: { [K in WidgetKind]: WidgetRenderer<K> }` with an exhaustive `never` default |
 | `fields/` `entries/` | one input component and one display entry per field type |
 | `actions/` | ActionBar + ActionButton (confirm dialog / form modal / plain; `useHttp` submit; body includes `context: 'record' \| 'table'`; ActionResult interpretation). A table passes its own refresh so an embedded relation table reloads only itself |
-| `admin_shell.tsx` | sidebar chrome from NavSchema |
+| `admin_shell.tsx` | sidebar chrome from NavSchema. The shell root (`data-slot="shell"`, `data-dashkit`) renders with or without nav |
 | `column_visibility.ts` | `useColumnVisibility` — the one reader of the per-resource column map |
 | `column_picker.tsx` | toolbar menu of `.toggleable()` columns |
 | `ui/` | vendored shadcn primitives (dashkit-owned; consumers never run shadcn) |
-| `theme.css` | shadcn design tokens — the consumer's theming surface |
+| `theme.css` | shadcn design tokens in `@layer base` — the consumer's theming surface. See [Theming](theming.md) |
 
 `tsc` emits `dist/client` (JavaScript and `.d.ts`) and the build copies `theme.css` to `dist/theme.css`. Tailwind scans `node_modules/@shiftsec/dashkit/dist/client` via `@source`. There is no CSS build and no bundler. Vite still dedupes React.
 
@@ -409,6 +409,26 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 Fetch from event handlers, not from effects. A popover opens or an input changes, and that handler starts the request. Derive state instead of copying it: a selection belongs to the row ids it was made from, and a different page reads as an empty selection. An effect is only for syncing with something outside React. The relation-options hook's one effect aborts the in-flight request and clears its debounce timer when the component unmounts. Column visibility is the other external store: `useColumnVisibility` reads `localStorage` through `useSyncExternalStore`, and its server snapshot is the column defaults.
 
 Oxlint enforces that rule. `useEffect` and `useLayoutEffect` are banned, including `React.useEffect` and `React.useLayoutEffect` reached through a namespace or default import. The one allowlisted file is `packages/dashkit/src/client/relation_search.ts`. A new effect is a config change a reviewer can see. See [Lint and codebase health](lint.md).
+
+## Styling hooks
+
+`data-slot` names on the shell, and the `data-dashkit` marker, are public API. Renaming one is a breaking change.
+
+| Hook | Element | What it is |
+|---|---|---|
+| `data-dashkit` | Shell root, and every portaled content root | Scope for the base border and outline rules. Portals mount on `document.body`, so each content root carries the marker itself |
+| `data-slot="shell"` | Shell root | The panel, with or without a sidebar |
+| `data-slot="sidebar"` | `aside` | The sidebar. Present only when nav is passed |
+| `data-slot="brand"` | Brand line | `nav.brand` |
+| `data-slot="nav"` | `nav` | The link list |
+| `data-slot="header"` | `div` from `PageHeader` | The page title region inside `content`. A `div`, not a `header` element |
+| `data-slot="content"` | The region beside the sidebar | Page body |
+
+```css
+[data-slot='sidebar'] { border-right-width: 2px; }
+```
+
+Base rules are not a global `*`. They sit in `@layer base` on `:where([data-dashkit], [data-dashkit] *, [data-dashkit] ::before, [data-dashkit] ::after)`, so a host page outside that marker keeps its own borders. Shell background, text, and font are classes on the shell root (`bg-background text-foreground font-sans`), not base rules.
 
 ## Layers
 
@@ -435,6 +455,7 @@ flowchart BT
   http --> contracts
   http --> source_core
   http --> shared
+  commands --> shared
   client --> client_ui
   client --> shared
   client -.->|type only| contracts
@@ -447,7 +468,7 @@ flowchart BT
   admin_example --> testing
 ```
 
-`commands` and `api_example` import nothing outside themselves, so the diagram shows them with no arrows.
+`api_example` imports nothing outside itself. `commands` imports `shared` for the theme token list (`make:dashkit:theme`). The diagram shows that arrow.
 
 | Zone | Files | May import |
 |---|---|---|
@@ -460,7 +481,7 @@ flowchart BT
 | `adapters` | The rest of `data_source/**` | `contracts`, `source_core` |
 | `compile` | The rest of `schema/**` | `dsl`, `contracts`, `source_core`, `shared` |
 | `http` | Controllers, providers, services, uploads, `registry.ts` | `compile`, `dsl`, `contracts`, `source_core`, `shared`. Not `adapters` |
-| `commands` | `commands/**` | Nothing else |
+| `commands` | `commands/**` | `shared` (the theme token list only) |
 | `dsl` | Top-level `src/*.ts` | `contracts`, `shared` |
 | `testing` | `src/testing/**` | Type-only `contracts`. The `@shiftsec/dashkit/testing` export. Not imported by `client` |
 | `admin_example` | `apps/admin-example/**` | The public entry, including `@shiftsec/dashkit/testing` and `@shiftsec/dashkit/client/ui`. See the fallow note below |

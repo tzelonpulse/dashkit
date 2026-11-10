@@ -85,7 +85,7 @@ pnpm add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
    @import '@shiftsec/dashkit/theme.css';
    @source '../../node_modules/@shiftsec/dashkit/dist/client';
    ```
-   Theming = overriding the CSS variables from `theme.css` (shadcn tokens).
+   Theming is CSS variables. Override them after the import, or run `node ace make:dashkit:theme ocean`. See [docs/theming.md](docs/theming.md).
    ⚠️ Don't ship global bare-element styles (`button { … }`, `input { … }`) — scope them;
    dashkit's components are stock shadcn and assume Tailwind preflight.
 5. **Pages** — compose dashkit's page map into your Inertia resolver (`inertia/app.tsx` + `ssr.tsx`);

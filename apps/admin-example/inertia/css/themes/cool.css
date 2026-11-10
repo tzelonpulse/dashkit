@@ -1,0 +1,44 @@
+/*
+ * Cool, high-contrast example theme. Blue brand, tight radius,
+ * stronger border and foreground than the dashkit defaults.
+ */
+@layer base {
+  :root[data-theme='cool'] {
+    --primary: oklch(0.48 0.16 240);
+    --primary-foreground: oklch(0.98 0.01 240);
+    --foreground: oklch(0.16 0.04 250);
+    --border: oklch(0.55 0.04 245);
+    --ring: oklch(0.48 0.16 240);
+    --radius: 0.2rem;
+    --sidebar: oklch(0.94 0.03 240);
+    --sidebar-foreground: oklch(0.18 0.05 250);
+    --sidebar-primary: oklch(0.48 0.16 240);
+    --sidebar-primary-foreground: oklch(0.98 0.01 240);
+    --sidebar-accent: oklch(0.88 0.05 235);
+    --sidebar-accent-foreground: oklch(0.2 0.06 250);
+    --sidebar-border: oklch(0.6 0.05 240);
+    --sidebar-ring: oklch(0.48 0.16 240);
+  }
+
+  :root[data-theme='cool'].dark {
+    --primary: oklch(0.75 0.13 220);
+    --primary-foreground: oklch(0.16 0.04 245);
+    --foreground: oklch(0.98 0.01 240);
+    --background: oklch(0.14 0.03 255);
+    --card: oklch(0.2 0.04 255);
+    --card-foreground: oklch(0.98 0.01 240);
+    --popover: oklch(0.2 0.04 255);
+    --popover-foreground: oklch(0.98 0.01 240);
+    --border: oklch(0.72 0.04 240);
+    --input: oklch(0.4 0.04 250);
+    --ring: oklch(0.75 0.13 220);
+    --sidebar: oklch(0.18 0.05 255);
+    --sidebar-foreground: oklch(0.96 0.01 240);
+    --sidebar-primary: oklch(0.75 0.13 220);
+    --sidebar-primary-foreground: oklch(0.16 0.04 245);
+    --sidebar-accent: oklch(0.3 0.06 250);
+    --sidebar-accent-foreground: oklch(0.96 0.02 230);
+    --sidebar-border: oklch(0.55 0.05 245);
+    --sidebar-ring: oklch(0.75 0.13 220);
+  }
+}

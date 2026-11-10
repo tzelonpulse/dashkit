@@ -92,6 +92,7 @@
     "@japa/assert": "^4.2.0",
     "@japa/runner": "^5.3.0",
     "@poppinss/ts-exec": "^1.4.4",
+    "@tailwindcss/node": "4.3.2",
     "@types/luxon": "^3.7.1",
     "@types/node": "~25.9.1",
     "@types/react": "^19.2.15",
@@ -100,6 +101,7 @@
     "publint": "^0.3.25",
     "react": "19.2.6",
     "react-dom": "19.2.6",
+    "tailwindcss": "4.3.2",
     "typescript": "~6.0.3"
   },
   "dependencies": {

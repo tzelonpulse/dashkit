@@ -22,10 +22,10 @@ function NavLink({ item }: { item: NavItem }) {
     <Link
       href={item.url}
       className={cn(
-        'flex items-center justify-between rounded-md px-3 py-2 text-sm transition-colors',
+        'flex items-center justify-between rounded-md px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
         isActive(url, item)
-          ? 'bg-accent font-medium text-accent-foreground'
-          : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
+          ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
+          : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
       )}
     >
       <span>{item.label}</span>
@@ -63,17 +63,27 @@ function groupItems(items: NavItem[]): Array<{ label: string | null; items: NavI
 
 /**
  * The panel chrome: sidebar built from the server-computed NavSchema.
- * Pages render inside it; when no nav is present (partial reloads never
- * refetch it, standalone usage) the shell degrades to a plain container.
+ * The shell root renders with or without nav, so portaled content and
+ * bare borders stay inside `data-dashkit` either way. Page titles use
+ * `PageHeader` (`data-slot="header"`) inside the content slot.
  */
 export function AdminShell({ nav, children }: AdminShellProps) {
   return (
     <TooltipProvider>
-      {nav ? (
-        <div className="flex min-h-full">
-          <aside className="w-56 shrink-0 border-r bg-background px-3 py-4">
-            <p className="px-3 pb-3 text-base font-semibold">{nav.brand}</p>
-            <nav className="flex flex-col gap-1">
+      <div
+        data-dashkit=""
+        data-slot="shell"
+        className={cn('min-h-full bg-background font-sans text-foreground', nav && 'flex')}
+      >
+        {nav ? (
+          <aside
+            data-slot="sidebar"
+            className="w-56 shrink-0 border-r border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-foreground"
+          >
+            <p data-slot="brand" className="px-3 pb-3 text-base font-semibold">
+              {nav.brand}
+            </p>
+            <nav data-slot="nav" className="flex flex-col gap-1">
               {groupItems(nav.items).map((group) => (
                 <NavGroup
                   key={group.label ?? '__ungrouped'}
@@ -83,11 +93,11 @@ export function AdminShell({ nav, children }: AdminShellProps) {
               ))}
             </nav>
           </aside>
-          <div className="min-w-0 flex-1">{children}</div>
+        ) : null}
+        <div data-slot="content" className="min-w-0 flex-1">
+          {children}
         </div>
-      ) : (
-        children
-      )}
+      </div>
     </TooltipProvider>
   )
 }

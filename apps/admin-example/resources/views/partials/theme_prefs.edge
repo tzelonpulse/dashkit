@@ -1,0 +1,22 @@
+@if(cspNonce)
+<script nonce="{{ cspNonce }}">
+@else
+<script>
+@end
+(function () {
+  try {
+    var themes = ['default', 'warm', 'cool']
+    var themeKey = 'dashkit-theme'
+    var modeKey = 'dashkit-mode'
+    var theme = localStorage.getItem(themeKey)
+    var mode = localStorage.getItem(modeKey)
+    if (themes.indexOf(theme) !== -1 && theme !== 'default') {
+      document.documentElement.setAttribute('data-theme', theme)
+    }
+    var dark =
+      mode === 'dark' ||
+      (mode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    if (dark) document.documentElement.classList.add('dark')
+  } catch (e) {}
+})()
+</script>

@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react'
 import { AdminShell } from '../admin_shell.js'
+import { PageHeader } from '../page_header.js'
 import type { DashboardSchema, NavSchema } from '../types.js'
 import { renderWidget } from '../widgets/renderers.js'
 
@@ -14,7 +15,7 @@ export default function DashboardPage({ dashboard, nav }: DashboardPageProps) {
     <AdminShell nav={nav}>
       <Head title="Dashboard" />
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <PageHeader title="Dashboard" />
         {dashboard.empty ? (
           <p className="text-sm text-muted-foreground">{dashboard.empty}</p>
         ) : (

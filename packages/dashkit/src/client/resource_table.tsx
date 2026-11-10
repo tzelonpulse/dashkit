@@ -21,8 +21,24 @@ import {
   TableHeader,
   TableRow,
 } from './ui/table.js'
+import { PageHeader } from './page_header.js'
 import { humanizeTitle } from './title.js'
 import type { ColumnSummary, TableColumn, TableRow as TableRowData, TableSchema } from './types.js'
+
+function indexHeading(table: TableSchema) {
+  return (
+    <PageHeader
+      title={humanizeTitle('view', table.resource)}
+      actions={
+        table.meta.abilities.create ? (
+          <Button asChild>
+            <Link href={table.meta.urls.create}>New</Link>
+          </Button>
+        ) : null
+      }
+    />
+  )
+}
 
 /** A title row whenever the group value changes, compared with `===`. */
 function groupTitleBefore(rows: TableSchema['rows'], index: number): boolean {
@@ -433,16 +449,7 @@ export function ResourceTable({
 
   return (
     <div className="flex flex-col gap-4">
-      {!embedded && (
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold">{humanizeTitle('view', table.resource)}</h1>
-          {table.meta.abilities.create && (
-            <Button asChild>
-              <Link href={table.meta.urls.create}>New</Link>
-            </Button>
-          )}
-        </div>
-      )}
+      {!embedded && indexHeading(table)}
 
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">

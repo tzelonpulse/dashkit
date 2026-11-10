@@ -16,6 +16,7 @@ Filament-inspired admin toolkit for AdonisJS v7, Inertia (React), and shadcn/Tai
 
 - [Documentation index](docs/README.md)
 - [Getting started](docs/getting-started.md)
+- [Theming](docs/theming.md)
 - [Architecture](docs/architecture.md)
 - [Resources](docs/resources.md)
 - [Forms and fields](docs/forms.md)
