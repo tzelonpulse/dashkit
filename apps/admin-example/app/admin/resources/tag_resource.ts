@@ -1,6 +1,6 @@
 import vine from '@vinejs/vine'
 import Tag from '#models/tag'
-import { LucidSource, actions, column, defineResource, field, section } from '@shiftsec/dashkit'
+import { LucidSource, actions, column, defineResource, field, section } from '@tzelonpulse/dashkit'
 
 /**
  * The related side of posts ↔ tags. Its own delete and bulk delete must

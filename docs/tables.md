@@ -5,7 +5,7 @@ The resource's `table: () => ColumnDef[]` declares the index page. The server co
 ## Columns
 
 ```ts
-import { column } from '@shiftsec/dashkit'
+import { column } from '@tzelonpulse/dashkit'
 
 table: () => [
   column('title').sortable(),
@@ -159,7 +159,7 @@ ApiSource sends the group key as its one `sort` / `dir` and drops the user's sor
 Filters are declared inline on the resource. Filament 5 has no `make:filament-filter` command (filters live in the table definition; the v5 file-generation list has no filter class generator), so dashkit has no `make:dashkit:filter` command either.
 
 ```ts
-import { LucidQuery } from '@shiftsec/dashkit'
+import { LucidQuery } from '@tzelonpulse/dashkit'
 
 // Never write defineResource<Post>. The row type comes from the source.
 // The parameter shadows the `filter` import. Its `.query()` callback is the

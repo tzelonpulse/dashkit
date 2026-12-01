@@ -1,4 +1,4 @@
-import type { CustomCellProps } from '@shiftsec/dashkit/types'
+import type { CustomCellProps } from '@tzelonpulse/dashkit/types'
 
 interface ScoreValue {
   score: number | null

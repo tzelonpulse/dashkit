@@ -12,7 +12,7 @@ cd apps/admin-example && cp .env.example .env && node ace generate:key
 
 | Layer | Whole suite | One file |
 |---|---|---|
-| Unit | `pnpm --filter @shiftsec/dashkit test` | `pnpm --filter @shiftsec/dashkit test -- --files <f>` |
+| Unit | `pnpm --filter @tzelonpulse/dashkit test` | `pnpm --filter @tzelonpulse/dashkit test -- --files <f>` |
 | API example | `pnpm --filter api-example test` | the same command |
 | Functional | `cd apps/admin-example && node ace test` | `node ace test --files <f>` from `apps/admin-example` |
 | Browser | the same `node ace test` | `node ace test --files <f>` from `apps/admin-example` |
@@ -69,7 +69,7 @@ Known breaks are listed in [#58](https://github.com/ShiftSec/dashkit/issues/58).
    Stub only `fetch`, the upstream API, and the clock. Prefer role and label locators over CSS selectors.
 3. **No test-only code in `src`.** Helpers and fixtures live under `tests/`.
    A file under `src/` that exists only so a test can import it does not belong there.
-   `@shiftsec/dashkit/testing` is the exception that is not one: it is public API for consumer apps, built from `src/testing` and exported as `@shiftsec/dashkit/testing`.
+   `@tzelonpulse/dashkit/testing` is the exception that is not one: it is public API for consumer apps, built from `src/testing` and exported as `@tzelonpulse/dashkit/testing`.
 4. **Fixed data.** Each test sets fixed records itself. Group hooks are only a global transaction or a truncate, as in `apps/admin-example/tests/functional/dashkit/posts.spec.ts`.
    Freeze the clock before reading it. Tests do not depend on order.
 5. **No sleeps.** Wait on `locator.waitFor()`, `waitForURL`, `waitForResponse`, or a condition poll. oxlint bans `waitForTimeout`.
@@ -85,7 +85,7 @@ Known breaks are listed in [#58](https://github.com/ShiftSec/dashkit/issues/58).
 
 ## Schema and action assertions
 
-Import them from `@shiftsec/dashkit/testing`. They throw `AssertionError` from `node:assert` with `expected` and `actual` set, so Japa prints the diff. The package does not depend on `@japa/*` or `@adonisjs/*`. The helpers read the schema fields in [Architecture](architecture.md) (`columns`, `rows`, `values`, `meta.actions`, `meta.bulkActions`, `meta.disabledActions`, `layout`) and nothing else.
+Import them from `@tzelonpulse/dashkit/testing`. They throw `AssertionError` from `node:assert` with `expected` and `actual` set, so Japa prints the diff. The package does not depend on `@japa/*` or `@adonisjs/*`. The helpers read the schema fields in [Architecture](architecture.md) (`columns`, `rows`, `values`, `meta.actions`, `meta.bulkActions`, `meta.disabledActions`, `layout`) and nothing else.
 
 `id` on a row partial selects `row.id` and is not compared to a cell. A string id and a number id match when their text is the same, so Lucid and ApiSource rows use one helper. A missing row fails with `no row with id 7 (rows: 1, 2, 3)`.
 
@@ -100,7 +100,7 @@ import {
   assertFormHasField,
   assertRowsInclude,
   assertTableHasColumns,
-} from '@shiftsec/dashkit/testing'
+} from '@tzelonpulse/dashkit/testing'
 
 const table = response.inertiaProps.table
 assertTableHasColumns(table, ['title', 'status'])

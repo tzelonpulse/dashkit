@@ -5,7 +5,7 @@ Filament-inspired admin toolkit for AdonisJS v7, Inertia (React), and shadcn/Tai
 ## Layout
 
 - `packages/dashkit/src` is the server half: schema builders, handlers, data sources, uploads, and the provider.
-- `packages/dashkit/src/testing` is the `@shiftsec/dashkit/testing` export: assertions over table, form, and action schemas. It is public API for consumer tests, not a dashkit fixture.
+- `packages/dashkit/src/testing` is the `@tzelonpulse/dashkit/testing` export: assertions over table, form, and action schemas. It is public API for consumer tests, not a dashkit fixture.
 - `packages/dashkit/src/client` is the client half. `tsc` prebuilds it to `dist/client` (JavaScript and `.d.ts`). Tailwind scans that output with `@source`.
 - `packages/dashkit/src/shared` is pure code both halves import. Column formatting lives here.
 - `apps/admin-example` is the reference app. Resource definitions are in `app/admin/resources`. Behavior is specified by `tests/functional` and `tests/browser`.

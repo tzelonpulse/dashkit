@@ -4,8 +4,8 @@ import { allowConsole } from '#tests/helpers/console_guard'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import ace from '@adonisjs/core/services/ace'
-import { definePage } from '@shiftsec/dashkit'
-import dashkit from '@shiftsec/dashkit/services/main'
+import { definePage } from '@tzelonpulse/dashkit'
+import dashkit from '@tzelonpulse/dashkit/services/main'
 import User from '#models/user'
 
 async function createUser(email: string, fullName: string) {
@@ -175,7 +175,9 @@ test.group('make:dashkit:page', (group) => {
     const pageSource = await readFile(pagePath, 'utf8')
     const viewSource = await readFile(viewPath, 'utf8')
     assert.include(pageSource, "slug: 'briefing'")
+    assert.include(pageSource, "from '@tzelonpulse/dashkit'")
     assert.include(viewSource, 'PanelPage')
+    assert.include(viewSource, "from '@tzelonpulse/dashkit/client'")
     assert.include(viewSource, 'function Briefing')
 
     const again = await ace.exec('make:dashkit:page', ['Briefing'])

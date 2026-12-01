@@ -4,7 +4,7 @@ import ReactDOMServer from 'react-dom/server'
 import { createInertiaApp, type ResolvedComponent } from '@inertiajs/react'
 import { TuyauProvider } from '@adonisjs/inertia/react'
 import { resolvePageComponent } from '@adonisjs/inertia/helpers'
-import { dashkitPages } from '@shiftsec/dashkit/client'
+import { dashkitPages } from '@tzelonpulse/dashkit/client'
 
 export default function render(page: any) {
   return createInertiaApp({

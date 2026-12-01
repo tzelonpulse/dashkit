@@ -12,7 +12,7 @@
     "rewriteRelativeImportExtensions": true,
     "customConditions": ["source"],
     "paths": {
-      "@shiftsec/dashkit/types": ["./src/schema/custom_types.ts"]
+      "@tzelonpulse/dashkit/types": ["./src/schema/custom_types.ts"]
     },
     "declaration": true,
     "noEmit": false,

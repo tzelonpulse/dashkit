@@ -4,79 +4,61 @@ Prerequisites: an **AdonisJS v7** app with **Inertia (React)** — specifically 
 
 ## 1. Install
 
-Install from git. The package on the tag is already built. Nothing runs at install time, and it does not belong in `onlyBuiltDependencies`. Commit the same dependency in every environment (a laptop, CI, and Docker):
+The repo is public. Install from the git tag over HTTPS. Nothing runs at install time, and the package does not belong in `onlyBuiltDependencies`. A laptop, CI, Docker, and a cloud agent all use the same URL. No token and no SSH key.
 
 ```bash
-pnpm add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
+pnpm add git+https://github.com/tzelonpulse/dashkit.git#v0.2.0
 ```
 
 ```bash
-npm install git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
+npm install git+https://github.com/tzelonpulse/dashkit.git#v0.2.0
 ```
 
 ```bash
-yarn add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
+yarn add git+https://github.com/tzelonpulse/dashkit.git#v0.2.0
 ```
 
 ```json
-"@shiftsec/dashkit": "git+ssh://git@github.com/ShiftSec/dashkit.git#vX.Y.Z"
+"@tzelonpulse/dashkit": "git+https://github.com/tzelonpulse/dashkit.git#vX.Y.Z"
 ```
 
-Pin a tag (`#vX.Y.Z`). Always a tag, never `#release/dist`. The `release/dist` branch moves on every publish, so a branch pin is not a version.
+Pin a tag (`#vX.Y.Z`). Always a tag, never `#release/dist`. The `release/dist` branch moves on every release, so a branch pin is not a version.
 
 The package stays on `0.x` until the API is stable. A minor bump may break.
-
-### HTTPS-only checkouts
-
-Keep the `git+ssh` spec above. If the machine has HTTPS credentials (GitHub CLI or a credential helper) and no SSH key, add this once:
-
-```bash
-git config --global url."https://github.com/".insteadOf ssh://git@github.com/
-```
-
-Git then fetches that URL over HTTPS. The committed dependency does not change.
 
 ### Upgrade
 
 Bump the tag on purpose, install again, then read the changelog for that version (`CHANGELOG.md` on the tag):
 
 ```bash
-pnpm add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.2.0
+pnpm add git+https://github.com/tzelonpulse/dashkit.git#v0.3.0
 ```
 
 Use the same URL with `npm install` or `yarn add`. Do not float past a tag you have not read. Until `1.0`, a minor bump may change or remove exports.
 
-### CI and Docker installs
+### Use from another repo
 
-A laptop can use the developer's own GitHub login. CI, the Docker image build, and a Cursor cloud agent have no personal login. shift-platform's `GITHUB_TOKEN` cannot read `ShiftSec/dashkit` contents. Use a read-only deploy key on `ShiftSec/dashkit`, stored as a secret in the consumer repo. The dependency spec stays `git+ssh://git@github.com/ShiftSec/dashkit.git#vX.Y.Z`.
-
-GitHub Actions, with the private key in `DASHKIT_DEPLOY_KEY`:
-
-```yaml
-- uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555 # v0.10.0
-  with:
-    ssh-private-key: ${{ secrets.DASHKIT_DEPLOY_KEY }}
-- run: pnpm install --frozen-lockfile
-```
-
-`pnpm install` reads `git+ssh://git@github.com/ShiftSec/dashkit.git#vX.Y.Z` from `package.json`. The agent holds the key for that step.
-
-Docker BuildKit. The host agent must already have the key (`ssh-add`), then:
+shift-platform and any other app install the same public tag, then follow the steps below in order (provider, routes, resource preload, CSS, pages, Vite, first resource):
 
 ```bash
-docker build --ssh default .
+pnpm add git+https://github.com/tzelonpulse/dashkit.git#v0.2.0
 ```
 
-```dockerfile
-# syntax=docker/dockerfile:1
-FROM node:24
-COPY package.json pnpm-lock.yaml ./
-RUN --mount=type=ssh pnpm install --frozen-lockfile
+### Backoffice migration
+
+Backoffice today installs the archived repo:
+
+```json
+"@shiftsec/dashkit": "git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0"
 ```
 
-A GitHub App is the later path, once several private repos have to be read or the token has to be short-lived and audited. An installation token replaces the deploy key. The dependency spec stays the same. This repo does not mint an app.
+Replace that dependency with:
 
-GitHub Packages remains a second channel. It still needs a `read:packages` token and `.npmrc`. Prefer the git URL above. Registry setup is in [Releasing](releasing.md).
+```json
+"@tzelonpulse/dashkit": "git+https://github.com/tzelonpulse/dashkit.git#v0.2.0"
+```
+
+Rename every import from `@shiftsec/dashkit` to `@tzelonpulse/dashkit`. That includes `@import '@tzelonpulse/dashkit/theme.css'` and the Tailwind `@source` path `node_modules/@tzelonpulse/dashkit/dist/client`. There is no alias and no compatibility shim. `v0.1.0` is not in this repo.
 
 ## 2. Register the provider and commands
 
@@ -84,11 +66,11 @@ GitHub Packages remains a second channel. It still needs a `read:packages` token
 // adonisrc.ts
 providers: [
   // …existing providers
-  () => import('@shiftsec/dashkit/provider'),
+  () => import('@tzelonpulse/dashkit/provider'),
 ],
 commands: [
   // …existing commands
-  () => import('@shiftsec/dashkit/commands'),
+  () => import('@tzelonpulse/dashkit/commands'),
 ],
 ```
 
@@ -109,7 +91,7 @@ This mounts every route dashkit needs (CRUD pages, relation options, actions, up
 
 ```ts
 // start/dashkit.ts  — add to adonisrc.ts `preloads`
-import dashkit from '@shiftsec/dashkit/services/main'
+import dashkit from '@tzelonpulse/dashkit/services/main'
 import PostResource from '#admin/resources/post_resource'
 
 dashkit.register([PostResource])
@@ -127,8 +109,8 @@ Dashkit ships the client as prebuilt JavaScript. **Your** Tailwind scans it. In 
 
 ```css
 @import 'tailwindcss';
-@import '@shiftsec/dashkit/theme.css';                       /* shadcn design tokens */
-@source '../../node_modules/@shiftsec/dashkit/dist/client';   /* scan the prebuilt client */
+@import '@tzelonpulse/dashkit/theme.css';                       /* shadcn design tokens */
+@source '../../node_modules/@tzelonpulse/dashkit/dist/client';   /* scan the prebuilt client */
 ```
 
 Theme by overriding the CSS variables from `theme.css`, or scaffold a named theme with `node ace make:dashkit:theme ocean`. Defaults live in `@layer base`, so a later override wins. See [Theme dashkit in 5 minutes](theming.md).
@@ -140,7 +122,7 @@ Theme by overriding the CSS variables from `theme.css`, or scaffold a named them
 Dashkit renders two Inertia components: `dashkit/form` and `dashkit/index`. Compose its page map into your resolver — in both `inertia/app.tsx` and `inertia/ssr.tsx`:
 
 ```tsx
-import { dashkitPages } from '@shiftsec/dashkit/client'
+import { dashkitPages } from '@tzelonpulse/dashkit/client'
 
 resolve: (name) =>
   resolvePageComponent<ResolvedComponent>(

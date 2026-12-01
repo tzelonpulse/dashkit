@@ -56,8 +56,8 @@ jobs:
           cache: pnpm
       # The workspace `prepare` script builds packages/dashkit (tsc) during install.
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @shiftsec/dashkit typecheck
-      - run: pnpm --filter @shiftsec/dashkit test
+      - run: pnpm --filter @tzelonpulse/dashkit typecheck
+      - run: pnpm --filter @tzelonpulse/dashkit test
       - name: api-example date range
         run: pnpm --filter api-example test
 

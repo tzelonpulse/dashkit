@@ -17,7 +17,7 @@
     "customConditions": ["source"],
     "paths": {
       "@/*": ["./src/client/*"],
-      "@shiftsec/dashkit/types": ["./src/schema/custom_types.ts"]
+      "@tzelonpulse/dashkit/types": ["./src/schema/custom_types.ts"]
     }
   },
   "include": ["src/**/*.ts", "bin/**/*.ts", "tests/**/*.ts"],

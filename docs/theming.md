@@ -4,9 +4,9 @@ A theme is a CSS block that overrides tokens. There is no JS theme API and no ne
 
 ```css
 @import 'tailwindcss';
-@import '@shiftsec/dashkit/theme.css';
+@import '@tzelonpulse/dashkit/theme.css';
 @import './themes/ocean.css'; /* node ace make:dashkit:theme ocean */
-@source '../../node_modules/@shiftsec/dashkit/dist/client';
+@source '../../node_modules/@tzelonpulse/dashkit/dist/client';
 
 :root {
   --primary: oklch(0.55 0.2 260);
@@ -103,7 +103,7 @@ node ace make:dashkit:theme ocean --force   # overwrite
 The command writes `inertia/css/themes/ocean.css` with every token for light and dark, prefilled with dashkit's defaults, and prints the import line. The name must match `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. `default` is rejected: Default means no `data-theme` attribute. An existing file is left in place unless you pass `--force`.
 
 ```css
-@import '@shiftsec/dashkit/theme.css';
+@import '@tzelonpulse/dashkit/theme.css';
 @import './themes/ocean.css';
 ```
 
@@ -176,8 +176,8 @@ shift-ui already uses dashkit's token names (`--background`, `--primary`, `--sid
 
 ```css
 @import 'tailwindcss';
-@import '@shiftsec/dashkit/theme.css';
-@source '../../node_modules/@shiftsec/dashkit/dist/client';
+@import '@tzelonpulse/dashkit/theme.css';
+@source '../../node_modules/@tzelonpulse/dashkit/dist/client';
 
 /* Copied from shift-ui. Same names, so there is nothing to map. */
 :root {

@@ -5,7 +5,7 @@ import string from '@adonisjs/core/helpers/string'
 import { writeNewFile } from './write_stub.ts'
 
 function stubFor(exportName: string, label: string): string {
-  return `import { stat } from '@shiftsec/dashkit'
+  return `import { stat } from '@tzelonpulse/dashkit'
 
 export const ${exportName} = stat('${label}', async () => {
   // Lucid's query builder count() returns rows, not a number. The total is

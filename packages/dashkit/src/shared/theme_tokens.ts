@@ -279,7 +279,7 @@ export function renderThemeCss(name: string): string {
   const dark = selectorBlock(`:root[data-theme='${name}'].dark`, 'dark')
   return `/*
  * Theme "${name}".
- * Import this after @shiftsec/dashkit/theme.css:
+ * Import this after @tzelonpulse/dashkit/theme.css:
  *   @import './themes/${name}.css';
  * Set data-theme="${name}" on <html>. Add class "dark" on <html> for dark mode.
  * Keep the two blocks paired. A :root-only override also replaces the dark value.

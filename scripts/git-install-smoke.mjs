@@ -80,7 +80,7 @@ function readTaggedPackage(repo, tag) {
 }
 
 function assertReleaseName(pkg, where) {
-  if (pkg.name !== '@shiftsec/dashkit') throw new Error(`${where} name is ${pkg.name}`)
+  if (pkg.name !== '@tzelonpulse/dashkit') throw new Error(`${where} name is ${pkg.name}`)
 }
 
 function assertNoInstallMetadata(pkg, where) {
@@ -102,10 +102,24 @@ function assertSharedImport(pkg, where) {
   if (shared.includes('/src/')) throw new Error(`${where} #shared/* still points at source`)
 }
 
+function assertApacheLicense(pkg, where) {
+  if (pkg.license !== 'Apache-2.0') throw new Error(`${where} license is ${pkg.license}`)
+  if (pkg.publishConfig !== undefined) throw new Error(`${where} still has publishConfig`)
+}
+
+function assertLicenseFile(dir, where) {
+  const path = join(dir, 'LICENSE')
+  if (!existsSync(path)) throw new Error(`${where} is missing LICENSE`)
+  const text = readFileSync(path, 'utf8')
+  if (!text.includes('Apache License')) throw new Error(`${where} LICENSE is not Apache-2.0`)
+  if (!text.includes('Copyright 2026 Tzelon Machluf')) throw new Error(`${where} LICENSE copyright`)
+}
+
 function assertReleaseManifest(pkg, where) {
   assertReleaseName(pkg, where)
   assertNoInstallMetadata(pkg, where)
   assertSharedImport(pkg, where)
+  assertApacheLicense(pkg, where)
 }
 
 function hashDir(dir) {
@@ -146,7 +160,7 @@ function archivedDist(repo, tag, dest) {
 function assertNoLifecycle(log, manager) {
   const hits = log.split('\n').filter((line) => {
     return (
-      line.includes('@shiftsec/dashkit') &&
+      line.includes('@tzelonpulse/dashkit') &&
       /\b(preinstall|postinstall|prepare|prepack|postpack|prepublish|prepublishOnly|postpublish)\b/i.test(line)
     )
   })
@@ -163,13 +177,25 @@ function runChecked(command, args, cwd, env) {
 function writeConsumerFiles(app) {
   writeFileSync(
     join(app, 'load.mjs'),
-    `const server = await import('@shiftsec/dashkit')
-const client = await import('@shiftsec/dashkit/client')
-const provider = await import('@shiftsec/dashkit/provider')
+    `const server = await import('@tzelonpulse/dashkit')
+const client = await import('@tzelonpulse/dashkit/client')
+const ui = await import('@tzelonpulse/dashkit/client/ui')
+const testing = await import('@tzelonpulse/dashkit/testing')
+const provider = await import('@tzelonpulse/dashkit/provider')
+const services = import.meta.resolve('@tzelonpulse/dashkit/services/main')
+await import('@tzelonpulse/dashkit/types')
+const commands = await import('@tzelonpulse/dashkit/commands')
+const theme = import.meta.resolve('@tzelonpulse/dashkit/theme.css')
 
 if (typeof server.defineResource !== 'function') throw new Error('server entry did not load')
 if (typeof client.registerDashkit !== 'function') throw new Error('client entry did not load')
+if (typeof client.dashkitPages !== 'object') throw new Error('client pages did not load')
+if (typeof ui.Badge !== 'function') throw new Error('client/ui entry did not load')
+if (typeof testing.assertActionFlash !== 'function') throw new Error('testing entry did not load')
 if (typeof provider.default !== 'function') throw new Error('provider entry did not load')
+if (!services.includes('services/main')) throw new Error('services/main did not resolve: ' + services)
+if (typeof commands.getMetaData !== 'function') throw new Error('commands entry did not load')
+if (!theme.includes('theme.css')) throw new Error('theme.css did not resolve: ' + theme)
 console.log('git install entries loaded')
 `
   )
@@ -183,9 +209,10 @@ function assertInstalledTree(installed, distHash) {
 }
 
 function assertInstalled(app, distHash) {
-  const installed = join(app, 'node_modules', '@shiftsec', 'dashkit')
+  const installed = join(app, 'node_modules', '@tzelonpulse', 'dashkit')
   const pkg = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))
   assertReleaseManifest(pkg, 'installed package')
+  assertLicenseFile(installed, 'installed package')
   assertInstalledTree(installed, distHash)
   writeConsumerFiles(app)
   runChecked(process.execPath, ['load.mjs'], app, process.env)
@@ -230,7 +257,7 @@ approvedGitRepositories:
   - "git://127.0.0.1/**"
 `
     )
-    const log = runChecked('corepack', ['yarn@4', 'add', `@shiftsec/dashkit@${spec}`, ...peers], app, env)
+    const log = runChecked('corepack', ['yarn@4', 'add', `@tzelonpulse/dashkit@${spec}`, ...peers], app, env)
     assertNoLifecycle(log, 'yarn')
   }
   assertInstalled(app, distHash)
@@ -354,7 +381,7 @@ function assertDispatchRefGate(dir) {
 
 function refuseGitHubPush(sha) {
   const refused = runNode(
-    [script, '--remote', 'https://github.com/ShiftSec/dashkit.git', '--source-sha', sha],
+    [script, '--remote', 'https://github.com/tzelonpulse/dashkit.git', '--source-sha', sha],
     { fail: true }
   )
   if (!refused.includes('refusing to push')) throw new Error(refused)
@@ -382,6 +409,7 @@ function assertFirstRelease(repo, treeDir, sha) {
   const built = JSON.parse(readFileSync(join(treeDir, 'package.json'), 'utf8'))
   const tag = `v${built.version}`
   assertReleaseManifest(built, 'release tree')
+  assertLicenseFile(treeDir, 'release tree')
   const tagged = readTaggedPackage(repo, tag)
   assertReleaseManifest(tagged, 'tagged commit')
   assertVersionMatchesTag(tagged, built, tag)
@@ -468,6 +496,62 @@ function tagSmokeAlias(repo, commit) {
   }
 }
 
+const publicInstall = 'git+https://github.com/tzelonpulse/dashkit.git#v0.2.0'
+
+function assertPublicInstallForm() {
+  const doc = readFileSync(join(root, 'docs/getting-started.md'), 'utf8')
+  const needle = `pnpm add ${publicInstall}`
+  if (!doc.includes(needle)) throw new Error(`getting-started.md is missing ${needle}`)
+  note(`docs install form is ${needle}`)
+}
+
+function peerWarningNames(log) {
+  const names = []
+  for (const line of log.split('\n')) {
+    const match = line.match(/(?:missing|unmet) peer\s+(@?[^@\s]+)/)
+    if (match) names.push(match[1])
+  }
+  return names
+}
+
+function assertPeerWarnings(log, peersInManifest) {
+  const declared = new Set(Object.keys(peersInManifest))
+  const expected = [
+    '@adonisjs/core',
+    '@adonisjs/lucid',
+    '@inertiajs/react',
+    '@vinejs/vine',
+    'luxon',
+    'react',
+    'react-dom',
+  ]
+  for (const name of expected) {
+    if (!declared.has(name)) throw new Error(`installed package is missing peer ${name}`)
+  }
+  const warned = peerWarningNames(log)
+  for (const name of warned) {
+    if (!declared.has(name)) throw new Error(`peer warning for ${name} is not a declared peer\n${log}`)
+  }
+  note(
+    warned.length === 0
+      ? 'pnpm add without peers printed no peer warnings'
+      : `pnpm peer warnings name only declared peers (${warned.join(', ')})`
+  )
+}
+
+function installWithoutPeers(scratch, spec) {
+  const app = join(scratch, 'peers')
+  mkdirSync(app)
+  writeFileSync(join(app, 'package.json'), '{"name":"dashkit-peer-smoke","private":true,"version":"0.0.0"}\n')
+  const env = { ...process.env, COREPACK_ENABLE_DOWNLOAD_PROMPT: '0' }
+  delete env.CI
+  const log = runChecked('corepack', ['pnpm@10', 'add', spec], app, env)
+  const installed = join(app, 'node_modules', '@tzelonpulse', 'dashkit', 'package.json')
+  const pkg = JSON.parse(readFileSync(installed, 'utf8'))
+  assertPeerWarnings(log, pkg.peerDependencies ?? {})
+  rmSync(app, { recursive: true, force: true })
+}
+
 function installConsumers(scratch, repo) {
   const fileSpec = `git+file://${repo}#${smokeTag}`
   const distHash = archivedDist(repo, smokeTag, join(scratch, 'archive'))
@@ -489,6 +573,7 @@ function installConsumers(scratch, repo) {
   } finally {
     daemon.kill('SIGTERM')
   }
+  return fileSpec
 }
 
 function remoteRefs(repo) {
@@ -501,7 +586,7 @@ function sourceFixture(dir, version) {
   gitIn(dir, ['init', '-q', '-b', 'master'])
   writeFileSync(
     join(dir, 'packages/dashkit/package.json'),
-    `${JSON.stringify({ name: '@shiftsec/dashkit', version })}\n`
+    `${JSON.stringify({ name: '@tzelonpulse/dashkit', version })}\n`
   )
   gitIn(dir, ['add', '-A'])
   gitIn(dir, ['commit', '-m', 'source'])
@@ -518,7 +603,7 @@ function releaseManifest(dir, version) {
     join(dir, 'package.json'),
     `${JSON.stringify(
       {
-        name: '@shiftsec/dashkit',
+        name: '@tzelonpulse/dashkit',
         version,
         exports: { '.': './dist/index.js' },
         dependencies: { '@adonisjs/core': '^7.0.0' },
@@ -727,8 +812,10 @@ function runSmoke(scratch) {
   tagSmokeAlias(bare, published.first[0])
   // A bare repo's HEAD starts on an unborn master. npm reads refs.HEAD.sha and crashes when it does not resolve.
   pointHeadAtRelease(bare)
-  installConsumers(scratch, bare)
-  note('imports @shiftsec/dashkit, /client, and /provider; types augmentation typechecks')
+  assertPublicInstallForm()
+  const fileSpec = installConsumers(scratch, bare)
+  installWithoutPeers(scratch, fileSpec)
+  note('imports @tzelonpulse/dashkit and every subpath, including theme.css; types augmentation typechecks')
   note('no lifecycle script ran and dist/ was not regenerated')
   note('publint --strict passed inside scripts/build-release-tree.mjs')
   writeSummary()

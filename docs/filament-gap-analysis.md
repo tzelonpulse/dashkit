@@ -40,7 +40,7 @@
 | Custom pages / custom widgets / custom fields | [Custom pages](https://filamentphp.com/docs/5.x/navigation/custom-pages), [Custom fields](https://filamentphp.com/docs/5.x/forms/custom-fields) | **Partial** — custom pages via `definePage` ([pages](pages.md)). Custom fields, columns, and entries via `registerDashkit` ([custom components](custom-components.md)). Stat widgets via `stat()` ([dashboard](dashboard.md)). Chart and table widgets are still missing |
 | Theming, dark mode, branding | [Styling](https://filamentphp.com/docs/5.x/styling/overview) | **Partial** — token overrides, `data-theme` CSS themes, `make:dashkit:theme`, a class-based dark variant, sidebar and font hooks ([theming](theming.md)). Still out: branding config, panel `colors()`, a built-in dark-mode toggle, layout width and density |
 | Panel configuration (multi-panel, SPA mode, unsaved-changes alert, render hooks) | [Panel configuration](https://filamentphp.com/docs/5.x/panel-configuration) | **Missing** |
-| Testing helpers | [Testing](https://filamentphp.com/docs/5.x/testing/overview) | **Has** (`@shiftsec/dashkit/testing`: columns, rows, fields, action state, flash, redirect) |
+| Testing helpers | [Testing](https://filamentphp.com/docs/5.x/testing/overview) | **Has** (`@tzelonpulse/dashkit/testing`: columns, rows, fields, action state, flash, redirect) |
 | Code generator | `make:filament-*` commands ([Resources](https://filamentphp.com/docs/5.x/resources/overview)) | **Has** (`make:dashkit:resource` Ace command) |
 | Non-Eloquent/remote data | Only via table [custom data](https://filamentphp.com/docs/5.x/tables/custom-data); resources are Eloquent-bound | **Has (stronger)** — `DataSource` seam: `LucidSource` + `ApiSource` with identical CRUD/validate/paginate |
 
@@ -94,7 +94,7 @@
 
 21. **Unsaved-changes alert + error notifications + panel config.** Warn before navigating away from dirty forms; status-code-specific error toasts; SPA-mode niceties. Docs: [panel-configuration](https://filamentphp.com/docs/5.x/panel-configuration). *dashkit mapping:* Inertia `router.on('before')` guard on dirty form state; an Inertia error handler mapping to toasts.
 
-22. **Testing helpers.** Shipped as `@shiftsec/dashkit/testing`. See [Running the tests](testing.md#schema-and-action-assertions). Action outcomes are flash and redirect, not a JSON `ActionResult`.
+22. **Testing helpers.** Shipped as `@tzelonpulse/dashkit/testing`. See [Running the tests](testing.md#schema-and-action-assertions). Action outcomes are flash and redirect, not a JSON `ActionResult`.
 
 ### P3 — nice-to-have
 

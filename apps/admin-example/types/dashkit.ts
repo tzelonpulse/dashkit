@@ -1,12 +1,12 @@
-// fallow-ignore-file unused-file -- both tsconfigs include this file so declare module '@shiftsec/dashkit/types' applies without an import
+// fallow-ignore-file unused-file -- both tsconfigs include this file so declare module '@tzelonpulse/dashkit/types' applies without an import
 /**
- * The one `@shiftsec/dashkit/types` augmentation. Both the server tsconfig and the
+ * The one `@tzelonpulse/dashkit/types` augmentation. Both the server tsconfig and the
  * Inertia tsconfig include this file, so the two programs cannot drift.
  * The import keeps this an augmentation of the package module.
  */
-import type {} from '@shiftsec/dashkit/types'
+import type {} from '@tzelonpulse/dashkit/types'
 
-declare module '@shiftsec/dashkit/types' {
+declare module '@tzelonpulse/dashkit/types' {
   interface CustomFields {
     color: { swatches: readonly string[] }
   }

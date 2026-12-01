@@ -1,5 +1,5 @@
 import vine from '@vinejs/vine'
-import { ApiSource, avg, column, count, defineResource, field, filter, group, section, sum } from '@shiftsec/dashkit'
+import { ApiSource, avg, column, count, defineResource, field, filter, group, section, sum } from '@tzelonpulse/dashkit'
 
 const categoryOptions = [
   { value: 'electronics', label: 'Electronics' },

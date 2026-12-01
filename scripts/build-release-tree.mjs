@@ -109,7 +109,7 @@ function rewriteManifest(pkg) {
 }
 
 function assertReleaseName(pkg) {
-  if (pkg.name !== '@shiftsec/dashkit') throw new Error(`release name is ${pkg.name}`)
+  if (pkg.name !== '@tzelonpulse/dashkit') throw new Error(`release name is ${pkg.name}`)
 }
 
 function assertVersionShape(version) {
@@ -197,7 +197,7 @@ function preparePackedTree(buildRepo) {
   try {
     execFileSync(
       'pnpm',
-      ['--filter', '@shiftsec/dashkit', 'pack', '--pack-destination', scratch],
+      ['--filter', '@tzelonpulse/dashkit', 'pack', '--pack-destination', scratch],
       { cwd: buildRepo, stdio: 'inherit', env: commandEnv() }
     )
     const tarball = readdirSync(scratch).find((name) => name.endsWith('.tgz'))

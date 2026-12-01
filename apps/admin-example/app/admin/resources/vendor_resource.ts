@@ -1,5 +1,5 @@
 import vine from '@vinejs/vine'
-import { column, defineResource, entry, field, LucidSource, section } from '@shiftsec/dashkit'
+import { column, defineResource, entry, field, LucidSource, section } from '@tzelonpulse/dashkit'
 import Vendor from '#models/vendor'
 
 const swatches = ['#16a34a', '#dc2626', '#2563eb'] as const

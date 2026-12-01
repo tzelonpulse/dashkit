@@ -1,4 +1,4 @@
-import { stat } from '@shiftsec/dashkit'
+import { stat } from '@tzelonpulse/dashkit'
 
 /**
  * Typecheck fixture. `pnpm --filter admin-example typecheck` compiles it.

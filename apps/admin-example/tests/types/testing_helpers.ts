@@ -1,5 +1,5 @@
 import type { ApiResponse } from '@japa/api-client'
-import type { FormSchema } from '@shiftsec/dashkit'
+import type { FormSchema } from '@tzelonpulse/dashkit'
 import {
   assertActionAvailable,
   assertActionDisabled,
@@ -8,7 +8,7 @@ import {
   assertFormHasField,
   assertRowsInclude,
   assertTableHasColumns,
-} from '@shiftsec/dashkit/testing'
+} from '@tzelonpulse/dashkit/testing'
 import type { AssertExact, IsAny } from './access_types.ts'
 
 /**

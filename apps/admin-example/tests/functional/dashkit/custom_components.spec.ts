@@ -7,8 +7,8 @@ import ace from '@adonisjs/core/services/ace'
 import vine from '@vinejs/vine'
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
-import { ApiSource, column, defineResource, entry, LucidSource, section } from '@shiftsec/dashkit'
-import dashkit from '@shiftsec/dashkit/services/main'
+import { ApiSource, column, defineResource, entry, LucidSource, section } from '@tzelonpulse/dashkit'
+import dashkit from '@tzelonpulse/dashkit/services/main'
 import User from '#models/user'
 import Vendor from '#models/vendor'
 
@@ -357,6 +357,9 @@ test.group('make:dashkit custom components', (group) => {
     const fieldSource = await readFile(paths[0], 'utf8')
     const columnSource = await readFile(paths[1], 'utf8')
     const entrySource = await readFile(paths[2], 'utf8')
+    assert.include(fieldSource, "from '@tzelonpulse/dashkit/types'")
+    assert.include(columnSource, "from '@tzelonpulse/dashkit/types'")
+    assert.include(entrySource, "from '@tzelonpulse/dashkit/types'")
     assert.include(fieldSource, "CustomFieldProps<'swatch'>")
     assert.include(columnSource, "CustomCellProps<'swatch'>")
     assert.include(entrySource, "CustomEntryProps<'swatch'>")

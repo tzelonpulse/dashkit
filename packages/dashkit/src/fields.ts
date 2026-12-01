@@ -6,7 +6,7 @@ import type {
   CustomComponentName,
   CustomEntries,
   CustomFields,
-} from '@shiftsec/dashkit/types'
+} from '@tzelonpulse/dashkit/types'
 import type { ColumnCounts, OptionSpec } from './schema/types.ts'
 
 export type GetFn = (key: string) => unknown

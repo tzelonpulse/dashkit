@@ -31,7 +31,7 @@ export default defineConfig({
     () => import('@adonisjs/lucid/commands'),
     () => import('@adonisjs/session/commands'),
     () => import('@adonisjs/inertia/commands'),
-    () => import('@shiftsec/dashkit/commands'),
+    () => import('@tzelonpulse/dashkit/commands'),
     () => import('@adonisjs/bouncer/commands'),
     () => import('#start/commands'),
   ],
@@ -63,7 +63,7 @@ export default defineConfig({
     () => import('@adonisjs/inertia/inertia_provider'),
     () => import('@adonisjs/auth/auth_provider'),
     () => import('#providers/api_provider'),
-    () => import('@shiftsec/dashkit/provider'),
+    () => import('@tzelonpulse/dashkit/provider'),
     () => import('@adonisjs/bouncer/bouncer_provider'),
   ],
 

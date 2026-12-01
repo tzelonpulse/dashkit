@@ -115,8 +115,8 @@
             ],
             "patterns": [
               {
-                "group": ["@shiftsec/dashkit/src", "@shiftsec/dashkit/src/*"],
-                "message": "Import dashkit's public entry points, not @shiftsec/dashkit/src internals."
+                "group": ["@tzelonpulse/dashkit/src", "@tzelonpulse/dashkit/src/*"],
+                "message": "Import dashkit's public entry points, not @tzelonpulse/dashkit/src internals."
               },
               {
                 "regex": "(^|/)packages/",
@@ -186,8 +186,8 @@
             ],
             "patterns": [
               {
-                "group": ["@shiftsec/dashkit/src", "@shiftsec/dashkit/src/*"],
-                "message": "Import dashkit's public entry points, not @shiftsec/dashkit/src internals."
+                "group": ["@tzelonpulse/dashkit/src", "@tzelonpulse/dashkit/src/*"],
+                "message": "Import dashkit's public entry points, not @tzelonpulse/dashkit/src internals."
               },
               {
                 "regex": "(^|/)packages/",
@@ -215,7 +215,7 @@
               {
                 "regex": "^@(japa|adonisjs)/",
                 "allowTypeImports": true,
-                "message": "@shiftsec/dashkit/testing has no runtime dependency on Japa or Adonis. See docs/testing.md."
+                "message": "@tzelonpulse/dashkit/testing has no runtime dependency on Japa or Adonis. See docs/testing.md."
               }
             ]
           }
@@ -265,8 +265,8 @@
           {
             "patterns": [
               {
-                "group": ["@shiftsec/dashkit/src", "@shiftsec/dashkit/src/*"],
-                "message": "Import dashkit's public entry points, not @shiftsec/dashkit/src internals."
+                "group": ["@tzelonpulse/dashkit/src", "@tzelonpulse/dashkit/src/*"],
+                "message": "Import dashkit's public entry points, not @tzelonpulse/dashkit/src internals."
               },
               {
                 "regex": "(^|/)packages/",

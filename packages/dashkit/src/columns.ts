@@ -26,7 +26,7 @@ import type {
   ComponentPropsOf,
   CustomColumns,
   CustomComponentName,
-} from '@shiftsec/dashkit/types'
+} from '@tzelonpulse/dashkit/types'
 
 export type {
   BadgeColumnFormat,

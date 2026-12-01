@@ -6,7 +6,7 @@ import type {
   CustomEntryProps,
   CustomFieldProps,
   CustomFields,
-} from '@shiftsec/dashkit/types'
+} from '@tzelonpulse/dashkit/types'
 import { registerComponents, resolveComponent } from '#shared/component_registry'
 
 /**
