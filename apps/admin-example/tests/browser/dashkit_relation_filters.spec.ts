@@ -78,6 +78,9 @@ test.group('Dashkit relation filters (browser)', (group) => {
       .getByRole('button', { name: 'Remove Author: Sam Rivera (sam@example.com) filter' })
       .waitFor()
 
+    // The visit keeps the menu open, still filtered to Sam. Close it and open
+    // the full list before picking Dana.
+    await page.keyboard.press('Escape')
     await page.getByRole('button', { name: /^Author:/ }).click()
     await page.getByRole('checkbox', { name: /Dana Levi/ }).click()
     await page.waitForURL(new RegExp(String(dana.id)))
@@ -89,6 +92,7 @@ test.group('Dashkit relation filters (browser)', (group) => {
       name: 'Remove Author: Sam Rivera (sam@example.com), Dana Levi (dana@example.com) filter',
     })
     await both.waitFor()
+    await page.keyboard.press('Escape')
     await page.screenshot({
       path: '/opt/cursor/artifacts/relation-filter-chips.png',
       fullPage: true,
@@ -101,6 +105,7 @@ test.group('Dashkit relation filters (browser)', (group) => {
     await page.getByRole('cell', { name: 'Unassigned' }).waitFor()
     assert.equal(await page.getByRole('button', { name: /Remove Author:/ }).count(), 0)
 
+    await page.keyboard.press('Escape')
     await page.getByRole('button', { name: /^Author:/ }).click()
     await page.getByRole('checkbox', { name: 'No author' }).click()
     await page.waitForURL(/_none/)

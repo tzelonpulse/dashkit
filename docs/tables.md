@@ -151,8 +151,10 @@ ApiSource sends the group key as its one `sort` / `dir` and drops the user's sor
 ## Sort, search, pagination
 
 - Header click toggles `?sort=title&dir=asc|desc`. Only keys declared `.sortable()` are accepted (query params are user input). On a Lucid index, that sort orders rows inside the active group. On ApiSource, a group replaces it and the headers are plain text until the group is cleared.
-- The search box (debounced) sets `?q=…` → `source.list({ search })`. Which columns search covers is **source** config (e.g. `LucidSource`'s `searchable: ['title', 'body']`).
+- The search box (debounced, 300ms) sets `?q=…` → `source.list({ search })`. Which columns search covers is **source** config (e.g. `LucidSource`'s `searchable: ['title', 'body']`).
 - `?page=` and `?perPage=` (max 100, default 15) paginate. `total` always comes from the source across the whole dataset — real pagination even for API-backed resources.
+
+Search, filters, sort, grouping, and pagination on the index are one `router.get` of the index URL. Inertia 3 (`@inertiajs/react` 3.6) remounts the page on a GET unless `preserveState` is set, and that remount is what drops the search caret. The visit sets `preserveState: true`, `preserveScroll: true`, and `only: ['table']`. The partial reload refreshes the table and leaves `nav` as it was. Each query is its own history entry, so back, forward, and reload read the URL. The debounce stays 300ms. Embedded relation tables call `router.reload`, which sets `preserveState` and `preserveScroll` itself, and reload only the `relations` prop. Clear filters drops `q` and clears the input in the same click, because the preserved component would otherwise keep the old text. Reset filters still leaves `q`.
 
 ## Filters
 

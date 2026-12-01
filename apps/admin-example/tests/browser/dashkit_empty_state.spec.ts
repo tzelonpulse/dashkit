@@ -77,6 +77,7 @@ test.group('Dashkit table empty states (browser)', (group) => {
   test('AC3: Clear filters on the index drops search and filters', async ({
     visit,
     browserContext,
+    assert,
   }) => {
     const admin = await createAdmin()
     await Post.create({
@@ -95,6 +96,7 @@ test.group('Dashkit table empty states (browser)', (group) => {
       (url) => !url.search.includes('nomatch') && !url.search.includes('q=') && !url.search.includes('published')
     )
     await page.getByRole('cell', { name: 'Still here' }).waitFor()
+    assert.equal(await page.getByPlaceholder('Search…').inputValue(), '')
   })
 
   test('Reset filters keeps an active search', async ({ visit, browserContext, assert }) => {
@@ -116,6 +118,7 @@ test.group('Dashkit table empty states (browser)', (group) => {
     )
     await page.getByRole('cell', { name: 'Still here' }).waitFor()
     assert.match(page.url(), /q=still/)
+    assert.equal(await page.getByPlaceholder('Search…').inputValue(), 'still')
   })
 
   test('an embedded relation table with no rows links New at the relation create URL', async ({
