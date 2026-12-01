@@ -327,8 +327,9 @@ export async function handleIndex(ctx: HttpContext, registry: DashkitRegistry) {
 
   const table = await buildTable(resource, {
     page: Math.max(1, Number(qs.page) || 1),
-    // Raw query value. buildTable accepts digits and rejects -5 / 2.5.
-    perPage: qs.perPage,
+    // perPage stays a number. The query string is resolved from rawPerPage.
+    perPage: 15,
+    rawPerPage: qs.perPage,
     sort: typeof qs.sort === 'string' && qs.sort !== '' ? { key: qs.sort, dir } : null,
     group: readGroupQuery(qs),
     search: typeof qs.q === 'string' && qs.q !== '' ? qs.q : null,

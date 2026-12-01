@@ -71,21 +71,21 @@ test.group('Dashkit per-page selector (browser)', (group) => {
     assert.equal(await rows.count(), 5)
     await summary.getByText('$24.00').waitFor()
 
+    await page.goBack()
+    await page.waitForURL((url) => !url.search.includes('perPage=5'))
+    await rows.nth(9).waitFor()
+    assert.equal(await rows.count(), 10)
+
+    await page.goForward()
+    await page.waitForURL((url) => url.search.includes('perPage=5') && url.search.includes('page=1'))
+    await rows.nth(4).waitFor()
+    await rows.nth(5).waitFor({ state: 'detached' })
+    assert.equal(await rows.count(), 5)
+
     await page.reload()
     await page.getByRole('cell', { name: 'Sized 01' }).waitFor()
     assert.equal(await rows.count(), 5)
     assert.include(page.url(), 'perPage=5')
-
-    await page.goBack()
-    await page.waitForURL((url) => !url.search.includes('perPage=5'))
-
-    await page.goForward()
-    await page.waitForURL((url) => url.search.includes('perPage=5') && url.search.includes('page=1'))
-    // The history entry is the URL. Reload so the row count is the server's page.
-    await page.reload()
-    await rows.nth(4).waitFor()
-    await rows.nth(5).waitFor({ state: 'detached' })
-    assert.equal(await rows.count(), 5)
 
     await page.getByRole('button', { name: 'Next' }).click()
     await page.waitForURL((url) => url.search.includes('perPage=5') && url.search.includes('page=2'))

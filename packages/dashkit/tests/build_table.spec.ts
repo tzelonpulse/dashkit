@@ -462,7 +462,7 @@ test.group('buildTable', () => {
       table: () => [column('title')],
     })
 
-    const table = await buildTable(declared, { page: 1, perPage: '7', prefix: '/admin' })
+    const table = await buildTable(declared, { page: 1, perPage: 10, rawPerPage: '7', prefix: '/admin' })
     assert.equal(calls.at(-1)?.perPage, 10)
     assert.deepEqual(table.pagination, {
       page: 1,
@@ -473,10 +473,38 @@ test.group('buildTable', () => {
       defaultPerPage: 10,
     })
 
-    const legacy = await buildTable(makePostResource(source), { page: 1, perPage: '-5', prefix: '/admin' })
+    const legacy = await buildTable(makePostResource(source), {
+      page: 1,
+      perPage: 15,
+      rawPerPage: '-5',
+      prefix: '/admin',
+    })
     assert.equal(calls.at(-1)?.perPage, 15)
     assert.equal(legacy.pagination.perPage, 15)
     assert.notProperty(legacy.pagination, 'options')
     assert.notProperty(legacy.pagination, 'defaultPerPage')
+  })
+
+  test('echoes defaultPerPage when it is declared without options', async ({ assert }) => {
+    const { source, calls } = makeStubSource()
+    const declared = defineResource<PostRow>({
+      name: 'posts',
+      source,
+      defaultPerPage: 25,
+      transformer: (post) => ({ title: post.title, status: post.status, createdAt: post.createdAt }),
+      validator: vine.compile(vine.object({})),
+      form: () => [],
+      table: () => [column('title')],
+    })
+
+    const table = await buildTable(declared, { page: 1, perPage: 15, rawPerPage: '-5', prefix: '/admin' })
+    assert.equal(calls.at(-1)?.perPage, 25)
+    assert.equal(table.pagination.perPage, 25)
+    assert.equal(table.pagination.defaultPerPage, 25)
+    assert.notProperty(table.pagination, 'options')
+
+    const kept = await buildTable(declared, { page: 1, perPage: 15, prefix: '/admin' })
+    assert.equal(kept.pagination.perPage, 15)
+    assert.equal(kept.pagination.defaultPerPage, 25)
   })
 })

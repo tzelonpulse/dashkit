@@ -20,10 +20,15 @@ import type { ActionSpec } from './types.ts'
 export interface BuildTableOptions<T = any> {
   page: number
   /**
-   * Raw page size. A query string, or a number from a direct caller.
-   * `buildTable` resolves it. `ListParams.perPage` stays a number.
+   * Page size from a direct caller. Stays a number. Handlers that have a
+   * query string pass that string as `rawPerPage` and a placeholder here.
    */
-  perPage: unknown
+  perPage: number
+  /**
+   * Unparsed `?perPage=`. When this key is present, even as `undefined`,
+   * it is what gets resolved and `perPage` is ignored.
+   */
+  rawPerPage?: unknown
   sort?: { key: string; dir: 'asc' | 'desc' } | null
   search?: string | null
   /** Raw filter input, keyed by filter key. Absent keys use defaults. */
@@ -77,7 +82,7 @@ export async function buildTable<T>(
   options: BuildTableOptions<T>
 ): Promise<TableSchema> {
   const { page, search, prefix } = options
-  const perPage = resolvePerPage(options.perPage, {
+  const perPage = resolvePerPage(requestedPerPage(options), {
     options: resource.perPageOptions,
     defaultPerPage: resource.defaultPerPage,
   })
@@ -277,12 +282,19 @@ function rowGroup(
   return { __group: { value, title: grouping.def.titleFor(row, value) } }
 }
 
+/** A declared default is echoed on its own. Options stay off until declared. */
 function pageSizeFields<T>(resource: ResourceDefinition<T>): {
-  options: number[]
-  defaultPerPage: number
-} | Record<string, never> {
-  if (!resource.perPageOptions || resource.defaultPerPage === undefined) return {}
-  return { options: resource.perPageOptions, defaultPerPage: resource.defaultPerPage }
+  options?: number[]
+  defaultPerPage?: number
+} {
+  return {
+    ...(resource.perPageOptions && { options: resource.perPageOptions }),
+    ...(resource.defaultPerPage !== undefined && { defaultPerPage: resource.defaultPerPage }),
+  }
+}
+
+function requestedPerPage(options: BuildTableOptions): unknown {
+  return Object.hasOwn(options, 'rawPerPage') ? options.rawPerPage : options.perPage
 }
 
 function summaryField(
