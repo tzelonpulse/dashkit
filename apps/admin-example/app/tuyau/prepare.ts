@@ -11,7 +11,7 @@ import type { ApplicationService } from '@adonisjs/core/types'
  * any .env exists. Env validation only needs these to be non-empty; a real
  * APP_KEY is still required to run the app or the test suite.
  */
-export function ensureRegistryEnv() {
+function ensureRegistryEnv() {
   const defaults: Record<string, string> = {
     NODE_ENV: 'development',
     PORT: '3333',
@@ -34,7 +34,7 @@ export function ensureRegistryEnv() {
  * assembler writes. A standalone ace command does not, so create the same
  * indexes before booting.
  */
-export async function ensureServerIndexes(appRoot: URL) {
+async function ensureServerIndexes(appRoot: URL) {
   const generator = new IndexGenerator(fileURLToPath(appRoot), silentLogger())
   const parent = undefined as never
   const hooks = undefined as never

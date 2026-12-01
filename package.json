@@ -14,13 +14,7 @@
       "esbuild"
     ],
     "overrides": {
-      "eslint-plugin-react>eslint": "$eslint",
       "@poppinss/utils": "7.1.2"
-    },
-    "peerDependencyRules": {
-      "allowedVersions": {
-        "eslint-plugin-react>eslint": "10"
-      }
     }
   },
   "scripts": {
@@ -38,8 +32,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",
-    "eslint": "^10.4.0",
-    "fallow": "3.38.1",
+    "fallow": "3.39.0",
     "oxlint": "1.90.0",
     "oxlint-tsgolint": "7.0.2005"
   }

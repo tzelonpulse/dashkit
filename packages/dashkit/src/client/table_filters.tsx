@@ -31,7 +31,7 @@ const ALL_SENTINEL = '__all__'
  */
 export type SerializedFilter = string | string[] | Record<string, string>
 
-export function buildFilterQuery(
+function buildFilterQuery(
   current: Record<string, FilterValue>,
   patch: Record<string, FilterValue | null> | 'reset'
 ): Record<string, SerializedFilter> {

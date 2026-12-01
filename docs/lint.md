@@ -1,6 +1,6 @@
 # Lint and codebase health
 
-This page and `llms.txt` are the instructions for these checks. The pre-push hook runs `node ace tuyau:generate` in `apps/admin-example`, then `pnpm check` and `fallow architecture --boundaries`. `pnpm install` sets `core.hooksPath` to `.githooks` when the checkout is a git repo, so every push runs those commands and stops when one exits non-zero. CI runs the same checks on every pull request.
+This page and `llms.txt` are the instructions for these checks. The pre-push hook runs `node ace tuyau:generate` in `apps/admin-example`, then `pnpm check` and `fallow architecture --boundaries`. `pnpm install` sets `core.hooksPath` to `.githooks` when the checkout is a git repo, so every push runs those commands and stops when one exits non-zero. CI runs the same checks on every pull request. The lint and fallow job also runs `pnpm typecheck`, which typechecks every workspace, including `apps/admin-example/tests/types`.
 
 | Command | What it does |
 |---|---|
@@ -56,7 +56,7 @@ Adonis `bin/server.ts`, `bin/console.ts`, and `bin/test.ts` turn the floating-pr
 
 Rules at error: `unused-files`, `unused-exports`, `unresolved-imports`, `circular-dependencies`. `unused-types` and `private-type-leaks` are warnings. Duplication mode is `mild`. Health thresholds stay at the defaults, cyclomatic 20 and cognitive 15. A threshold override needs a `reason`.
 
-Entry points include the package `exports` plus the Adonis bins, `start`, `providers`, `config`, `database`, tests, Inertia pages, and `adonisrc.ts`. Run `fallow recommend` when that list looks wrong.
+Entry points include the package `exports`. Fallow already detects the Adonis bins, `start`, `providers`, and `config`, so those globs are not listed again. The `entry` list adds `database`, tests, Inertia pages, `ssr.tsx`, `adonisrc.ts`, `packages/dashkit/tests`, and `scripts`. `ignoreDependencies` lists `better-sqlite3`, `hot-hook`, and `@adonisjs/prettier-config`: they are used from config and `package.json` keys, not from an import. Run `fallow recommend` when that list looks wrong.
 
 Zones, first match wins. `requireAllFiles` is on. The diagram and the full import table are in [Architecture](architecture.md).
 

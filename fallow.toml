@@ -2,6 +2,8 @@
 # `fallow architecture --boundaries` is a whole-repo hard gate.
 
 # Generated output: Tuyau registry, Vite and tsc emit, Ace build, Lucid schema.
+# dist, build, tmp, and public/assets match nothing in a clean checkout. They stay
+# because those trees appear only after a build or a test run.
 ignorePatterns = [
   "**/.adonisjs/**",
   "**/.vite/**",
@@ -12,11 +14,16 @@ ignorePatterns = [
   "apps/*/database/schema.ts",
 ]
 
+# Used from config and package.json keys, not from an import fallow can see.
+ignoreDependencies = [
+  "better-sqlite3",
+  "hot-hook",
+  "@adonisjs/prettier-config",
+]
+
+# Bins, start, providers, config, and packages/dashkit/bin are entry points fallow
+# already detects. Listing them again has no effect.
 entry = [
-  "apps/*/bin/*.ts",
-  "apps/*/start/**/*.ts",
-  "apps/*/providers/**/*.ts",
-  "apps/*/config/**/*.ts",
   "apps/*/database/**/*.ts",
   "apps/*/tests/**/*.ts",
   "apps/*/inertia/app.tsx",
@@ -24,7 +31,6 @@ entry = [
   "apps/*/inertia/ssr.tsx",
   "apps/*/adonisrc.ts",
   "packages/dashkit/tests/**",
-  "packages/dashkit/bin/**",
   "scripts/**",
 ]
 

@@ -615,7 +615,7 @@ function seedRelease(bare, sourceSha, version, options = {}) {
     gitIn(work, ['init', '-q', '-b', RELEASE_BRANCH])
     writeFileSync(join(work, 'marker.txt'), options.marker ?? 'same\n')
     gitIn(work, ['add', '-A'])
-    gitIn(work, ['commit', '-m', `release: v${version} (from ${from})`])
+    gitIn(work, ['commit', '-m', options.message ?? `release: v${version} (from ${from})`])
     const commit = gitIn(work, ['rev-parse', 'HEAD'])
     const tag = `v${version}`
     gitIn(work, ['tag', '-a', tag, '-m', tag])
@@ -877,6 +877,30 @@ function assertExistingTagSkipsWhenNoChangesets(dir) {
   note('no pending changesets and an existing tag is a no-op')
 }
 
+function assertHandmadeTagSkips(dir, source, sha) {
+  const bare = join(dir, 'bare.git')
+  const tree = join(dir, 'tree')
+  spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
+  const commit = seedRelease(bare, sha, '9.9.9', {
+    message: 'handmade v9.9.9',
+    marker: 'handmade\n',
+  })
+  const checked = runCheck(dir, source, bare, sha)
+  if (!checked.output.includes('exists (not cut by this workflow)')) throw new Error(checked.output)
+  if (!checked.output.includes('nothing to release')) throw new Error(checked.output)
+  if (checked.output.includes('pnpm')) throw new Error(checked.output)
+  if (!checked.skip.includes('skip=true')) throw new Error(checked.skip || checked.output)
+  assertNoRemoteChange(bare, commit, commit)
+  releaseManifest(tree, '9.9.9')
+  const pushed = runNode(
+    [script, '--repo', source, '--from-dir', tree, '--remote', bare, '--source-sha', sha],
+    { fail: true }
+  )
+  if (!pushed.includes('already exists and points at a different tree')) throw new Error(pushed)
+  assertNoRemoteChange(bare, commit, commit)
+  note('a tag not cut by this workflow is a check-only no-op and the push refuses a different tree')
+}
+
 function assertReleasePushProtocol(scratch) {
   const dir = join(scratch, 'protocol')
   const source = join(dir, 'source')
@@ -891,6 +915,7 @@ function assertReleasePushProtocol(scratch) {
   assertMissingBranchRepair(join(dir, 'missing'), source, commits.sha)
   assertBehindBranchDoesNotPush(join(dir, 'behind'), source, commits.sha)
   assertDifferentSourceFailsEarly(join(dir, 'different'), source, commits.sha, commits.other)
+  assertHandmadeTagSkips(join(dir, 'handmade'), source, commits.sha)
 }
 
 function sourceShaWithoutChangesets() {

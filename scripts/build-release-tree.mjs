@@ -395,9 +395,10 @@ function checkoutRelease(work, url) {
 }
 
 // A matching recorded source SHA can skip the build. On --check-only, a tag that
-// already exists is also a skip, even when it was cut from another commit, so a
-// later push of the same version stays green. The push path still refuses a
-// different source. The built git tree is compared later, before any push.
+// already exists is also a skip, even when it was cut from another commit or its
+// subject is not `release: vX.Y.Z (from <sha>)`, so a later push of the same
+// version stays green. The push path still refuses a different source, and a
+// different tree. The built git tree is compared later, before any push.
 function stopForExistingTag(args, buildRepo, checkOnly) {
   if (!args.remote) return false
   const sourceSha = args['source-sha']
@@ -410,7 +411,13 @@ function stopForExistingTag(args, buildRepo, checkOnly) {
     if (!tagCommit) return false
     if (args['from-dir']) return false
     const recorded = recordedSource(gitOk(work, ['log', '-1', '--format=%s', tagCommit]))
-    if (!recorded) return false
+    if (!recorded) {
+      if (checkOnly) {
+        console.log(`tag ${tag} exists (not cut by this workflow); nothing to release`)
+        return true
+      }
+      return false
+    }
     if (!sameSource(buildRepo, recorded, sourceSha)) {
       if (checkOnly) {
         console.log(`tag ${tag} already released from ${recorded}; nothing to release`)

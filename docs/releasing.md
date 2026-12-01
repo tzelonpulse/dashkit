@@ -63,13 +63,14 @@ The install tag is the annotated tag `v<version>` on that release commit. `packa
 
 Tags are created once and never moved.
 
-The release job is three steps. The check step has the token and runs only `git ls-remote` and the ancestor check. The build step has no token and runs `pnpm pack`. The push step has the token and pushes with `--from-dir`. It does not pack.
+The release job is three steps. The check step has the token and runs `git ls-tree` for pending changesets, `git ls-remote`, and the ancestor check. The build step has no token and runs `pnpm pack`. The push step has the token and pushes with `--from-dir`. It does not pack.
 
 Before `pnpm pack`, the check looks for pending `.changeset/*.md` files (anything other than `README.md`). If any exist it writes `skip=true` and stops. Otherwise it reads `version` from `packages/dashkit/package.json` at the source SHA and runs `git ls-remote` for `refs/tags/v<version>` and `refs/heads/release/dist`.
 
 - Pending changesets on the source commit (`git ls-tree --name-only <sha> .changeset/`, any `.md` other than `README.md`). The check writes `skip=true`. Nothing is built or pushed.
 - The tag is absent. The check writes `skip=false`. The build packs the tree. The push compares that git tree to the remote tag, then pushes `release/dist` and `v<version>` together.
 - The tag exists, including when its commit message records a different source SHA. `--check-only` logs `already released from <recorded>; nothing to release`, writes `skip=true`, and exits 0. The tag does not move.
+- The tag exists, but its commit message is not `release: v<version> (from <sha>)`. `--check-only` logs `tag vX.Y.Z exists (not cut by this workflow); nothing to release`, writes `skip=true`, and exits 0. The push path still refuses a different tree.
 - The tag commit message records this source SHA (`release: v<version> (from <sha>)`), and `release/dist` contains that commit (`git merge-base --is-ancestor`). The check logs a no-op, writes `skip=true`, and exits 0. The build and the push do not run.
 - The tag commit message records this source SHA, but `release/dist` is missing or does not contain that commit. The check fails. The message names the tag's commit. The repair is to create or fast-forward `release/dist` to that commit. Nothing is built or pushed.
 - The push path, not `--check-only`, still refuses a different source. The message is `tag vX.Y.Z was released from <recorded>, not <sha>; a version is released from one source. Refusing.` Nothing is pushed.

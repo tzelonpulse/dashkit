@@ -98,7 +98,7 @@ export type ColumnFormat =
   | ImageColumnFormat
 
 /** The only place image size and rounding defaults are chosen. */
-export const DEFAULT_IMAGE_FORMAT: ImageColumnFormat = { size: 40, rounded: false }
+const DEFAULT_IMAGE_FORMAT: ImageColumnFormat = { size: 40, rounded: false }
 
 /**
  * What a column is. Kind setters replace the whole spec, so the last call

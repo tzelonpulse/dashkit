@@ -6,4 +6,5 @@ export const client = createTuyau({
   registry,
 })
 
-export const urlFor = client.urlFor
+const urlFor = client.urlFor
+void urlFor

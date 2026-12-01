@@ -164,7 +164,7 @@ export async function buildForm<T>(
  * built like any schema — fill() supplies values, the action's own VineJS
  * validator supplies hints.
  */
-export async function buildActionSpecs<T>(
+async function buildActionSpecs<T>(
   resource: ResourceDefinition<T>,
   record: T,
   base: string,
