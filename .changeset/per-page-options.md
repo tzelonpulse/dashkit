@@ -2,4 +2,4 @@
 "@tzelonpulse/dashkit": minor
 ---
 
-Add resource `perPageOptions` and `defaultPerPage`, and a table footer control for the page size. An invalid `?perPage=` falls back to the default once options are declared. Without options, integers still cap at 100 and negatives and floats no longer reach the data source.
+Add resource `perPageOptions` and `defaultPerPage`, and a table footer control for the page size. An invalid or out-of-list `?perPage=` falls back to the default once options are declared. On the legacy path, with no `perPageOptions`, negatives and floats are now rejected and fall back to 15. Integers still cap at 100.
