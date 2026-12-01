@@ -223,4 +223,55 @@ test.group('Dashkit relation managers', (group) => {
     remove.assertStatus(200)
     assert.isNull(await Comment.find(created.id))
   })
+
+  test('rel[perPage] follows the child options and ignores the owner perPage', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await createAdmin()
+    const post = await Post.create({
+      title: 'Owner',
+      body: null,
+      status: 'draft',
+      publishedAt: null,
+    })
+    await Comment.createMany(
+      Array.from({ length: 6 }, (_, index) => ({
+        authorName: 'Ada',
+        body: `Note ${index + 1}`,
+        status: 'pending' as const,
+        postId: post.id,
+      }))
+    )
+
+    const sized = await client
+      .get(`/admin/posts/${post.id}/edit`)
+      .qs({ perPage: 25, rel: { perPage: 5, page: 1 } })
+      .withInertia()
+      .loginAs(admin)
+    sized.assertStatus(200)
+    const comments = (sized.inertiaProps.relations as any).table
+    assert.equal(comments.pagination.perPage, 5)
+    assert.equal(comments.pagination.total, 6)
+    assert.equal(comments.pagination.lastPage, 2)
+    assert.lengthOf(comments.rows, 5)
+    assert.deepEqual(comments.pagination.options, [5, 15, 25])
+
+    const ownerOnly = await client
+      .get(`/admin/posts/${post.id}/edit`)
+      .qs({ perPage: 5 })
+      .withInertia()
+      .loginAs(admin)
+    assert.equal((ownerOnly.inertiaProps.relations as any).table.pagination.perPage, 15)
+
+    const tags = await client
+      .get(`/admin/posts/${post.id}/edit`)
+      .qs({ relation: 'relatedTags', rel: { perPage: 5 } })
+      .withInertia()
+      .loginAs(admin)
+    const tagTable = (tags.inertiaProps.relations as any).table
+    assert.equal(tagTable.resource, 'tags')
+    assert.equal(tagTable.pagination.perPage, 15)
+    assert.deepEqual(tagTable.pagination.options, [10, 15, 20])
+  })
 })

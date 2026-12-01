@@ -61,6 +61,8 @@ export default defineResource({
     description: 'Be the first to comment.',
     icon: 'message-square',
   },
+  perPageOptions: [5, 15, 25],
+  defaultPerPage: 15,
   filters: () => [
     filter.select('status').options(statusOptions).multiple(),
     filter.relation('authorId').label('Commenter').searchable().emptyOption('No account'),

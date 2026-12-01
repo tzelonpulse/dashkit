@@ -152,7 +152,34 @@ ApiSource sends the group key as its one `sort` / `dir` and drops the user's sor
 
 - Header click toggles `?sort=title&dir=asc|desc`. Only keys declared `.sortable()` are accepted (query params are user input). On a Lucid index, that sort orders rows inside the active group. On ApiSource, a group replaces it and the headers are plain text until the group is cleared.
 - The search box (debounced) sets `?q=…` → `source.list({ search })`. Which columns search covers is **source** config (e.g. `LucidSource`'s `searchable: ['title', 'body']`).
-- `?page=` and `?perPage=` (max 100, default 15) paginate. `total` always comes from the source across the whole dataset — real pagination even for API-backed resources.
+- `?page=` and `?perPage=` paginate. `total` always comes from the source across the whole dataset — real pagination even for API-backed resources.
+
+### Page size
+
+`perPageOptions` and `defaultPerPage` sit on the resource, next to `emptyState`. They are not inside `table`, which stays a column list.
+
+```ts
+defineResource({
+  perPageOptions: [10, 25, 50, 100],
+  defaultPerPage: 25,
+})
+```
+
+`defineResource` throws, and the message names the resource, when `perPageOptions` is empty, a value is not an integer from 1 to 100, the list is not strictly ascending (a duplicate fails that check), or `defaultPerPage` is not in the list. A `defaultPerPage` with no options is allowed when it is an integer from 1 to 100. It is echoed as `pagination.defaultPerPage` and used as the fallback. When options are set and `defaultPerPage` is omitted, the default is the first option.
+
+There is no "all" choice. The cap stays 100.
+
+`buildTable` is the only reader of the raw value. `BuildTableOptions.perPage` and `RelationQuery.perPage` stay numbers. Handlers pass the query string as `rawPerPage`, and that key wins when it is present. A direct caller passes `perPage: 10`. A string must be digits (`/^\d+$/`). Leading zeros are accepted (`010` is 10). A space (` 10`) is rejected. An integer number is also accepted. Arrays, `''`, `-5`, `2.5`, and `1e3` are invalid.
+
+When options are declared, a value that is not in the list falls back to the default. It is not snapped to a nearby option. When no options are declared, a valid integer is clamped with `Math.min(100, n)`. `0` and any invalid value fall back to `defaultPerPage` if one was set, otherwise 15. Negatives and floats used to reach the data source. They now fall back.
+
+`pagination.options` is sent only when options are declared. `pagination.defaultPerPage` is sent whenever the resource declares one, including with no options. `pagination.perPage` is the size that was applied. A resource that declares neither field omits both extra keys, so its payload stays the same.
+
+The footer shows a "Per page" select, with accessible name "Rows per page", when `options` has at least two entries, the table is not in its empty state, and `total` is greater than the smallest option. Filament shows that select by default. Dashkit is opt-in, so a resource that sets nothing keeps today's table and the default of 15. Picking a size goes to page 1 through the same Inertia visit as sort and search (`router.get` with `preserveScroll`). When the size equals the default, `perPage` is left off the URL. Sort, search, filter, and paging keep a non-default size in the query string. The URL is the only storage.
+
+Relation tables use the child resource's own `perPageOptions` and `defaultPerPage`, not a setting on the relation definition. A per-relation override is a later follow-up. Their query keys are `rel[page]` and `rel[perPage]`, which do not collide with the owner page's `page` and `perPage`. A size that was valid on one tab and is missing from the next child's options falls back to that child's default.
+
+Changing the size does not keep the first visible row, and it does not change column summaries. Those cover the filtered query, not the page. Select all still selects the current page.
 
 ## Filters
 

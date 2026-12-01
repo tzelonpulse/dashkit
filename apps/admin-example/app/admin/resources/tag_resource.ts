@@ -19,5 +19,7 @@ export default defineResource({
   }),
   form: () => [section('Tag', {}, [field.text('name')])],
   table: () => [column('name').sortable()],
+  perPageOptions: [10, 15, 20],
+  defaultPerPage: 15,
   actions: () => [actions.delete<Tag>(), actions.bulkDelete<Tag>()],
 })

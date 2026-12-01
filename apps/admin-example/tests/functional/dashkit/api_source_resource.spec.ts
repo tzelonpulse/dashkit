@@ -61,6 +61,7 @@ function makeProductsApi() {
 test.group('Dashkit resource over ApiSource (no Lucid anywhere)', (group) => {
   let server: Server
   let rows: ProductRow[]
+  let seen: string[]
 
   group.setup(async () => {
     await testUtils.db().migrate()
@@ -68,6 +69,7 @@ test.group('Dashkit resource over ApiSource (no Lucid anywhere)', (group) => {
     const api = makeProductsApi()
     server = api.server
     rows = api.rows
+    seen = api.seen
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     const { port } = server.address() as { port: number }
 
@@ -93,6 +95,8 @@ test.group('Dashkit resource over ApiSource (no Lucid anywhere)', (group) => {
           ]),
         ],
         table: () => [column('name').sortable(), column('category').badge()],
+        perPageOptions: [5, 10],
+        defaultPerPage: 10,
       }),
     ])
 
@@ -132,6 +136,31 @@ test.group('Dashkit resource over ApiSource (no Lucid anywhere)', (group) => {
       .loginAs(admin)
     // Product 10, 11, 12
     assert.equal((searched.inertiaProps.table as any).pagination.total, 3)
+  })
+
+  test('an undeclared page size falls back and the upstream limit is the resolved size', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await createAdmin()
+    const before = seen.length
+
+    const response = await client
+      .get('/admin/products-test')
+      .qs({ perPage: '7' })
+      .withInertia()
+      .loginAs(admin)
+
+    const table = response.inertiaProps.table as any
+    assert.equal(table.pagination.perPage, 10)
+    assert.equal(table.pagination.total, 12)
+    assert.equal(table.pagination.lastPage, 2)
+    assert.lengthOf(table.rows, 10)
+    assert.deepEqual(table.pagination.options, [5, 10])
+    assert.equal(table.pagination.defaultPerPage, 10)
+
+    const listUrl = seen.slice(before).find((url) => url.startsWith('GET /products?'))
+    assert.include(listUrl, 'limit=10')
   })
 
   test('edit renders API row values; update PUTs through the source', async ({

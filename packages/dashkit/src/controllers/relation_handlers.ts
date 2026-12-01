@@ -56,7 +56,9 @@ function parseRelQuery(qs: Record<string, unknown>): RelationQuery {
 
   return {
     page: Math.max(1, Number(rel.page) || 1),
-    perPage: Math.min(100, Number(rel.perPage) || 15),
+    // perPage stays a number. rel[perPage] is resolved from rawPerPage.
+    perPage: 15,
+    rawPerPage: rel.perPage,
     sort: sort ? { key: sort, dir } : null,
     search,
     filters,
