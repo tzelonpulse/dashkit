@@ -22,6 +22,12 @@ test.group('Dashkit per-page selector (browser)', (group) => {
         validator: vine.object({ title: vine.string() }),
         form: () => [],
         table: () => [column('title').sortable(), column('price').money('USD').summarize([sum()])],
+        filters: (filter) => [
+          filter.select('status').multiple().options([
+            { value: 'draft', label: 'Draft' },
+            { value: 'published', label: 'Published' },
+          ]),
+        ],
       }),
     ])
   })
@@ -98,6 +104,10 @@ test.group('Dashkit per-page selector (browser)', (group) => {
 
     await page.getByPlaceholder('Search…').fill('Sized 0')
     await page.waitForURL((url) => url.search.includes('perPage=5') && url.search.includes('q='))
+
+    await page.getByRole('button', { name: /^Status:/ }).click()
+    await page.getByRole('checkbox', { name: 'Draft' }).click()
+    await page.waitForURL((url) => url.search.includes('perPage=5') && url.search.includes('draft'))
   })
 
   test('a short list does not show the page-size selector', async ({ visit, browserContext, assert }) => {

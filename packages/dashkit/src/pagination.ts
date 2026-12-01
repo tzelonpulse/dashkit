@@ -2,9 +2,10 @@
  * One reader for a raw `perPage` (query string or a direct `buildTable` call).
  * Handlers pass the value through. Sources still receive a number on `ListParams`.
  *
- * A string must be digits only (`/^\d+$/`). An integer number is accepted so
- * existing callers that pass `perPage: 10` keep working. Anything else
- * (`-5`, `2.5`, `1e3`, `''`, arrays, objects) is invalid.
+ * A string must be digits only (`/^\d+$/`). Leading zeros are accepted
+ * (`010` is 10). A space (` 10`) is rejected. An integer number is
+ * accepted so existing callers that pass `perPage: 10` keep working.
+ * Anything else (`-5`, `2.5`, `1e3`, `''`, arrays, objects) is invalid.
  */
 
 export const MAX_PER_PAGE = 100
