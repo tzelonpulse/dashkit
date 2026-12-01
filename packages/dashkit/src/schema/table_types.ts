@@ -217,9 +217,21 @@ export interface TableSchema {
   summaries?: Record<string, ColumnSummary[]>
   pagination: {
     page: number
+    /**
+     * The size that was applied. A rejected `?perPage=` is the default,
+     * not the raw query value.
+     */
     perPage: number
     total: number
     lastPage: number
+    /**
+     * Declared choices, strictly ascending. Omitted, together with
+     * `defaultPerPage`, when the resource declares no `perPageOptions`.
+     * The footer reads this list. It does not keep one of its own.
+     */
+    options?: number[]
+    /** Resolved default. Present only when `options` is present. */
+    defaultPerPage?: number
   }
   /**
    * Declared groups. Omitted when the resource declares none, and omitted

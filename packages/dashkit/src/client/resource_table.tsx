@@ -22,6 +22,7 @@ import {
   TableRow,
 } from './ui/table.js'
 import { PageHeader } from './page_header.js'
+import { PerPageSelect } from './per_page_select.js'
 import { humanizeTitle } from './title.js'
 import type { ColumnSummary, TableColumn, TableRow as TableRowData, TableSchema } from './types.js'
 
@@ -90,7 +91,7 @@ function reloadRelation(
 const NO_GROUP = '\0'
 
 function tableState(table: TableSchema, overrides: Record<string, unknown> = {}) {
-  return cleanQuery({
+  const state = cleanQuery({
     page: table.pagination.page,
     ...(table.sort && { sort: table.sort.key, dir: table.sort.dir }),
     ...(table.group && {
@@ -101,6 +102,16 @@ function tableState(table: TableSchema, overrides: Record<string, unknown> = {})
     ...(Object.keys(table.filters).length > 0 && { filter: table.filters }),
     ...overrides,
   })
+  // The payload omits defaultPerPage when the resource declares no options.
+  // 15 is that unconfigured default. A non-default size stays in the query
+  // for sort, search, filter, and paging. The default is cleared so a
+  // previous ?perPage= does not stick. Inertia merges, and undefined drops
+  // the key. Set it after cleanQuery, which deletes undefined.
+  const defaultPerPage = table.pagination.defaultPerPage ?? 15
+  const next = overrides.perPage === undefined ? table.pagination.perPage : Number(overrides.perPage)
+  if (next === defaultPerPage) state.perPage = undefined
+  else state.perPage = next
+  return state
 }
 
 /**
@@ -146,6 +157,7 @@ function visitIndex(
     return
   }
 
+  // preserveScroll only. #9 adds preserveState on this same visit.
   router.get(table.meta.urls.index, state as Record<string, string>, { preserveScroll: true })
 }
 
@@ -528,7 +540,12 @@ export function ResourceTable({
         <span>
           {total} record{total === 1 ? '' : 's'} · page {page} of {lastPage}
         </span>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-3">
+          <PerPageSelect
+            table={table}
+            onChange={(perPage) => visitIndex(table, { perPage, page: 1 })}
+          />
+          <div className="flex gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -545,6 +562,7 @@ export function ResourceTable({
           >
             Next
           </Button>
+          </div>
         </div>
       </div>
     </div>

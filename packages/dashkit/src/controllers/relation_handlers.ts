@@ -56,7 +56,8 @@ function parseRelQuery(qs: Record<string, unknown>): RelationQuery {
 
   return {
     page: Math.max(1, Number(rel.page) || 1),
-    perPage: Math.min(100, Number(rel.perPage) || 15),
+    // Raw rel[perPage]. buildTable resolves it against the child resource.
+    perPage: rel.perPage,
     sort: sort ? { key: sort, dir } : null,
     search,
     filters,

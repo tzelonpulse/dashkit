@@ -12,13 +12,18 @@ import { buildFilterIndicators } from '../filter_indicators.ts'
 import { EMPTY_RELATION_TOKEN, parseFilterInput, resolveRelationFilters, toFilterSpec } from '../filters.ts'
 import { appliedGroup, groupValue, type AppliedGroup, type GroupDef } from '../groups.ts'
 import { planAggregates, type PlannedAggregate } from '../summaries.ts'
+import { resolvePerPage } from '../pagination.ts'
 import { resolveEmptyState } from './empty_state.ts'
 import type { ColumnSummary, FilterIndicator, TableColumn, TableRow, TableSchema } from './table_types.ts'
 import type { ActionSpec } from './types.ts'
 
 export interface BuildTableOptions<T = any> {
   page: number
-  perPage: number
+  /**
+   * Raw page size. A query string, or a number from a direct caller.
+   * `buildTable` resolves it. `ListParams.perPage` stays a number.
+   */
+  perPage: unknown
   sort?: { key: string; dir: 'asc' | 'desc' } | null
   search?: string | null
   /** Raw filter input, keyed by filter key. Absent keys use defaults. */
@@ -71,7 +76,11 @@ export async function buildTable<T>(
   resource: ResourceDefinition<T>,
   options: BuildTableOptions<T>
 ): Promise<TableSchema> {
-  const { page, perPage, search, prefix } = options
+  const { page, search, prefix } = options
+  const perPage = resolvePerPage(options.perPage, {
+    options: resource.perPageOptions,
+    defaultPerPage: resource.defaultPerPage,
+  })
   const can: CanFn = options.can ?? (() => true)
   const access: AccessFn =
     options.access ??
@@ -177,6 +186,7 @@ export async function buildTable<T>(
       perPage: result.perPage,
       total: result.total,
       lastPage: Math.max(1, Math.ceil(result.total / result.perPage)),
+      ...pageSizeFields(resource),
     },
     sort,
     search: echoedSearch,
@@ -265,6 +275,14 @@ function rowGroup(
     boolean: booleanColumn,
   })
   return { __group: { value, title: grouping.def.titleFor(row, value) } }
+}
+
+function pageSizeFields<T>(resource: ResourceDefinition<T>): {
+  options: number[]
+  defaultPerPage: number
+} | Record<string, never> {
+  if (!resource.perPageOptions || resource.defaultPerPage === undefined) return {}
+  return { options: resource.perPageOptions, defaultPerPage: resource.defaultPerPage }
 }
 
 function summaryField(
