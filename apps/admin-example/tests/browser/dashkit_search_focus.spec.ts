@@ -91,6 +91,42 @@ test.group('Dashkit table search focus (browser)', (group) => {
     await typeAcrossRefetch(page, assert)
   })
 
+  test('a sort visit keeps the search input mounted', async ({ visit, browserContext, assert }) => {
+    const admin = await User.create({
+      fullName: 'Admin',
+      email: 'admin@example.com',
+      password: 'secret-password',
+    })
+    await Post.create({
+      title: 'Alpha note',
+      body: null,
+      status: 'draft',
+      publishedAt: null,
+      visibility: 'public',
+    })
+
+    await browserContext.loginAs(admin)
+    const page = await visit('/admin/posts')
+    await page.getByRole('cell', { name: 'Alpha note' }).waitFor()
+    const search = page.getByPlaceholder('Search…')
+    await search.evaluate((node) => {
+      const view = globalThis as unknown as { __dashkitSearch?: unknown }
+      view.__dashkitSearch = node
+    })
+    await page.getByRole('button', { name: 'Title', exact: true }).click()
+    await page.waitForURL((url) => url.searchParams.get('sort') === 'title')
+    assert.isTrue(
+      await page.evaluate(() => {
+        const view = globalThis as unknown as {
+          document: { querySelector(selector: string): unknown }
+          __dashkitSearch?: unknown
+        }
+        const current = view.document.querySelector('input[placeholder="Search…"]')
+        return view.__dashkitSearch != null && view.__dashkitSearch === current
+      })
+    )
+  })
+
   test('an ApiSource list keeps the search input focused across a refetch', async ({
     visit,
     browserContext,

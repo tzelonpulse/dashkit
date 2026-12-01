@@ -426,7 +426,8 @@ export function ResourceTable({
   if (selection.key !== rowIdsKey) {
     setSelection({ key: rowIdsKey, ids: [] })
   }
-  const selected = selection.key === rowIdsKey ? selection.ids : []
+  // The mismatch render is discarded, so the painted ids already belong to this page.
+  const selected = selection.ids
 
   function updateSelected(update: (current: Array<string | number>) => Array<string | number>) {
     setSelection((current) => {
