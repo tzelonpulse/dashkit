@@ -83,7 +83,9 @@ test.group('Dashkit per-page selector (browser)', (group) => {
 
     await page.goForward()
     await page.waitForURL((url) => url.search.includes('perPage=5'))
-    await page.getByRole('cell', { name: 'Sized 06' }).waitFor({ state: 'detached' })
+    // Row order is not guaranteed, so a title from the longer page can still
+    // be on this page. The count is the contract.
+    await page.waitForFunction(() => document.querySelectorAll('tbody tr').length === 5)
     assert.equal(await rows.count(), 5)
 
     await page.getByRole('button', { name: 'Next' }).click()

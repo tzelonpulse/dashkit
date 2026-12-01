@@ -157,7 +157,6 @@ function visitIndex(
     return
   }
 
-  // preserveScroll only. #9 adds preserveState on this same visit.
   router.get(table.meta.urls.index, state as Record<string, string>, { preserveScroll: true })
 }
 
