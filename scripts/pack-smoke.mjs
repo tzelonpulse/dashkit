@@ -35,7 +35,7 @@ try {
     'react@^19',
     'react-dom@^19',
     'luxon@^3',
-    'typescript@~6.0.3',
+    'typescript@~7.0.2',
   ]
   run('pnpm', ['add', join(packDir, tarball), ...peers], app)
 

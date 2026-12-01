@@ -16,6 +16,18 @@ This page and `llms.txt` are the instructions for these checks. The pre-push hoo
 
 The versions are pinned in the root `package.json`: oxlint, `oxlint-tsgolint` (the type-aware backend), and fallow. Config lives in `.oxlintrc.json` and `fallow.toml`.
 
+## TypeScript version
+
+`tsc` is TypeScript 7.0.2. `packages/dashkit`, `apps/admin-example`, and `apps/api-example` each depend on `@typescript/native` (`npm:typescript@~7.0.2`). pnpm links that package's `tsc` into the workspace `node_modules/.bin`, so the existing `tsc` scripts typecheck and emit with the native compiler. `pnpm --filter <workspace> exec tsc --version` prints `Version 7.0.2` in all three. The root package does not run `tsc`.
+
+TypeScript 7.0 has no programmatic API. The dependency named `typescript` stays on the 6.0 API in those same three workspaces: `npm:@typescript/typescript6@~6.0.2`, which loads `typescript@6.0.3` and exposes `tsc6`. These tools import that API and cannot move yet:
+
+- `@adonisjs/assembler` peers on `typescript@^5.0.0 || ^6.0.0`. `node ace build`, `node ace test`, and the `.adonisjs` codegen use it.
+- `@poppinss/ts-exec` runs `packages/dashkit` tests and `apps/api-example` tests.
+- `@arethetypeswrong/core` (the `attw` check in the tarball smoke) pins its own `typescript@5.6.1-rc`. That copy is not the workspace compiler.
+
+`oxlint-tsgolint` and `fallow-type-aware` already depend on `typescript@7` themselves. The tarball smoke and the git-install smoke typecheck a consumer project with `typescript@~7.0.2`.
+
 ## What oxlint enforces
 
 Correctness stays at error. The TypeScript, React, import, unicorn, and oxc plugins are on. Jest and Vitest are off, because the tests run on Japa.
