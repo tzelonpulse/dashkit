@@ -102,11 +102,11 @@ function tableState(table: TableSchema, overrides: Record<string, unknown> = {})
     ...(Object.keys(table.filters).length > 0 && { filter: table.filters }),
     ...overrides,
   })
-  // The payload omits defaultPerPage when the resource declares no options.
-  // 15 is that unconfigured default. A non-default size stays in the query
-  // for sort, search, filter, and paging. The default is cleared so a
-  // previous ?perPage= does not stick. Inertia merges, and undefined drops
-  // the key. Set it after cleanQuery, which deletes undefined.
+  // 15 is the default only when the resource declares none. A declared
+  // default is on the payload, with or without options. A non-default size
+  // stays in the query. The default is cleared so a previous ?perPage=
+  // does not stick. Inertia merges, and undefined drops the key. Set it
+  // after cleanQuery, which deletes undefined.
   const defaultPerPage = table.pagination.defaultPerPage ?? 15
   const next = overrides.perPage === undefined ? table.pagination.perPage : Number(overrides.perPage)
   if (next === defaultPerPage) state.perPage = undefined
@@ -562,22 +562,22 @@ export function ResourceTable({
             onChange={(perPage) => visitIndex(table, { perPage, page: 1 })}
           />
           <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1}
-            onClick={() => visitIndex(table, { page: page - 1 })}
-          >
-            Previous
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= lastPage}
-            onClick={() => visitIndex(table, { page: page + 1 })}
-          >
-            Next
-          </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => visitIndex(table, { page: page - 1 })}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= lastPage}
+              onClick={() => visitIndex(table, { page: page + 1 })}
+            >
+              Next
+            </Button>
           </div>
         </div>
       </div>

@@ -220,8 +220,8 @@ meta.emptyState?: {
   }],
   "pagination": {
     "page": 1, "perPage": 25, "total": 42, "lastPage": 2,
-    "options": [10, 25, 50, 100],   // omitted, with defaultPerPage, when undeclared
-    "defaultPerPage": 25
+    "options": [10, 25, 50, 100],   // omitted when perPageOptions is undeclared
+    "defaultPerPage": 25             // present whenever defaultPerPage is declared
   },
   "sort": { "key": "title", "dir": "asc" },   // echo of the APPLIED state
   "search": null,
@@ -245,7 +245,7 @@ meta.emptyState?: {
 }
 ```
 
-`pagination.options` and `pagination.defaultPerPage` are present only when the resource declared `perPageOptions`. `perPage` is the size `buildTable` applied. An unconfigured table omits both extra keys.
+`pagination.options` is present only when the resource declared `perPageOptions`. `pagination.defaultPerPage` is present whenever the resource declared `defaultPerPage`, including with no options. `perPage` is the size `buildTable` applied. A resource that declares neither field omits both extra keys.
 
 `disabledActions` is omitted when empty. It is a record-action map of action name → policy message. Header actions (`record` null) and bulk actions are never in it.
 

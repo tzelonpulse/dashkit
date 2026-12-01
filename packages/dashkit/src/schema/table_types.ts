@@ -225,12 +225,15 @@ export interface TableSchema {
     total: number
     lastPage: number
     /**
-     * Declared choices, strictly ascending. Omitted, together with
-     * `defaultPerPage`, when the resource declares no `perPageOptions`.
-     * The footer reads this list. It does not keep one of its own.
+     * Declared choices, strictly ascending. Omitted when the resource
+     * declares no `perPageOptions`. The footer reads this list. It does
+     * not keep one of its own.
      */
     options?: number[]
-    /** Resolved default. Present only when `options` is present. */
+    /**
+     * Resolved default. Present whenever the resource declares
+     * `defaultPerPage`, including when it declares no options.
+     */
     defaultPerPage?: number
   }
   /**

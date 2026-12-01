@@ -28,6 +28,16 @@ test.group('Dashkit per-page options', (group) => {
           ]),
         ],
       }),
+      defineResource({
+        name: 'page-size-default',
+        nav: { hidden: true },
+        source: new LucidSource(Post),
+        defaultPerPage: 25,
+        transformer: (post) => ({ title: post.title }),
+        validator: vine.object({ title: vine.string() }),
+        form: () => [],
+        table: () => [column('title')],
+      }),
     ])
   })
   group.each.setup(() => testUtils.db().withGlobalTransaction())
@@ -135,6 +145,7 @@ test.group('Dashkit per-page options', (group) => {
     const negative = await perPage('-5')
     assert.equal(negative.perPage, 15)
     assert.notProperty(negative, 'options')
+    assert.notProperty(negative, 'defaultPerPage')
 
     const fraction = await perPage('2.5')
     assert.equal(fraction.perPage, 15)
@@ -151,5 +162,32 @@ test.group('Dashkit per-page options', (group) => {
       .withInertia()
       .loginAs(admin)
     assert.equal((index.inertiaProps.table as any).pagination.perPage, 5)
+  })
+
+  test('a default without options is echoed and used as the fallback', async ({ client, assert }) => {
+    const admin = await createAdmin()
+    await createPosts()
+
+    const plain = await client.get('/admin/page-size-default').withInertia().loginAs(admin)
+    const pagination = (plain.inertiaProps.table as any).pagination
+    assert.equal(pagination.perPage, 25)
+    assert.equal(pagination.defaultPerPage, 25)
+    assert.notProperty(pagination, 'options')
+    assert.lengthOf((plain.inertiaProps.table as any).rows, 12)
+
+    const kept = await client
+      .get('/admin/page-size-default')
+      .qs({ perPage: 15 })
+      .withInertia()
+      .loginAs(admin)
+    assert.equal((kept.inertiaProps.table as any).pagination.perPage, 15)
+    assert.equal((kept.inertiaProps.table as any).pagination.defaultPerPage, 25)
+
+    const rejected = await client
+      .get('/admin/page-size-default')
+      .qs({ perPage: '-5' })
+      .withInertia()
+      .loginAs(admin)
+    assert.equal((rejected.inertiaProps.table as any).pagination.perPage, 25)
   })
 })

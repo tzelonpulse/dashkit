@@ -165,15 +165,15 @@ defineResource({
 })
 ```
 
-`defineResource` throws, and the message names the resource, when `perPageOptions` is empty, a value is not an integer from 1 to 100, the list is not strictly ascending (a duplicate fails that check), or `defaultPerPage` is not in the list. A `defaultPerPage` with no options is allowed when it is an integer from 1 to 100. That only changes the server fallback. It is not echoed. When options are set and `defaultPerPage` is omitted, the default is the first option.
+`defineResource` throws, and the message names the resource, when `perPageOptions` is empty, a value is not an integer from 1 to 100, the list is not strictly ascending (a duplicate fails that check), or `defaultPerPage` is not in the list. A `defaultPerPage` with no options is allowed when it is an integer from 1 to 100. It is echoed as `pagination.defaultPerPage` and used as the fallback. When options are set and `defaultPerPage` is omitted, the default is the first option.
 
 There is no "all" choice. The cap stays 100.
 
-`buildTable` is the only reader of the raw value. A string must be digits (`/^\d+$/`). An integer number is also accepted, so a direct caller can pass `perPage: 10`. Arrays, `''`, `-5`, `2.5`, and `1e3` are invalid.
+`buildTable` is the only reader of the raw value. `BuildTableOptions.perPage` and `RelationQuery.perPage` stay numbers. Handlers pass the query string as `rawPerPage`, and that key wins when it is present. A direct caller passes `perPage: 10`. A string must be digits (`/^\d+$/`). An integer number is also accepted. Arrays, `''`, `-5`, `2.5`, and `1e3` are invalid.
 
 When options are declared, a value that is not in the list falls back to the default. It is not snapped to a nearby option. When no options are declared, a valid integer is clamped with `Math.min(100, n)`. `0` and any invalid value fall back to `defaultPerPage` if one was set, otherwise 15. Negatives and floats used to reach the data source. They now fall back.
 
-`pagination.options` and `pagination.defaultPerPage` are sent only when options are declared. `pagination.perPage` is the size that was applied. An unconfigured table omits both extra keys, so its payload stays the same.
+`pagination.options` is sent only when options are declared. `pagination.defaultPerPage` is sent whenever the resource declares one, including with no options. `pagination.perPage` is the size that was applied. A resource that declares neither field omits both extra keys, so its payload stays the same.
 
 The footer shows a "Per page" select, with accessible name "Rows per page", when `options` has at least two entries, the table is not in its empty state, and `total` is greater than the smallest option. Filament shows that select by default. Dashkit is opt-in, so a resource that sets nothing keeps today's table and the default of 15. Picking a size goes to page 1 through the same Inertia visit as sort and search (`preserveState: true`, `preserveScroll: true`, and `only: ['table']`). When the size equals the default, `perPage` is left off the URL. Sort, search, filter, and paging keep a non-default size in the query string. The URL is the only storage.
 
