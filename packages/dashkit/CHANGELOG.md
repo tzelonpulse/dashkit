@@ -1,4 +1,4 @@
-# @shiftsec/dashkit
+# @tzelonpulse/dashkit
 
 ## 0.1.0
 

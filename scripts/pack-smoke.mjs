@@ -84,7 +84,9 @@ const provider = await import('@tzelonpulse/dashkit/provider')
 const services = import.meta.resolve('@tzelonpulse/dashkit/services/main')
 await import('@tzelonpulse/dashkit/types')
 const commands = await import('@tzelonpulse/dashkit/commands')
-const theme = import.meta.resolve('@tzelonpulse/dashkit/theme.css')
+const { readFileSync } = await import('node:fs')
+const themeUrl = import.meta.resolve('@tzelonpulse/dashkit/theme.css')
+const themeCss = readFileSync(new URL(themeUrl), 'utf8')
 
 if (typeof server.defineResource !== 'function') throw new Error('server entry did not load')
 if (typeof client.registerDashkit !== 'function') throw new Error('client entry did not load')
@@ -95,8 +97,13 @@ if (typeof ui.Badge !== 'function' || typeof ui.Tooltip !== 'function') {
 if (typeof testing.assertActionFlash !== 'function') throw new Error('testing entry did not load')
 if (typeof provider.default !== 'function') throw new Error('provider entry did not load')
 if (!services.includes('services/main')) throw new Error('services/main did not resolve: ' + services)
-if (typeof commands.getMetaData !== 'function') throw new Error('commands entry did not load')
-if (!theme.includes('theme.css')) throw new Error('theme.css did not resolve: ' + theme)
+const meta = await commands.getMetaData()
+if (!meta.some((command) => command.commandName === 'make:dashkit:resource')) {
+  throw new Error('commands metadata missing make:dashkit:resource')
+}
+if (!themeCss.includes('@layer base') || !themeCss.includes('--sidebar-foreground')) {
+  throw new Error('theme.css is missing @layer base or --sidebar-foreground')
+}
 console.log('tarball entries loaded')
 `
   )
@@ -111,6 +118,8 @@ console.log('tarball entries loaded')
   if (packed.publishConfig) throw new Error('packed package still has publishConfig')
   const license = readFileSync(join(installed, 'LICENSE'), 'utf8')
   if (!license.includes('Copyright 2026 Tzelon Machluf')) throw new Error('tarball LICENSE copyright')
+  const notice = readFileSync(join(installed, 'NOTICE'), 'utf8')
+  if (!notice.includes('Copyright (c) 2023 shadcn')) throw new Error('tarball NOTICE is missing the shadcn/ui MIT notice')
   console.log('tarball smoke ok', packed.name + '@' + packed.version)
 } finally {
   rmSync(scratch, { recursive: true, force: true })

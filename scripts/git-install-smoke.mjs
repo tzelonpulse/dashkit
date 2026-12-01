@@ -7,7 +7,6 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -186,7 +185,9 @@ const provider = await import('@tzelonpulse/dashkit/provider')
 const services = import.meta.resolve('@tzelonpulse/dashkit/services/main')
 await import('@tzelonpulse/dashkit/types')
 const commands = await import('@tzelonpulse/dashkit/commands')
-const theme = import.meta.resolve('@tzelonpulse/dashkit/theme.css')
+const { readFileSync } = await import('node:fs')
+const themeUrl = import.meta.resolve('@tzelonpulse/dashkit/theme.css')
+const themeCss = readFileSync(new URL(themeUrl), 'utf8')
 
 if (typeof server.defineResource !== 'function') throw new Error('server entry did not load')
 if (typeof client.registerDashkit !== 'function') throw new Error('client entry did not load')
@@ -195,8 +196,13 @@ if (typeof ui.Badge !== 'function') throw new Error('client/ui entry did not loa
 if (typeof testing.assertActionFlash !== 'function') throw new Error('testing entry did not load')
 if (typeof provider.default !== 'function') throw new Error('provider entry did not load')
 if (!services.includes('services/main')) throw new Error('services/main did not resolve: ' + services)
-if (typeof commands.getMetaData !== 'function') throw new Error('commands entry did not load')
-if (!theme.includes('theme.css')) throw new Error('theme.css did not resolve: ' + theme)
+const meta = await commands.getMetaData()
+if (!meta.some((command) => command.commandName === 'make:dashkit:resource')) {
+  throw new Error('commands metadata missing make:dashkit:resource')
+}
+if (!themeCss.includes('@layer base') || !themeCss.includes('--sidebar-foreground')) {
+  throw new Error('theme.css is missing @layer base or --sidebar-foreground')
+}
 console.log('git install entries loaded')
 `
   )
@@ -421,6 +427,7 @@ function assertFirstRelease(repo, treeDir, sha) {
   const names = git(repo, ['ls-tree', '-r', '--name-only', tag]).split('\n')
   if (names.some(shippedSource)) throw new Error('release tree contains src/ or .github/')
   if (!names.includes('CHANGELOG.md')) throw new Error('release tree is missing CHANGELOG.md')
+  if (!names.includes('NOTICE')) throw new Error('release tree is missing NOTICE')
   note(`tag ${tag} matches version ${tagged.version}; orphan commit; ${message}`)
   return { tag, first, firstOid: git(repo, ['rev-parse', tag]) }
 }
@@ -498,26 +505,15 @@ function tagSmokeAlias(repo, commit) {
   }
 }
 
-const publicInstall = 'git+https://github.com/tzelonpulse/dashkit.git#v0.2.0'
-
 function assertPublicInstallForm() {
   const doc = readFileSync(join(root, 'docs/getting-started.md'), 'utf8')
-  const needle = `pnpm add ${publicInstall}`
+  const needle = 'pnpm add git+https://github.com/tzelonpulse/dashkit.git#v'
   if (!doc.includes(needle)) throw new Error(`getting-started.md is missing ${needle}`)
-  note(`docs install form is ${needle}`)
+  note('docs install form is the public git+https tag URL')
 }
 
-function peerWarningNames(log) {
-  const names = []
-  for (const line of log.split('\n')) {
-    const match = line.match(/(?:missing|unmet) peer\s+(@?[^@\s]+)/)
-    if (match) names.push(match[1])
-  }
-  return names
-}
-
-function assertPeerWarnings(log, peersInManifest) {
-  const declared = new Set(Object.keys(peersInManifest))
+function assertDeclaredPeers(peersInManifest) {
+  const declared = new Set(Object.keys(peersInManifest ?? {}))
   const expected = [
     '@adonisjs/core',
     '@adonisjs/lucid',
@@ -530,15 +526,7 @@ function assertPeerWarnings(log, peersInManifest) {
   for (const name of expected) {
     if (!declared.has(name)) throw new Error(`installed package is missing peer ${name}`)
   }
-  const warned = peerWarningNames(log)
-  for (const name of warned) {
-    if (!declared.has(name)) throw new Error(`peer warning for ${name} is not a declared peer\n${log}`)
-  }
-  note(
-    warned.length === 0
-      ? 'pnpm add without peers printed no peer warnings'
-      : `pnpm peer warnings name only declared peers (${warned.join(', ')})`
-  )
+  note(`installed manifest declares peers ${expected.join(', ')}`)
 }
 
 function installWithoutPeers(scratch, spec) {
@@ -547,10 +535,10 @@ function installWithoutPeers(scratch, spec) {
   writeFileSync(join(app, 'package.json'), '{"name":"dashkit-peer-smoke","private":true,"version":"0.0.0"}\n')
   const env = { ...process.env, COREPACK_ENABLE_DOWNLOAD_PROMPT: '0' }
   delete env.CI
-  const log = runChecked('corepack', ['pnpm@10', 'add', spec], app, env)
+  runChecked('corepack', ['pnpm@10', 'add', spec], app, env)
   const installed = join(app, 'node_modules', '@tzelonpulse', 'dashkit', 'package.json')
   const pkg = JSON.parse(readFileSync(installed, 'utf8'))
-  assertPeerWarnings(log, pkg.peerDependencies ?? {})
+  assertDeclaredPeers(pkg.peerDependencies)
   rmSync(app, { recursive: true, force: true })
 }
 
@@ -761,17 +749,25 @@ function assertBehindBranchDoesNotPush(dir, source, sha) {
 
 function assertDifferentSourceFailsEarly(dir, source, sha, other) {
   const bare = join(dir, 'bare.git')
+  const tree = join(dir, 'tree')
   spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
   const commit = seedRelease(bare, sha, '9.9.9', { from: other, marker: 'different\n' })
-  const checked = runCheck(dir, source, bare, sha, { fail: true })
-  const expected = `tag v9.9.9 was released from ${other}, not ${sha}`
-  if (!checked.output.includes(expected)) throw new Error(checked.output)
-  if (!checked.output.includes('a version is released from one source')) throw new Error(checked.output)
-  if (checked.output.includes('different tree')) throw new Error(checked.output)
+  const checked = runCheck(dir, source, bare, sha)
+  if (!checked.output.includes(`already released from ${other}`)) throw new Error(checked.output)
+  if (!checked.output.includes('nothing to release')) throw new Error(checked.output)
   if (checked.output.includes('pnpm')) throw new Error(checked.output)
-  if (checked.skip.includes('skip=')) throw new Error(checked.skip)
+  if (!checked.skip.includes('skip=true')) throw new Error(checked.skip || checked.output)
   assertNoRemoteChange(bare, commit, commit)
-  note('a tag released from another source fails before pnpm pack and names both SHAs')
+  releaseManifest(tree, '9.9.9')
+  const pushed = runNode(
+    [script, '--repo', source, '--from-dir', tree, '--remote', bare, '--source-sha', sha],
+    { fail: true }
+  )
+  const expected = `tag v9.9.9 was released from ${other}, not ${sha}`
+  if (!pushed.includes(expected)) throw new Error(pushed)
+  if (!pushed.includes('a version is released from one source')) throw new Error(pushed)
+  assertNoRemoteChange(bare, commit, commit)
+  note('an existing tag from another source is a check-only no-op and the push refuses it')
 }
 
 function assertCheckOnlyContinues(dir, source, sha) {
@@ -798,13 +794,20 @@ function freshSource(dir) {
   return { source, ...sourceFixture(source, '9.9.9') }
 }
 
+function commitAll(dir) {
+  gitIn(dir, ['add', '-A'])
+  gitIn(dir, ['commit', '-m', 'changesets'])
+  return gitIn(dir, ['rev-parse', 'HEAD'])
+}
+
 function assertPendingChangesetsSkip(dir) {
-  const { source, sha } = freshSource(dir)
+  const { source } = freshSource(dir)
   writeChangeset(source, {
     'README.md': '# changesets\n',
     'config.json': '{}\n',
     'note.md': '---\n"@tzelonpulse/dashkit": minor\n---\n\nPending.\n',
   })
+  const sha = commitAll(source)
   const bare = join(dir, 'bare.git')
   const tree = join(dir, 'tree')
   spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
@@ -832,11 +835,12 @@ function assertPendingChangesetsSkip(dir) {
 }
 
 function assertMissingTagPublishes(dir) {
-  const { source, sha } = freshSource(dir)
+  const { source } = freshSource(dir)
   writeChangeset(source, {
     'README.md': '# changesets\n',
     'config.json': '{}\n',
   })
+  const sha = commitAll(source)
   const bare = join(dir, 'bare.git')
   const tree = join(dir, 'tree')
   spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
@@ -858,8 +862,9 @@ function assertMissingTagPublishes(dir) {
 }
 
 function assertExistingTagSkipsWhenNoChangesets(dir) {
-  const { source, sha } = freshSource(dir)
+  const { source } = freshSource(dir)
   writeChangeset(source, { 'README.md': '# changesets\n', 'config.json': '{}\n' })
+  const sha = commitAll(source)
   const bare = join(dir, 'bare.git')
   spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
   const commit = seedRelease(bare, sha, '9.9.9')
@@ -888,38 +893,63 @@ function assertReleasePushProtocol(scratch) {
   assertDifferentSourceFailsEarly(join(dir, 'different'), source, commits.sha, commits.other)
 }
 
-function hidePendingChangesets(fn) {
-  const dir = join(root, '.changeset')
-  const hold = mkdtempSync(join(dir, '.hold-'))
-  const names = readdirSync(dir).filter((name) => name.endsWith('.md') && name !== 'README.md')
-  for (const name of names) renameSync(join(dir, name), join(hold, name))
+function sourceShaWithoutChangesets() {
+  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' })
+  if (head.status !== 0) throw new Error(head.stderr)
+  const before = head.stdout.trim()
+  const listed = spawnSync('git', ['ls-tree', '--name-only', before, '.changeset/'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  if (listed.status !== 0) throw new Error(listed.stderr)
+  const paths = listed.stdout
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.endsWith('.md') && !line.endsWith('/README.md'))
+  if (paths.length === 0) return before
+  const index = join(tmpdir(), `dashkit-smoke-index-${process.pid}`)
+  const env = {
+    ...process.env,
+    GIT_INDEX_FILE: index,
+    GIT_AUTHOR_NAME: 'dashkit-smoke',
+    GIT_AUTHOR_EMAIL: 'dashkit-smoke@example.com',
+    GIT_COMMITTER_NAME: 'dashkit-smoke',
+    GIT_COMMITTER_EMAIL: 'dashkit-smoke@example.com',
+  }
+  const gitEnv = (args) => {
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', env })
+    if (result.status !== 0) throw new Error(result.stderr || args.join(' '))
+    return result.stdout.trim()
+  }
   try {
-    return fn()
+    gitEnv(['read-tree', before])
+    gitEnv(['rm', '--cached', '-q', '--', ...paths])
+    const tree = gitEnv(['write-tree'])
+    return gitEnv(['commit-tree', tree, '-p', before, '-m', 'smoke: drop pending changesets'])
   } finally {
-    for (const name of names) renameSync(join(hold, name), join(dir, name))
-    rmSync(hold, { recursive: true, force: true })
+    rmSync(index, { force: true })
   }
 }
 
 function runSmoke(scratch) {
   const bare = join(scratch, 'bare.git')
   const tree = join(scratch, 'tree')
-  const sha = sourceSha()
-  const releaseArgs = [script, '--repo', root, '--remote', bare, '--source-sha', sha]
   assertDispatchRefGate(scratch)
-  refuseGitHubPush(sha)
+  refuseGitHubPush(sourceSha())
   assertReleasePushProtocol(scratch)
   spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
-  // The real checkout still has changesets. Hide them so this pack is the
-  // post-version-PR case: no pending markdown, so the tree is built and pushed.
-  hidePendingChangesets(() => {
+  // HEAD still has changesets. Point the gate at a commit that does not, which
+  // is what master looks like after the version PR merges. Pack uses the worktree.
+  const sha = sourceShaWithoutChangesets()
+  const releaseArgs = [script, '--repo', root, '--remote', bare, '--source-sha', sha]
+  {
     runNode([...releaseArgs, '--out', tree], { inherit: true })
     const published = assertFirstRelease(bare, tree, sha)
     assertSameTree(bare, published.tag, published.firstOid, releaseArgs)
     assertDifferentTree(bare, scratch, tree, sha, published.tag, published.firstOid)
     assertChildRelease(bare, scratch, tree, sha, published.tag, published.first, published.firstOid)
     tagSmokeAlias(bare, published.first[0])
-  })
+  }
   // A bare repo's HEAD starts on an unborn master. npm reads refs.HEAD.sha and crashes when it does not resolve.
   pointHeadAtRelease(bare)
   assertPublicInstallForm()

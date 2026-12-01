@@ -55,7 +55,8 @@
   },
   "files": [
     "dist",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "NOTICE"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.client.build.json && tsc -p tsconfig.build.json && cp src/client/theme.css dist/theme.css",

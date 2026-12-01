@@ -38,7 +38,7 @@ Use the same URL with `npm install` or `yarn add`. Do not float past a tag you h
 
 ### Use from another repo
 
-shift-platform and any other app install the same public tag, then follow the steps below in order (provider, routes, resource preload, CSS, pages, Vite, first resource):
+Any consuming app installs the same public tag, then follows the steps below in order (provider, routes, resource preload, CSS, pages, Vite, first resource):
 
 ```bash
 pnpm add git+https://github.com/tzelonpulse/dashkit.git#v0.2.0

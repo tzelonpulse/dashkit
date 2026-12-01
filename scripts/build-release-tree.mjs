@@ -394,9 +394,11 @@ function checkoutRelease(work, url) {
   gitOk(work, ['checkout', '-B', RELEASE_BRANCH, `refs/remotes/origin/${RELEASE_BRANCH}`])
 }
 
-// A matching recorded source SHA can skip the build. A different recorded source
-// is its own failure. The built git tree is compared later, before any push.
-function stopForExistingTag(args, buildRepo) {
+// A matching recorded source SHA can skip the build. On --check-only, a tag that
+// already exists is also a skip, even when it was cut from another commit, so a
+// later push of the same version stays green. The push path still refuses a
+// different source. The built git tree is compared later, before any push.
+function stopForExistingTag(args, buildRepo, checkOnly) {
   if (!args.remote) return false
   const sourceSha = args['source-sha']
   const tag = `v${readSourceVersion(buildRepo, sourceSha)}`
@@ -410,6 +412,10 @@ function stopForExistingTag(args, buildRepo) {
     const recorded = recordedSource(gitOk(work, ['log', '-1', '--format=%s', tagCommit]))
     if (!recorded) return false
     if (!sameSource(buildRepo, recorded, sourceSha)) {
+      if (checkOnly) {
+        console.log(`tag ${tag} already released from ${recorded}; nothing to release`)
+        return true
+      }
       throw new Error(differentSourceMessage(tag, recorded, sourceSha))
     }
     assertBranchContains(work, url, tagCommit, tag)
@@ -426,18 +432,25 @@ function writeSkip(stop) {
   appendFileSync(path, `skip=${stop ? 'true' : 'false'}\n`)
 }
 
-// A pending changeset is any `.changeset/*.md` other than README.md.
-// config.json and README.md do not count. This is not a version check.
-function pendingChangesetNames(repoDir) {
-  const dir = join(repoDir, '.changeset')
-  if (!existsSync(dir)) return []
-  return readdirSync(dir)
+// A pending changeset is any `.changeset/*.md` in the source commit other than
+// README.md. config.json does not count. This is not a version check.
+function pendingChangesetNames(repoDir, sourceSha) {
+  assertSourceSha(sourceSha)
+  const result = git(repoDir, ['ls-tree', '--name-only', sourceSha, '.changeset/'])
+  if (result.status !== 0) {
+    throw new Error(`git ls-tree .changeset/ failed\n${text(result.stderr)}`)
+  }
+  return text(result.stdout)
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => line.slice(line.lastIndexOf('/') + 1))
     .filter((name) => name.endsWith('.md') && name !== 'README.md')
     .sort()
 }
 
-function releaseBlockedByChangesets(repoDir) {
-  const pending = pendingChangesetNames(repoDir)
+function releaseBlockedByChangesets(repoDir, sourceSha) {
+  const pending = pendingChangesetNames(repoDir, sourceSha)
   if (pending.length === 0) return false
   console.log(`pending changesets (${pending.join(', ')}); not releasing`)
   return true
@@ -445,11 +458,11 @@ function releaseBlockedByChangesets(repoDir) {
 
 function runCheckOnly(args, buildRepo) {
   if (!args.remote) throw new Error('--check-only requires --remote')
-  if (releaseBlockedByChangesets(buildRepo)) {
+  if (releaseBlockedByChangesets(buildRepo, args['source-sha'])) {
     writeSkip(true)
     return
   }
-  writeSkip(stopForExistingTag(args, buildRepo))
+  writeSkip(stopForExistingTag(args, buildRepo, true))
 }
 
 function publishPrepared(work, treeDir, tag, expectedTree, sourceSha) {
@@ -464,7 +477,7 @@ function publishPrepared(work, treeDir, tag, expectedTree, sourceSha) {
   console.log(`${message} pushed ${RELEASE_BRANCH} and ${tag}`)
 }
 
-function publishTree(tree, remote, sourceSha) {
+function publishTree(tree, remote, sourceSha, buildRepo) {
   assertSourceSha(sourceSha)
   const url = remote === 'origin' ? originUrl(scriptRoot) : remote
   assertPushAllowed(url)
@@ -475,6 +488,12 @@ function publishTree(tree, remote, sourceSha) {
     gitOk(work, ['remote', 'add', 'origin', url])
     if (isGitHubRemote(url)) applyGitHubToken(work)
     const tagged = taggedTree(work, url, tree.tag)
+    if (tagged) {
+      const recorded = recordedSource(gitOk(work, ['log', '-1', '--format=%s', tagged.commit]))
+      if (recorded && !sameSource(buildRepo, recorded, sourceSha)) {
+        throw new Error(differentSourceMessage(tree.tag, recorded, sourceSha))
+      }
+    }
     if (tagged && tagged.tree !== expectedTree) throw new Error(differentTreeMessage(tree.tag))
     if (tagged && tagged.tree === expectedTree) {
       assertBranchContains(work, url, tagged.commit, tree.tag)
@@ -513,9 +532,9 @@ function requireRemote(args) {
   assertPushAllowed(remoteUrl(args.remote))
 }
 
-function emitTree(args, tree) {
+function emitTree(args, tree, buildRepo) {
   if (args.out) copyPrepared(tree.dir, resolve(args.out))
-  if (args.remote) publishTree(tree, args.remote, args['source-sha'])
+  if (args.remote) publishTree(tree, args.remote, args['source-sha'], buildRepo)
   if (!args.remote) console.log(`release tree ${tree.version} (${tree.tag})`)
 }
 
@@ -532,16 +551,16 @@ function main() {
     runCheckOnly(args, buildRepo)
     return
   }
-  if (releaseBlockedByChangesets(buildRepo)) {
+  if (args['source-sha'] && releaseBlockedByChangesets(buildRepo, args['source-sha'])) {
     writeSkip(true)
     return
   }
-  if (stopForExistingTag(args, buildRepo)) return
+  if (stopForExistingTag(args, buildRepo, false)) return
   const owned = args['from-dir'] ? prepareCopy(resolve(args['from-dir'])) : null
   let tree = null
   try {
     tree = owned ? finishTree(buildRepo, owned, false) : preparePackedTree(buildRepo)
-    emitTree(args, tree)
+    emitTree(args, tree, buildRepo)
   } finally {
     discardTree(owned, tree)
   }
