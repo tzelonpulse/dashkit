@@ -14,6 +14,7 @@ import type { FormDef } from './fields.ts'
 import type { RelationDef } from './relations.ts'
 import type { IntrospectableValidator } from './schema/hints.ts'
 import { assertColumnSummaries } from './summaries.ts'
+import { MAX_PER_PAGE } from './pagination.ts'
 import { normalizeTransformer, type SerializeFn, type TransformerInput } from './transformer.ts'
 import { normalizeValidator } from './validator.ts'
 
@@ -84,6 +85,18 @@ export interface ResourceConfig<T, S extends DataSource<T> = DataSource<T>> {
   authorize?: AuthorizeHook
   /** Which record property is the identifier. Defaults to "id". */
   idKey?: string
+  /**
+   * Footer page-size choices, strictly ascending integers from 1 to 100.
+   * Omitted means today's path: any integer up to 100, default 15.
+   * Not inside `table` — that callback is columns only.
+   */
+  perPageOptions?: number[]
+  /**
+   * Size used when `perPage` is missing or rejected. With `perPageOptions`,
+   * it must be one of them (otherwise the first option). Without options,
+   * it must be an integer from 1 to 100 and only changes the server fallback.
+   */
+  defaultPerPage?: number
 }
 
 export interface ResourceDefinition<T = Record<string, unknown>> {
@@ -103,6 +116,17 @@ export interface ResourceDefinition<T = Record<string, unknown>> {
   nav?: NavConfig
   authorize?: AuthorizeHook
   idKey: string
+  /**
+   * Copy of `perPageOptions` after the boot check. Absent when the resource
+   * did not declare options. The table payload echoes this list.
+   */
+  perPageOptions?: number[]
+  /**
+   * Resolved default. The first option when options are declared and
+   * `defaultPerPage` was omitted. The explicit value when only a default
+   * was set. Absent on the unconfigured path (server fallback 15).
+   */
+  defaultPerPage?: number
   /** Set by `DashkitRegistry.register`. Sort fallback for the merged nav. */
   registrationIndex: number
 }
@@ -139,6 +163,52 @@ function assertEmptyState(name: string, emptyState: EmptyStateConfig | undefined
   if (emptyState.icon !== undefined) {
     assertIconName(emptyState.icon, `defineResource("${name}").emptyState`)
   }
+}
+
+function validPerPageNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_PER_PAGE
+}
+
+function assertPerPage(
+  name: string,
+  options: number[] | undefined,
+  defaultPerPage: number | undefined
+): { perPageOptions?: number[]; defaultPerPage?: number } {
+  if (options === undefined && defaultPerPage === undefined) return {}
+
+  if (options === undefined) {
+    if (!validPerPageNumber(defaultPerPage)) {
+      throw new Error(
+        `defineResource("${name}"): defaultPerPage must be an integer from 1 to 100.`
+      )
+    }
+    return { defaultPerPage }
+  }
+
+  if (!Array.isArray(options) || options.length === 0) {
+    throw new Error(`defineResource("${name}"): perPageOptions cannot be empty.`)
+  }
+
+  for (let index = 0; index < options.length; index++) {
+    const value = options[index]
+    const previous = options[index - 1]
+    const ascending = previous === undefined || value > previous
+    if (!validPerPageNumber(value) || !ascending) {
+      throw new Error(
+        `defineResource("${name}"): perPageOptions must be strictly ascending integers from 1 to 100.`
+      )
+    }
+  }
+
+  if (defaultPerPage === undefined) {
+    return { perPageOptions: options.slice(), defaultPerPage: options[0] }
+  }
+  if (!options.includes(defaultPerPage)) {
+    throw new Error(
+      `defineResource("${name}"): defaultPerPage ${String(defaultPerPage)} is not in perPageOptions.`
+    )
+  }
+  return { perPageOptions: options.slice(), defaultPerPage }
 }
 
 function assertEmptyStateCopy(
@@ -182,6 +252,7 @@ export function defineResource<T, S extends DataSource<T>>(
     columnName: config.source.columnName?.bind(config.source),
     assertGroup: config.source.assertGroup?.bind(config.source),
   })
+  const perPage = assertPerPage(config.name, config.perPageOptions, config.defaultPerPage)
 
   return {
     kind: 'resource',
@@ -199,6 +270,7 @@ export function defineResource<T, S extends DataSource<T>>(
     nav: config.nav,
     authorize: config.authorize,
     idKey: config.idKey ?? 'id',
+    ...perPage,
     registrationIndex: 0,
   }
 }

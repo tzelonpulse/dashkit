@@ -152,7 +152,34 @@ ApiSource sends the group key as its one `sort` / `dir` and drops the user's sor
 
 - Header click toggles `?sort=title&dir=asc|desc`. Only keys declared `.sortable()` are accepted (query params are user input). On a Lucid index, that sort orders rows inside the active group. On ApiSource, a group replaces it and the headers are plain text until the group is cleared.
 - The search box (debounced, 300ms) sets `?q=…` → `source.list({ search })`. Which columns search covers is **source** config (e.g. `LucidSource`'s `searchable: ['title', 'body']`).
-- `?page=` and `?perPage=` (max 100, default 15) paginate. `total` always comes from the source across the whole dataset — real pagination even for API-backed resources.
+- `?page=` and `?perPage=` paginate. `total` always comes from the source across the whole dataset — real pagination even for API-backed resources.
+
+### Page size
+
+`perPageOptions` and `defaultPerPage` sit on the resource, next to `emptyState`. They are not inside `table`, which stays a column list.
+
+```ts
+defineResource({
+  perPageOptions: [10, 25, 50, 100],
+  defaultPerPage: 25,
+})
+```
+
+`defineResource` throws, and the message names the resource, when `perPageOptions` is empty, a value is not an integer from 1 to 100, the list is not strictly ascending (a duplicate fails that check), or `defaultPerPage` is not in the list. A `defaultPerPage` with no options is allowed when it is an integer from 1 to 100. That only changes the server fallback. It is not echoed. When options are set and `defaultPerPage` is omitted, the default is the first option.
+
+There is no "all" choice. The cap stays 100.
+
+`buildTable` is the only reader of the raw value. A string must be digits (`/^\d+$/`). An integer number is also accepted, so a direct caller can pass `perPage: 10`. Arrays, `''`, `-5`, `2.5`, and `1e3` are invalid.
+
+When options are declared, a value that is not in the list falls back to the default. It is not snapped to a nearby option. When no options are declared, a valid integer is clamped with `Math.min(100, n)`. `0` and any invalid value fall back to `defaultPerPage` if one was set, otherwise 15. Negatives and floats used to reach the data source. They now fall back.
+
+`pagination.options` and `pagination.defaultPerPage` are sent only when options are declared. `pagination.perPage` is the size that was applied. An unconfigured table omits both extra keys, so its payload stays the same.
+
+The footer shows a "Per page" select, with accessible name "Rows per page", when `options` has at least two entries, the table is not in its empty state, and `total` is greater than the smallest option. Filament shows that select by default. Dashkit is opt-in, so a resource that sets nothing keeps today's table and the default of 15. Picking a size goes to page 1 through the same Inertia visit as sort and search (`preserveState: true`, `preserveScroll: true`, and `only: ['table']`). When the size equals the default, `perPage` is left off the URL. Sort, search, filter, and paging keep a non-default size in the query string. The URL is the only storage.
+
+Relation tables use the **child** resource's options. Their query keys are `rel[page]` and `rel[perPage]`, which do not collide with the owner page's `page` and `perPage`. A size that was valid on one tab and is missing from the next child's options falls back to that child's default.
+
+Changing the size does not keep the first visible row, and it does not change column summaries. Those cover the filtered query, not the page. Select all still selects the current page.
 
 Search, filters, sort, grouping, and pagination on the index are one `router.get` of the index URL. Inertia 3 (`@inertiajs/react` 3.6) remounts the page on a GET unless `preserveState` is set, and that remount is what drops the search caret. The visit sets `preserveState: true`, `preserveScroll: true`, and `only: ['table']`. The partial reload refreshes the table and leaves `nav` as it was. Each query is its own history entry, so back, forward, and reload read the URL. The debounce stays 300ms. Embedded relation tables call `router.reload`, which sets `preserveState` and `preserveScroll` itself, and reload only the `relations` prop. Clear filters drops `q` and clears the input in the same click, because the preserved component would otherwise keep the old text. Reset filters still leaves `q`.
 
