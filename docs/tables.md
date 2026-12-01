@@ -169,7 +169,7 @@ defineResource({
 
 There is no "all" choice. The cap stays 100.
 
-`buildTable` is the only reader of the raw value. `BuildTableOptions.perPage` and `RelationQuery.perPage` stay numbers. Handlers pass the query string as `rawPerPage`, and that key wins when it is present. A direct caller passes `perPage: 10`. A string must be digits (`/^\d+$/`). An integer number is also accepted. Arrays, `''`, `-5`, `2.5`, and `1e3` are invalid.
+`buildTable` is the only reader of the raw value. `BuildTableOptions.perPage` and `RelationQuery.perPage` stay numbers. Handlers pass the query string as `rawPerPage`, and that key wins when it is present. A direct caller passes `perPage: 10`. A string must be digits (`/^\d+$/`). Leading zeros are accepted (`010` is 10). A space (` 10`) is rejected. An integer number is also accepted. Arrays, `''`, `-5`, `2.5`, and `1e3` are invalid.
 
 When options are declared, a value that is not in the list falls back to the default. It is not snapped to a nearby option. When no options are declared, a valid integer is clamped with `Math.min(100, n)`. `0` and any invalid value fall back to `defaultPerPage` if one was set, otherwise 15. Negatives and floats used to reach the data source. They now fall back.
 
@@ -177,7 +177,7 @@ When options are declared, a value that is not in the list falls back to the def
 
 The footer shows a "Per page" select, with accessible name "Rows per page", when `options` has at least two entries, the table is not in its empty state, and `total` is greater than the smallest option. Filament shows that select by default. Dashkit is opt-in, so a resource that sets nothing keeps today's table and the default of 15. Picking a size goes to page 1 through the same Inertia visit as sort and search (`preserveState: true`, `preserveScroll: true`, and `only: ['table']`). When the size equals the default, `perPage` is left off the URL. Sort, search, filter, and paging keep a non-default size in the query string. The URL is the only storage.
 
-Relation tables use the **child** resource's options. Their query keys are `rel[page]` and `rel[perPage]`, which do not collide with the owner page's `page` and `perPage`. A size that was valid on one tab and is missing from the next child's options falls back to that child's default.
+Relation tables use the child resource's own `perPageOptions` and `defaultPerPage`, not a setting on the relation definition. A per-relation override is a later follow-up. Their query keys are `rel[page]` and `rel[perPage]`, which do not collide with the owner page's `page` and `perPage`. A size that was valid on one tab and is missing from the next child's options falls back to that child's default.
 
 Changing the size does not keep the first visible row, and it does not change column summaries. Those cover the filtered query, not the page. Select all still selects the current page.
 
