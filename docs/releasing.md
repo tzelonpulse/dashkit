@@ -34,13 +34,14 @@ The checked-in version in git stays until the version PR below bumps it.
 `.github/workflows/release.yml` runs on every push to `master`. Both jobs run. Neither one publishes to a registry.
 
 - If `.changeset/` still has a change, the `release` job opens or updates a pull request titled `chore: version packages`. That PR bumps `packages/dashkit/package.json`, rewrites `packages/dashkit/CHANGELOG.md`, and deletes the consumed changeset files. It does not move `release/dist`. `changesets/action` is invoked with a version script and no publish script, so it never sets `published` and never runs `changeset publish`.
-- The `release-branch` job runs on that same push, not after a registry publish. It reads `version` from `packages/dashkit/package.json` and runs `scripts/build-release-tree.mjs --check-only`.
-  - The tag `v<version>` already records this source SHA and `release/dist` contains that commit. The check logs a no-op, writes `skip=true`, and exits 0. The build and the push do not run. The tag does not move.
-  - Otherwise the job packs `packages/dashkit` with `pnpm pack`, rewrites the manifest (see below), commits the tree to `release/dist`, and creates the annotated install tag `vX.Y.Z`. The branch and the tag are one `git push --atomic`.
+- The `release-branch` job runs on that same push. `scripts/build-release-tree.mjs --check-only` decides, in this order:
+  - Any `.changeset/*.md` file other than `README.md` is still present. The check logs `pending changesets`, writes `skip=true`, and exits 0. Nothing is packed or pushed. This is why the merge of a PR that still has changesets does not cut a tag. `config.json` and `README.md` do not count. This is not a version check.
+  - No pending changesets, and the tag `v<version>` already records this source SHA and `release/dist` contains that commit. The check logs a no-op, writes `skip=true`, and exits 0. The tag does not move.
+  - No pending changesets, and the tag is absent. The check writes `skip=false`. The build packs the tree. The push creates `release/dist` and the annotated tag `vX.Y.Z` in one `git push --atomic`.
 
-`pnpm pack` runs `prepack`. Installing the git tag does not: the release manifest has no `scripts`. `src/` is not in the tree.
+`pnpm pack` runs `prepack`. Installing the git tag does not: the release manifest has no `scripts`. `src/` is not in the tree. `CHANGELOG.md` is in the tree.
 
-A push whose `package.json` version has no tag yet cuts that version. The version PR is what moves `0.1.0` to `0.2.0`. Do not bump the version by hand, and do not create `release/dist` or `vX.Y.Z` outside this workflow.
+The version PR is what moves `0.1.0` to `0.2.0`. The push of that merge is the first push with no pending changesets, so that is the push that cuts `v0.2.0`. Do not bump the version by hand, and do not create `release/dist` or `vX.Y.Z` outside this workflow.
 
 ## The release branch
 
@@ -48,7 +49,7 @@ A push whose `package.json` version has no tag yet cuts that version. The versio
 
 The tree is the `pnpm pack` tarball extracted at the repo root, then the manifest is rewritten:
 
-- `name` stays `@tzelonpulse/dashkit`. `version`, `exports`, `dependencies`, and `peerDependencies` stay. `license` stays `Apache-2.0`, and `LICENSE` is in the tree.
+- `name` stays `@tzelonpulse/dashkit`. `version`, `exports`, `dependencies`, and `peerDependencies` stay. `license` stays `Apache-2.0`. `LICENSE` and `CHANGELOG.md` are in the tree (`files` lists `CHANGELOG.md`).
 - `scripts` and `devDependencies` are deleted. Yarn Berry runs `prepack` on a git dependency, and the source manifest's `prepack` is `pnpm run build`.
 - `repository.directory` is deleted. The `source` condition is removed from `imports["#shared/*"]`, because `src/` is not shipped.
 - There is no `workspace:` dependency. `pnpm pack` has already rewritten those.
@@ -64,8 +65,9 @@ Tags are created once and never moved.
 
 The release job is three steps. The check step has the token and runs only `git ls-remote` and the ancestor check. The build step has no token and runs `pnpm pack`. The push step has the token and pushes with `--from-dir`. It does not pack.
 
-Before `pnpm pack`, the check reads `version` from `packages/dashkit/package.json` at the source SHA and runs `git ls-remote` for `refs/tags/v<version>` and `refs/heads/release/dist`.
+Before `pnpm pack`, the check looks for pending `.changeset/*.md` files (anything other than `README.md`). If any exist it writes `skip=true` and stops. Otherwise it reads `version` from `packages/dashkit/package.json` at the source SHA and runs `git ls-remote` for `refs/tags/v<version>` and `refs/heads/release/dist`.
 
+- Pending changesets. The check writes `skip=true`. Nothing is built or pushed.
 - The tag is absent. The check writes `skip=false`. The build packs the tree. The push compares that git tree to the remote tag, then pushes `release/dist` and `v<version>` together.
 - The tag commit message records this source SHA (`release: v<version> (from <sha>)`), and `release/dist` contains that commit (`git merge-base --is-ancestor`). The check logs a no-op, writes `skip=true`, and exits 0. The build and the push do not run.
 - The tag commit message records this source SHA, but `release/dist` is missing or does not contain that commit. The check fails. The message names the tag's commit. The repair is to create or fast-forward `release/dist` to that commit. Nothing is built or pushed.

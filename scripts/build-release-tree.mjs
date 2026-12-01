@@ -426,8 +426,29 @@ function writeSkip(stop) {
   appendFileSync(path, `skip=${stop ? 'true' : 'false'}\n`)
 }
 
+// A pending changeset is any `.changeset/*.md` other than README.md.
+// config.json and README.md do not count. This is not a version check.
+function pendingChangesetNames(repoDir) {
+  const dir = join(repoDir, '.changeset')
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('.md') && name !== 'README.md')
+    .sort()
+}
+
+function releaseBlockedByChangesets(repoDir) {
+  const pending = pendingChangesetNames(repoDir)
+  if (pending.length === 0) return false
+  console.log(`pending changesets (${pending.join(', ')}); not releasing`)
+  return true
+}
+
 function runCheckOnly(args, buildRepo) {
   if (!args.remote) throw new Error('--check-only requires --remote')
+  if (releaseBlockedByChangesets(buildRepo)) {
+    writeSkip(true)
+    return
+  }
   writeSkip(stopForExistingTag(args, buildRepo))
 }
 
@@ -509,6 +530,10 @@ function main() {
   requireRemote(args)
   if (args['check-only']) {
     runCheckOnly(args, buildRepo)
+    return
+  }
+  if (releaseBlockedByChangesets(buildRepo)) {
+    writeSkip(true)
     return
   }
   if (stopForExistingTag(args, buildRepo)) return

@@ -118,6 +118,8 @@ jobs:
           fi
           pnpm install --frozen-lockfile
 
+      # Pending .changeset/*.md (other than README.md) sets skip=true.
+      # An existing tag for this version is also skip=true. Tags never move.
       - name: Check for an existing release tag
         id: check
         env:

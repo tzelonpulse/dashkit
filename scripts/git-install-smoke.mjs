@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -419,6 +420,7 @@ function assertFirstRelease(repo, treeDir, sha) {
   if (first.length !== 1) throw new Error(`first release has parents ${first.join(' ')}`)
   const names = git(repo, ['ls-tree', '-r', '--name-only', tag]).split('\n')
   if (names.some(shippedSource)) throw new Error('release tree contains src/ or .github/')
+  if (!names.includes('CHANGELOG.md')) throw new Error('release tree is missing CHANGELOG.md')
   note(`tag ${tag} matches version ${tagged.version}; orphan commit; ${message}`)
   return { tag, first, firstOid: git(repo, ['rev-parse', tag]) }
 }
@@ -782,17 +784,121 @@ function assertCheckOnlyContinues(dir, source, sha) {
   note('an absent tag sets skip=false and pushes nothing')
 }
 
+function writeChangeset(dir, files) {
+  const changeset = join(dir, '.changeset')
+  mkdirSync(changeset, { recursive: true })
+  for (const [name, body] of Object.entries(files)) {
+    writeFileSync(join(changeset, name), body)
+  }
+}
+
+function freshSource(dir) {
+  const source = join(dir, 'source')
+  mkdirSync(source, { recursive: true })
+  return { source, ...sourceFixture(source, '9.9.9') }
+}
+
+function assertPendingChangesetsSkip(dir) {
+  const { source, sha } = freshSource(dir)
+  writeChangeset(source, {
+    'README.md': '# changesets\n',
+    'config.json': '{}\n',
+    'note.md': '---\n"@tzelonpulse/dashkit": minor\n---\n\nPending.\n',
+  })
+  const bare = join(dir, 'bare.git')
+  const tree = join(dir, 'tree')
+  spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
+  releaseManifest(tree, '9.9.9')
+  const checked = runCheck(dir, source, bare, sha)
+  if (!checked.output.includes('pending changesets')) throw new Error(checked.output)
+  if (!checked.output.includes('note.md')) throw new Error(checked.output)
+  if (checked.output.includes('pnpm')) throw new Error(checked.output)
+  if (!checked.skip.includes('skip=true')) throw new Error(checked.skip || checked.output)
+  const pushed = runNode([
+    script,
+    '--repo',
+    source,
+    '--from-dir',
+    tree,
+    '--remote',
+    bare,
+    '--source-sha',
+    sha,
+  ])
+  if (!pushed.includes('pending changesets')) throw new Error(pushed)
+  if (pushed.includes('pushed')) throw new Error(pushed)
+  if (remoteRefs(bare).includes('refs/')) throw new Error(remoteRefs(bare))
+  note('pending changesets set skip=true and push nothing')
+}
+
+function assertMissingTagPublishes(dir) {
+  const { source, sha } = freshSource(dir)
+  writeChangeset(source, {
+    'README.md': '# changesets\n',
+    'config.json': '{}\n',
+  })
+  const bare = join(dir, 'bare.git')
+  const tree = join(dir, 'tree')
+  spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
+  releaseManifest(tree, '9.9.9')
+  const checked = runCheck(dir, source, bare, sha)
+  if (checked.output.includes('pending changesets')) throw new Error(checked.output)
+  if (!checked.skip.includes('skip=false')) throw new Error(checked.skip || checked.output)
+  runNode(
+    [script, '--repo', source, '--from-dir', tree, '--remote', bare, '--source-sha', sha],
+    { inherit: true }
+  )
+  const branch = git(bare, ['rev-parse', `refs/heads/${RELEASE_BRANCH}`])
+  if (git(bare, ['rev-parse', 'v9.9.9^{commit}']) !== branch) {
+    throw new Error('tag and release branch diverged')
+  }
+  const message = git(bare, ['log', '-1', '--format=%s', branch])
+  if (message !== `release: v9.9.9 (from ${sha})`) throw new Error(message)
+  note('no pending changesets and a missing tag pushes release/dist and the tag together')
+}
+
+function assertExistingTagSkipsWhenNoChangesets(dir) {
+  const { source, sha } = freshSource(dir)
+  writeChangeset(source, { 'README.md': '# changesets\n', 'config.json': '{}\n' })
+  const bare = join(dir, 'bare.git')
+  spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
+  const commit = seedRelease(bare, sha, '9.9.9')
+  const checked = runCheck(dir, source, bare, sha)
+  if (!checked.output.includes('nothing to do')) throw new Error(checked.output)
+  if (checked.output.includes('pending changesets')) throw new Error(checked.output)
+  if (checked.output.includes('pnpm')) throw new Error(checked.output)
+  if (!checked.skip.includes('skip=true')) throw new Error(checked.skip || checked.output)
+  assertNoRemoteChange(bare, commit, commit)
+  note('no pending changesets and an existing tag is a no-op')
+}
+
 function assertReleasePushProtocol(scratch) {
   const dir = join(scratch, 'protocol')
   const source = join(dir, 'source')
   mkdirSync(source, { recursive: true })
   const commits = sourceFixture(source, '9.9.9')
+  assertPendingChangesetsSkip(join(dir, 'pending'))
+  assertMissingTagPublishes(join(dir, 'publish'))
+  assertExistingTagSkipsWhenNoChangesets(join(dir, 'tagged'))
   assertCheckOnlyContinues(join(dir, 'continue'), source, commits.sha)
   assertRejectedPushLeavesNothing(join(dir, 'reject'), source, commits.sha)
   assertSameTreeNoop(join(dir, 'noop'), source, commits.sha)
   assertMissingBranchRepair(join(dir, 'missing'), source, commits.sha)
   assertBehindBranchDoesNotPush(join(dir, 'behind'), source, commits.sha)
   assertDifferentSourceFailsEarly(join(dir, 'different'), source, commits.sha, commits.other)
+}
+
+function hidePendingChangesets(fn) {
+  const dir = join(root, '.changeset')
+  const hold = mkdtempSync(join(dir, '.hold-'))
+  const names = readdirSync(dir).filter((name) => name.endsWith('.md') && name !== 'README.md')
+  for (const name of names) renameSync(join(dir, name), join(hold, name))
+  try {
+    return fn()
+  } finally {
+    for (const name of names) renameSync(join(hold, name), join(dir, name))
+    rmSync(hold, { recursive: true, force: true })
+  }
 }
 
 function runSmoke(scratch) {
@@ -804,12 +910,16 @@ function runSmoke(scratch) {
   refuseGitHubPush(sha)
   assertReleasePushProtocol(scratch)
   spawnSync('git', ['init', '--bare', '-q', bare], { stdio: 'inherit' })
-  runNode([...releaseArgs, '--out', tree], { inherit: true })
-  const published = assertFirstRelease(bare, tree, sha)
-  assertSameTree(bare, published.tag, published.firstOid, releaseArgs)
-  assertDifferentTree(bare, scratch, tree, sha, published.tag, published.firstOid)
-  assertChildRelease(bare, scratch, tree, sha, published.tag, published.first, published.firstOid)
-  tagSmokeAlias(bare, published.first[0])
+  // The real checkout still has changesets. Hide them so this pack is the
+  // post-version-PR case: no pending markdown, so the tree is built and pushed.
+  hidePendingChangesets(() => {
+    runNode([...releaseArgs, '--out', tree], { inherit: true })
+    const published = assertFirstRelease(bare, tree, sha)
+    assertSameTree(bare, published.tag, published.firstOid, releaseArgs)
+    assertDifferentTree(bare, scratch, tree, sha, published.tag, published.firstOid)
+    assertChildRelease(bare, scratch, tree, sha, published.tag, published.first, published.firstOid)
+    tagSmokeAlias(bare, published.first[0])
+  })
   // A bare repo's HEAD starts on an unborn master. npm reads refs.HEAD.sha and crashes when it does not resolve.
   pointHeadAtRelease(bare)
   assertPublicInstallForm()
