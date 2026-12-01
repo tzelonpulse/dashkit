@@ -2,7 +2,7 @@
 
 ## Run
 
-Node.js 24 and pnpm 10. `pnpm install --frozen-lockfile` runs the workspace `prepare` script, which compiles `packages/dashkit` with `tsc` (server `dist/` and client `dist/client`). The published package does not build on install: `prepack` builds it before `pnpm pack` or publish. Browser tests need Chromium. The admin app validates `APP_KEY`, so copy `.env.example` and generate a key before `node ace test`. Nothing needs `node ace serve`.
+Node.js 24 and pnpm 10. `pnpm install --frozen-lockfile` runs the workspace `prepare` script, which compiles `packages/dashkit` with TypeScript 7 `tsc` (server `dist/` and client `dist/client`). The published package does not build on install: `prepack` builds it before `pnpm pack` or publish. Browser tests need Chromium. The admin app validates `APP_KEY`, so copy `.env.example` and generate a key before `node ace test`. Nothing needs `node ace serve`.
 
 ```bash
 pnpm install --frozen-lockfile

@@ -402,7 +402,7 @@ Static segments (`/uploads`, `/files`, `/create`, `/rel`, `/filter-rel`, `/actio
 | `ui/` | vendored shadcn primitives (dashkit-owned; consumers never run shadcn) |
 | `theme.css` | shadcn design tokens in `@layer base` — the consumer's theming surface. See [Theming](theming.md) |
 
-`tsc` emits `dist/client` (JavaScript and `.d.ts`) and the build copies `theme.css` to `dist/theme.css`. Tailwind scans `node_modules/@tzelonpulse/dashkit/dist/client` via `@source`. There is no CSS build and no bundler. Vite still dedupes React.
+TypeScript 7 `tsc` emits `dist/client` (JavaScript and `.d.ts`) and the build copies `theme.css` to `dist/theme.css`. Tailwind scans `node_modules/@tzelonpulse/dashkit/dist/client` via `@source`. There is no CSS build and no bundler. Vite still dedupes React.
 
 ### Client state
 
