@@ -13,13 +13,13 @@ function run(command, args, cwd) {
 }
 
 try {
-  run('pnpm', ['--filter', '@shiftsec/dashkit', 'publint'], root)
-  run('pnpm', ['--filter', '@shiftsec/dashkit', 'attw'], root)
+  run('pnpm', ['--filter', '@tzelonpulse/dashkit', 'publint'], root)
+  run('pnpm', ['--filter', '@tzelonpulse/dashkit', 'attw'], root)
 
   const packDir = join(scratch, 'pack')
   run(
     'pnpm',
-    ['--filter', '@shiftsec/dashkit', 'pack', '--pack-destination', packDir],
+    ['--filter', '@tzelonpulse/dashkit', 'pack', '--pack-destination', packDir],
     root
   )
   const tarball = readdirSync(packDir).find((name) => name.endsWith('.tgz'))
@@ -39,7 +39,7 @@ try {
   ]
   run('pnpm', ['add', join(packDir, tarball), ...peers], app)
 
-  const installed = join(app, 'node_modules', '@shiftsec', 'dashkit')
+  const installed = join(app, 'node_modules', '@tzelonpulse', 'dashkit')
   if (existsSync(join(installed, 'src'))) {
     throw new Error('the tarball shipped src/')
   }
@@ -76,16 +76,33 @@ console.log(registry)
 
   writeFileSync(
     join(app, 'load.mjs'),
-    `const server = await import('@shiftsec/dashkit')
-const client = await import('@shiftsec/dashkit/client')
-const ui = await import('@shiftsec/dashkit/client/ui')
-await import('@shiftsec/dashkit/types')
+    `const server = await import('@tzelonpulse/dashkit')
+const client = await import('@tzelonpulse/dashkit/client')
+const ui = await import('@tzelonpulse/dashkit/client/ui')
+const testing = await import('@tzelonpulse/dashkit/testing')
+const provider = await import('@tzelonpulse/dashkit/provider')
+const services = import.meta.resolve('@tzelonpulse/dashkit/services/main')
+await import('@tzelonpulse/dashkit/types')
+const commands = await import('@tzelonpulse/dashkit/commands')
+const { readFileSync } = await import('node:fs')
+const themeUrl = import.meta.resolve('@tzelonpulse/dashkit/theme.css')
+const themeCss = readFileSync(new URL(themeUrl), 'utf8')
 
 if (typeof server.defineResource !== 'function') throw new Error('server entry did not load')
 if (typeof client.registerDashkit !== 'function') throw new Error('client entry did not load')
 if (typeof client.dashkitPages !== 'object') throw new Error('client pages did not load')
 if (typeof ui.Badge !== 'function' || typeof ui.Tooltip !== 'function') {
   throw new Error('client/ui entry did not load')
+}
+if (typeof testing.assertActionFlash !== 'function') throw new Error('testing entry did not load')
+if (typeof provider.default !== 'function') throw new Error('provider entry did not load')
+if (!services.includes('services/main')) throw new Error('services/main did not resolve: ' + services)
+const meta = await commands.getMetaData()
+if (!meta.some((command) => command.commandName === 'make:dashkit:resource')) {
+  throw new Error('commands metadata missing make:dashkit:resource')
+}
+if (!themeCss.includes('@layer base') || !themeCss.includes('--sidebar-foreground')) {
+  throw new Error('theme.css is missing @layer base or --sidebar-foreground')
 }
 console.log('tarball entries loaded')
 `
@@ -96,7 +113,13 @@ console.log('tarball entries loaded')
   run('pnpm', ['exec', 'tsc', '--noEmit', '-p', 'tsconfig.json'], app)
 
   const packed = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))
-  if (packed.name !== '@shiftsec/dashkit') throw new Error('packed name ' + packed.name)
+  if (packed.name !== '@tzelonpulse/dashkit') throw new Error('packed name ' + packed.name)
+  if (packed.license !== 'Apache-2.0') throw new Error('packed license ' + packed.license)
+  if (packed.publishConfig) throw new Error('packed package still has publishConfig')
+  const license = readFileSync(join(installed, 'LICENSE'), 'utf8')
+  if (!license.includes('Copyright 2026 Tzelon Machluf')) throw new Error('tarball LICENSE copyright')
+  const notice = readFileSync(join(installed, 'NOTICE'), 'utf8')
+  if (!notice.includes('Copyright (c) 2023 shadcn')) throw new Error('tarball NOTICE is missing the shadcn/ui MIT notice')
   console.log('tarball smoke ok', packed.name + '@' + packed.version)
 } finally {
   rmSync(scratch, { recursive: true, force: true })

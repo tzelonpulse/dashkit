@@ -1,4 +1,4 @@
-import { actions, type ActionContext } from '@shiftsec/dashkit'
+import { actions, type ActionContext } from '@tzelonpulse/dashkit'
 import type { AssertExact, IsAny } from './access_types.ts'
 
 /**

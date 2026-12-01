@@ -5,7 +5,7 @@ import string from '@adonisjs/core/helpers/string'
 import { fileExists, writeNewFile } from './write_stub.ts'
 
 function pageStub(slug: string, title: string, component: string): string {
-  return `import { definePage } from '@shiftsec/dashkit'
+  return `import { definePage } from '@tzelonpulse/dashkit'
 
 export default definePage({
   slug: '${slug}',
@@ -20,7 +20,7 @@ export default definePage({
 }
 
 function viewStub(entity: string, title: string): string {
-  return `import { PanelPage, type PageProps } from '@shiftsec/dashkit/client'
+  return `import { PanelPage, type PageProps } from '@tzelonpulse/dashkit/client'
 
 export default function ${entity}({ page, nav }: PageProps) {
   return (

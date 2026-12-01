@@ -8,7 +8,7 @@ Chart widgets, table widgets, dashboard filters, and polling are not in this sli
 
 ```ts
 import Post from '#models/post'
-import { stat } from '@shiftsec/dashkit'
+import { stat } from '@tzelonpulse/dashkit'
 
 export const draftPostsWidget = stat('Drafts', async () => {
   // Lucid's query builder count() returns rows, not a number.
@@ -24,7 +24,7 @@ export const draftPostsWidget = stat('Drafts', async () => {
 `Number(row.$extras.total)` is the way to get a number when you need one. `LucidSource.count()` already returns a number. The same closure shape works for an `ApiSource`: call `list()` and return `page.total` (ApiSource has no `count()`).
 
 ```ts
-import { ApiSource, stat } from '@shiftsec/dashkit'
+import { ApiSource, stat } from '@tzelonpulse/dashkit'
 
 stat('Products', async () => {
   const source = new ApiSource(process.env.API_EXAMPLE_URL!)

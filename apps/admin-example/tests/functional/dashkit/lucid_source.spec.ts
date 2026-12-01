@@ -1,6 +1,6 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
-import { LucidSource } from '@shiftsec/dashkit'
+import { LucidSource } from '@tzelonpulse/dashkit'
 import Post from '#models/post'
 
 function makeSource() {

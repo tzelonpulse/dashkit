@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Full commit SHA to build. Backfill v0.1.0 uses 597e1a8ae1a3bd00987ba0fc94f84bd0afea2f78.
+        description: Full commit SHA already on master. The release-branch job builds that commit.
         required: true
         type: string
 
@@ -22,9 +22,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      packages: write
-    outputs:
-      published: ${{ steps.changesets.outputs.published }}
     steps:
       - if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master'
         run: echo "workflow_dispatch is only allowed from refs/heads/master" >&2; exit 1
@@ -32,7 +29,7 @@ jobs:
       - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
         env:
           REF: ${{ inputs.ref }}
-        run: echo "workflow_dispatch does not publish to GitHub Packages. The release-branch job builds $REF."
+        run: echo "workflow_dispatch does not open a version PR. The release-branch job builds $REF."
 
       - if: github.event_name == 'push'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -49,29 +46,25 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          registry-url: https://npm.pkg.github.com
-          scope: '@shiftsec'
 
       - if: github.event_name == 'push'
         run: pnpm install --frozen-lockfile
 
       - if: github.event_name == 'push'
-        name: Create version PR or publish
+        name: Create version PR
         id: changesets
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           version-script: pnpm changeset version
-          publish-script: pnpm changeset publish
           pr-title: 'chore: version packages'
           commit-message: 'chore: version packages'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   release-branch:
     name: release branch
     needs: release
-    if: needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -126,6 +119,8 @@ jobs:
           fi
           pnpm install --frozen-lockfile
 
+      # Pending .changeset/*.md (other than README.md) sets skip=true.
+      # An existing tag for this version is also skip=true. Tags never move.
       - name: Check for an existing release tag
         id: check
         env:

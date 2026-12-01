@@ -15,7 +15,7 @@ import PostResource from '#admin/resources/post_resource'
 import ProductResource from '#admin/resources/product_resource'
 import TagResource from '#admin/resources/tag_resource'
 import VendorResource from '#admin/resources/vendor_resource'
-import dashkit from '@shiftsec/dashkit/services/main'
+import dashkit from '@tzelonpulse/dashkit/services/main'
 
 dashkit.register([
   PostResource,

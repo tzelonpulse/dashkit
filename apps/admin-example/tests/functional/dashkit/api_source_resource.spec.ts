@@ -2,8 +2,8 @@ import { createServer, type Server } from 'node:http'
 import { test } from '@japa/runner'
 import vine from '@vinejs/vine'
 import testUtils from '@adonisjs/core/services/test_utils'
-import { ApiSource, column, defineResource, field, section } from '@shiftsec/dashkit'
-import dashkit from '@shiftsec/dashkit/services/main'
+import { ApiSource, column, defineResource, field, section } from '@tzelonpulse/dashkit'
+import dashkit from '@tzelonpulse/dashkit/services/main'
 import User from '#models/user'
 
 interface ProductRow {

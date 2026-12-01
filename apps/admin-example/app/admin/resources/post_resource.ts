@@ -23,7 +23,7 @@ import {
   repeater,
   tab,
   tabs,
-} from '@shiftsec/dashkit'
+} from '@tzelonpulse/dashkit'
 
 const statusOptions = [
   { value: 'draft', label: 'Draft' },

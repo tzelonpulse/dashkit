@@ -2,6 +2,7 @@
   "name": "dashkit-monorepo",
   "version": "0.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=24.0.0"
@@ -13,20 +14,14 @@
       "esbuild"
     ],
     "overrides": {
-      "eslint-plugin-react>eslint": "$eslint",
       "@poppinss/utils": "7.1.2"
-    },
-    "peerDependencyRules": {
-      "allowedVersions": {
-        "eslint-plugin-react>eslint": "10"
-      }
     }
   },
   "scripts": {
-    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true; pnpm --filter @shiftsec/dashkit build",
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true; pnpm --filter @tzelonpulse/dashkit build",
     "dev": "pnpm --filter admin-example dev",
-    "build": "pnpm --filter @shiftsec/dashkit build && pnpm --filter admin-example build",
-    "test": "pnpm --filter @shiftsec/dashkit test && pnpm --filter api-example test && pnpm --filter admin-example test",
+    "build": "pnpm --filter @tzelonpulse/dashkit build && pnpm --filter admin-example build",
+    "test": "pnpm --filter @tzelonpulse/dashkit test && pnpm --filter api-example test && pnpm --filter admin-example test",
     "typecheck": "pnpm --recursive typecheck",
     "lint": "oxlint --type-aware --deny-warnings",
     "fallow": "fallow audit --base origin/master",
@@ -37,8 +32,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",
-    "eslint": "^10.4.0",
-    "fallow": "3.38.1",
+    "fallow": "3.39.0",
     "oxlint": "1.90.0",
     "oxlint-tsgolint": "7.0.2005"
   }

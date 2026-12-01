@@ -35,7 +35,7 @@ let anonymousRecords = 0
  * copies of the same row (a second `find()`); a record with no id is
  * keyed by object identity so unrelated rows never share a memo hit.
  */
-export function recordCacheKey(record: unknown, idKey: string): string {
+function recordCacheKey(record: unknown, idKey: string): string {
   if (record === undefined || record === null) return ''
   if (typeof record === 'object') {
     const id = (record as Record<string, unknown>)[idKey]

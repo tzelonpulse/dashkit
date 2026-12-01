@@ -16,7 +16,7 @@ import {
   type FilterValue,
   type LucidQuery,
   type QueryOf,
-} from '@shiftsec/dashkit'
+} from '@tzelonpulse/dashkit'
 
 /**
  * `any` is assignable both ways, so a plain annotation cannot see it.

@@ -1,8 +1,8 @@
 @import 'tailwindcss';
-@import '@shiftsec/dashkit/theme.css';
+@import '@tzelonpulse/dashkit/theme.css';
 @import './themes/warm.css';
 @import './themes/cool.css';
-@source '../../node_modules/@shiftsec/dashkit/dist/client';
+@source '../../node_modules/@tzelonpulse/dashkit/dist/client';
 
 /*
  * Starter (marketing + auth) styles.

@@ -50,24 +50,24 @@ Full guides live in [`docs/`](docs/README.md) — getting started, resources, fo
 
 ## Using dashkit in another project
 
-Nothing builds at install time. Commit the same git dependency everywhere, pinned to a tag (never `#release/dist`):
+Nothing builds at install time. The repo is public. Commit the same git dependency everywhere, pinned to a tag (never `#release/dist`):
 
 ```bash
-pnpm add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
+pnpm add git+https://github.com/tzelonpulse/dashkit.git#v0.2.0
 ```
 
 ```json
-"@shiftsec/dashkit": "git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0"
+"@tzelonpulse/dashkit": "git+https://github.com/tzelonpulse/dashkit.git#v0.2.0"
 ```
 
-`npm install` and `yarn add` take that same URL. HTTPS-only machines keep it and run `git config --global url."https://github.com/".insteadOf ssh://git@github.com/`. CI and Docker use a read-only deploy key. Stay on `0.x`: a minor bump may break. Upgrade by bumping the tag, then read the changelog. See [Getting started](docs/getting-started.md) and [Releasing](docs/releasing.md). GitHub Packages remains a second channel and still needs a token.
+`npm install` and `yarn add` take that same URL. No token. Stay on `0.x`: a minor bump may break. Upgrade by bumping the tag, then read the changelog. See [Getting started](docs/getting-started.md) and [Releasing](docs/releasing.md).
 
 ### Wiring it into an AdonisJS v7 + Inertia (React) app
 
 1. **Provider + commands** — `adonisrc.ts`:
    ```ts
-   providers: [/* … */, () => import('@shiftsec/dashkit/provider')],
-   commands: [/* … */, () => import('@shiftsec/dashkit/commands')],
+   providers: [/* … */, () => import('@tzelonpulse/dashkit/provider')],
+   commands: [/* … */, () => import('@tzelonpulse/dashkit/commands')],
    ```
 2. **Routes** — `start/routes.ts` (prefix, brand and middleware are yours):
    ```ts
@@ -75,15 +75,15 @@ pnpm add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
    ```
 3. **Register resources** — preload file `start/dashkit.ts` (add to `adonisrc.ts` preloads):
    ```ts
-   import dashkit from '@shiftsec/dashkit/services/main'
+   import dashkit from '@tzelonpulse/dashkit/services/main'
    import PostResource from '#admin/resources/post_resource'
    dashkit.register([PostResource])
    ```
 4. **CSS** — in your Tailwind v4 entry:
    ```css
    @import 'tailwindcss';
-   @import '@shiftsec/dashkit/theme.css';
-   @source '../../node_modules/@shiftsec/dashkit/dist/client';
+   @import '@tzelonpulse/dashkit/theme.css';
+   @source '../../node_modules/@tzelonpulse/dashkit/dist/client';
    ```
    Theming is CSS variables. Override them after the import, or run `node ace make:dashkit:theme ocean`. See [docs/theming.md](docs/theming.md).
    ⚠️ Don't ship global bare-element styles (`button { … }`, `input { … }`) — scope them;
@@ -91,7 +91,7 @@ pnpm add git+ssh://git@github.com/ShiftSec/dashkit.git#v0.1.0
 5. **Pages** — compose dashkit's page map into your Inertia resolver (`inertia/app.tsx` + `ssr.tsx`);
    a local page with the same name overrides dashkit's:
    ```tsx
-   import { dashkitPages } from '@shiftsec/dashkit/client'
+   import { dashkitPages } from '@tzelonpulse/dashkit/client'
 
    resolve: (name) =>
      resolvePageComponent<ResolvedComponent>(
@@ -124,7 +124,7 @@ See `docs/filament-gap-analysis.md` for the roadmap vs Filament.
 
 ```bash
 pnpm install
-pnpm --filter @shiftsec/dashkit test                # library unit tests (38)
+pnpm --filter @tzelonpulse/dashkit test                # library unit tests (38)
 cd apps/admin-example
 node ace tuyau:generate                   # registry; no .env required (build does this too)
 cp .env.example .env && node ace generate:key
@@ -136,3 +136,7 @@ cd apps/api-example && node ace serve     # API app on :3335, for the dev Produc
 Browser tests need Chromium: `pnpm --filter admin-example exec playwright install --with-deps chromium`. Full setup, including `API_EXAMPLE_URL`, is in [docs/testing.md](docs/testing.md).
 
 Login for the example app: `admin@example.com` / `password` (after `node ace migration:run && node ace db:seed`).
+
+## License
+
+[Apache License 2.0](LICENSE). Copyright 2026 Tzelon Machluf.

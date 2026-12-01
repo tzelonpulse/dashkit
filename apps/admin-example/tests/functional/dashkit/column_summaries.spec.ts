@@ -1,7 +1,7 @@
 import { test } from '@japa/runner'
 import db from '@adonisjs/lucid/services/db'
 import testUtils from '@adonisjs/core/services/test_utils'
-import { assertRowsInclude } from '@shiftsec/dashkit/testing'
+import { assertRowsInclude } from '@tzelonpulse/dashkit/testing'
 import Post from '#models/post'
 import User from '#models/user'
 

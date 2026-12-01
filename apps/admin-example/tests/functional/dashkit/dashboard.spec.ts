@@ -4,8 +4,8 @@ import { allowConsole } from '#tests/helpers/console_guard'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import ace from '@adonisjs/core/services/ace'
-import { stat, type DashboardSchema, type StatWidgetDef } from '@shiftsec/dashkit'
-import dashkit from '@shiftsec/dashkit/services/main'
+import { stat, type DashboardSchema, type StatWidgetDef } from '@tzelonpulse/dashkit'
+import dashkit from '@tzelonpulse/dashkit/services/main'
 import { demoWidgets } from '#admin/dashboard'
 import Post from '#models/post'
 import User from '#models/user'
@@ -188,6 +188,7 @@ test.group('make:dashkit:widget', () => {
     const created = await ace.exec('make:dashkit:widget', ['DraftPosts'])
     assert.notEqual(created.exitCode, 1)
     const source = await readFile(widgetPath, 'utf8')
+    assert.include(source, "from '@tzelonpulse/dashkit'")
     assert.include(source, 'export const draftPostsWidget = stat(')
     assert.include(source, "stat('Draft Posts'")
     assert.include(source, ".count('* as total')")

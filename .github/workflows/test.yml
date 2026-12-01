@@ -33,6 +33,8 @@ jobs:
       - run: pnpm lint
       - name: Reject leftover dashkit import specifiers
         run: node scripts/check-specifiers.mjs
+      # Every workspace, including apps/admin-example/tests/types.
+      - run: pnpm typecheck
       - uses: fallow-rs/fallow@a6956af63dd896d6106a7d28361585e0ff1c250b # v3.39.0
         with:
           command: audit
@@ -56,8 +58,8 @@ jobs:
           cache: pnpm
       # The workspace `prepare` script builds packages/dashkit (tsc) during install.
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @shiftsec/dashkit typecheck
-      - run: pnpm --filter @shiftsec/dashkit test
+      - run: pnpm --filter @tzelonpulse/dashkit typecheck
+      - run: pnpm --filter @tzelonpulse/dashkit test
       - name: api-example date range
         run: pnpm --filter api-example test
 

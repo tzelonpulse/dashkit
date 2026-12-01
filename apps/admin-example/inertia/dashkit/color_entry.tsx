@@ -1,4 +1,4 @@
-import type { CustomEntryProps } from '@shiftsec/dashkit/types'
+import type { CustomEntryProps } from '@tzelonpulse/dashkit/types'
 
 export function ColorEntry({ label, value }: CustomEntryProps<'color'>) {
   const swatch = typeof value === 'string' ? value : ''

@@ -3,7 +3,7 @@ import { useEffect, useReducer, useRef } from 'react'
 export const RELATION_EMPTY_TOKEN = '_none'
 
 /** Same cap as `RELATION_OPTIONS_LIMIT`. A full page means the list is capped. */
-export const RELATION_OPTIONS_CAP = 20
+const RELATION_OPTIONS_CAP = 20
 
 export interface ListedOption {
   value: unknown
@@ -31,7 +31,7 @@ type RelationOptionsAction =
   | { type: 'show-preloaded'; options: ListedOption[]; capped: boolean }
   | { type: 'result'; result: RelationOptionsResult }
 
-export function isAbortError(error: unknown): boolean {
+function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError'
 }
 

@@ -25,13 +25,13 @@ import {
 
 export type CellRow = Pick<TableRow, 'id' | 'abilities' | 'actions'>
 
-export type CellRendererProps<K extends ColumnKind> = {
+type CellRendererProps<K extends ColumnKind> = {
   column: Extract<TableColumn, { kind: K }>
   value: unknown
   row: CellRow
 }
 
-export type CellRenderer<K extends ColumnKind> = (props: CellRendererProps<K>) => ReactNode
+type CellRenderer<K extends ColumnKind> = (props: CellRendererProps<K>) => ReactNode
 
 function EmptyValue() {
   return <span className="text-muted-foreground">—</span>
@@ -186,7 +186,7 @@ const customCell: CellRenderer<'custom'> = ({ column, value, row }) => {
  * Lookup of cell renderers, one per `ColumnKind`. The custom member asks
  * the column registry. `ResourceTable` only indexes this map.
  */
-export const cellRenderers: { [K in ColumnKind]: CellRenderer<K> } = {
+const cellRenderers: { [K in ColumnKind]: CellRenderer<K> } = {
   text: textCell,
   badge: badgeCell,
   datetime: datetimeCell,

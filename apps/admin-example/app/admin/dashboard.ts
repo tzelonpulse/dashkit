@@ -1,5 +1,5 @@
 import Post from '#models/post'
-import { ApiSource, stat } from '@shiftsec/dashkit'
+import { ApiSource, stat } from '@tzelonpulse/dashkit'
 
 /**
  * Lucid's query `count()` returns rows. The number is `$extras.total`, and

@@ -7,9 +7,9 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
 import { AuthorizationResponse, BasePolicy } from '@adonisjs/bouncer'
 import vine from '@vinejs/vine'
-import { bouncerPolicy, defineResource, field, LucidSource, relation } from '@shiftsec/dashkit'
-import { assertActionFlash, assertActionRedirect } from '@shiftsec/dashkit/testing'
-import dashkit from '@shiftsec/dashkit/services/main'
+import { bouncerPolicy, defineResource, field, LucidSource, relation } from '@tzelonpulse/dashkit'
+import { assertActionFlash, assertActionRedirect } from '@tzelonpulse/dashkit/testing'
+import dashkit from '@tzelonpulse/dashkit/services/main'
 import Post from '#models/post'
 import Tag from '#models/tag'
 import User from '#models/user'
@@ -628,7 +628,7 @@ test.group('make:dashkit:relation-manager', () => {
       const contents = await readFile(path, 'utf8')
       assert.equal(
         contents,
-        `import { actions, relation } from '@shiftsec/dashkit'
+        `import { actions, relation } from '@tzelonpulse/dashkit'
 
 export default relation.belongsToMany('tags', {
   resource: 'tags',
@@ -656,7 +656,7 @@ export default relation.belongsToMany('tags', {
       ], { cwd: app.makePath('.') })
       assert.equal(
         await readFile(path, 'utf8'),
-        `import { relation } from '@shiftsec/dashkit'
+        `import { relation } from '@tzelonpulse/dashkit'
 
 export default relation.belongsToMany('labels', {
   resource: 'labels',

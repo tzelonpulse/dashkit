@@ -132,6 +132,7 @@ test.group('make:dashkit:theme output', () => {
 
   test('emits every token for light and dark inside @layer base', ({ assert }) => {
     const css = renderThemeCss('ocean')
+    assert.include(css, '@tzelonpulse/dashkit/theme.css')
     assert.include(css, '@layer base')
     assert.include(css, ":root[data-theme='ocean']")
     assert.include(css, ":root[data-theme='ocean'].dark")

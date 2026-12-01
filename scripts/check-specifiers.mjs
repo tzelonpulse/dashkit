@@ -22,5 +22,5 @@ try {
 }
 
 console.error(matches)
-console.error('Leftover dashkit import specifier. Use @shiftsec/dashkit.')
+console.error('Leftover dashkit import specifier. Use @tzelonpulse/dashkit.')
 process.exit(1)

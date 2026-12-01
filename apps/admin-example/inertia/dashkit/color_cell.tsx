@@ -1,4 +1,4 @@
-import type { CustomCellProps } from '@shiftsec/dashkit/types'
+import type { CustomCellProps } from '@tzelonpulse/dashkit/types'
 
 export function ColorCell({ value }: CustomCellProps<'color'>) {
   const swatch = typeof value === 'string' ? value : ''

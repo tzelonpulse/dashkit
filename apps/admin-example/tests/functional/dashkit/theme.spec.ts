@@ -62,6 +62,7 @@ test.group('make:dashkit:theme', () => {
     const created = await ace.exec('make:dashkit:theme', ['tide'])
     assert.notEqual(created.exitCode, 1)
     const first = await readFile(absolutePath, 'utf8')
+    assert.include(first, '@tzelonpulse/dashkit/theme.css')
     assert.include(first, ":root[data-theme='tide']")
     assert.include(first, ":root[data-theme='tide'].dark")
     assert.include(first, '@layer base')

@@ -1,4 +1,4 @@
-import type { AccessFn, AccessResult, AuthorizeHook, CanFn } from '@shiftsec/dashkit'
+import type { AccessFn, AccessResult, AuthorizeHook, CanFn } from '@tzelonpulse/dashkit'
 
 /**
  * `any` is assignable both ways, so a plain annotation cannot see it.

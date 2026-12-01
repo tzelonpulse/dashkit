@@ -6,7 +6,7 @@ import { writeNewFile } from './write_stub.ts'
 function stubFor(entity: string, modelFile: string, slug: string): string {
   return `import vine from '@vinejs/vine'
 import ${entity} from '#models/${modelFile}'
-import { LucidSource, column, defineResource, field, section } from '@shiftsec/dashkit'
+import { LucidSource, column, defineResource, field, section } from '@tzelonpulse/dashkit'
 
 export default defineResource({
   name: '${slug}',

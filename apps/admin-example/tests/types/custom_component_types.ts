@@ -1,4 +1,4 @@
-import { column, field } from '@shiftsec/dashkit'
+import { column, field } from '@tzelonpulse/dashkit'
 
 /**
  * Typecheck fixture. `pnpm --filter admin-example typecheck` compiles it.

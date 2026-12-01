@@ -10,12 +10,10 @@ export type {
   CheckboxNode,
   DateNode,
   DatetimeNode,
-  NumberNode,
   CustomFieldNode,
   FieldNode,
   FileNode,
   FormSchema,
-  HiddenNode,
   LayoutNode,
   OptionSpec,
   Operation,
@@ -44,7 +42,7 @@ export type {
   TableSchema,
 } from '../schema/table_types.js'
 export type { FilterValue } from '../data_source/types.js'
-export type { RelationSchema, RelationTab } from '../schema/relation_types.js'
+export type { RelationSchema } from '../schema/relation_types.js'
 export type { NavItem, NavSchema }
 export type { PageSchema }
 export type { DashboardSchema } from '../schema/widget_types.js'

@@ -1,9 +1,9 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const augment = `import type { CustomFieldProps } from '@shiftsec/dashkit/types'
+const augment = `import type { CustomFieldProps } from '@tzelonpulse/dashkit/types'
 
-declare module '@shiftsec/dashkit/types' {
+declare module '@tzelonpulse/dashkit/types' {
   interface CustomFields {
     color: { swatches: readonly string[] }
   }

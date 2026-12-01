@@ -2,7 +2,7 @@
  * Dashkit theme — shadcn design tokens for Tailwind v4.
  *
  *   @import 'tailwindcss';
- *   @import '@shiftsec/dashkit/theme.css';
+ *   @import '@tzelonpulse/dashkit/theme.css';
  *
  * Defaults live in @layer base, so a later override wins whether or not
  * the consumer uses a layer. See docs/theming.md.
