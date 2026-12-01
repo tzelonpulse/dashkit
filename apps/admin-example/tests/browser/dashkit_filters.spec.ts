@@ -104,7 +104,7 @@ test.group('Dashkit table filters (browser)', (group) => {
     await page.waitForURL(/draft/)
     await page.getByRole('cell', { name: 'Published one' }).waitFor({ state: 'detached' })
 
-    await page.getByRole('button', { name: /^Status:/ }).click()
+    // The visit keeps the menu open, so the next status is still on screen.
     await page.getByRole('checkbox', { name: 'Published' }).click()
     await page.waitForURL(/published/)
     await page.getByRole('cell', { name: 'Published one' }).waitFor()
