@@ -1,0 +1,388 @@
+import { createReadStream } from 'node:fs';
+import { normalize } from 'node:path';
+import { stat } from 'node:fs/promises';
+import { FilterDef, rawFilterBag } from "../filters.js";
+import { RELATION_OPTIONS_LIMIT, } from "../data_source/types.js";
+import { runPreparedAction } from "./action_runner.js";
+import { resolveActionAccess } from "../schema/action_access.js";
+import { buildActionForm, buildForm } from "../schema/builder.js";
+import { buildTable } from "../schema/table_builder.js";
+import { accessFor, canFor, denialMessage, ensureAuthorized, requireResource, flashError, flashSuccess, formInputFromQuery, inertiaOf, navProps, promoteFileFields, } from "./handler_context.js";
+import { resourceLabels } from "../schema/resource_labels.js";
+import { handlePage } from "./page_handlers.js";
+import { ownerRelations } from "./relation_handlers.js";
+/** POST :prefix/uploads — out-of-band multipart; the form only ever sees the token */
+export async function handleUpload(ctx, uploads) {
+    const file = ctx.request.file('file', { size: '25mb' });
+    if (!file || !file.tmpPath) {
+        return ctx.response.badRequest({ message: 'Expected a single "file" upload' });
+    }
+    // opportunistic sweep — cancelled forms need no cleanup code (§11.4)
+    uploads.pruneExpired().catch(() => { });
+    const auth = ctx.auth;
+    const stored = await uploads.store(file.tmpPath, {
+        name: file.clientName,
+        mime: `${file.type ?? 'application'}/${file.subtype ?? 'octet-stream'}`,
+        size: file.size,
+        userId: auth?.user?.id,
+    });
+    const prefix = ctx.request.url().replace(/\/uploads$/, '');
+    return ctx.response.json({
+        ...stored,
+        previewUrl: `${prefix}/uploads/${stored.token}/preview`,
+    });
+}
+/** GET :prefix/uploads/:token/preview — stream a temp upload back */
+export async function handleUploadPreview(ctx, uploads) {
+    const info = await uploads.info(ctx.params.token);
+    if (!info) {
+        return ctx.response.notFound({ message: 'Unknown or expired upload token' });
+    }
+    // temp files are stored extension-less, so download() can't infer the
+    // type — stream with the mime recorded at upload time
+    ctx.response.header('content-type', info.mime);
+    return ctx.response.stream(createReadStream(info.path));
+}
+/** GET :prefix/files/* — serve a promoted file by its permanent key */
+export async function handleFile(ctx, uploads) {
+    const key = normalize(ctx.params['*'].join('/'));
+    if (key.startsWith('..') || key.startsWith('/')) {
+        return ctx.response.badRequest({ message: 'Invalid file key' });
+    }
+    const path = uploads.absolutePathFor(key);
+    const exists = await stat(path).catch(() => null);
+    if (!exists) {
+        return ctx.response.notFound({ message: 'File not found' });
+    }
+    return ctx.response.download(path);
+}
+/**
+ * Load the records an action may run on. Does not write the response.
+ * Anything other than `allowed` is a 403; a disabled action's tooltip
+ * does not make the call succeed.
+ */
+async function prepareActionRun(ctx, resource, definition) {
+    const ability = definition.abilityName ?? definition.name;
+    const can = canFor(resource, ctx);
+    const access = accessFor(resource, ctx);
+    const gate = { http: ctx, can, access };
+    if (definition.isBulk) {
+        return prepareBulkRun(ctx, resource, definition, ability, gate);
+    }
+    const recordId = ctx.request.input('recordId');
+    const record = recordId ? await resource.source.find(recordId) : null;
+    if (recordId && !record) {
+        return {
+            ok: false,
+            status: 404,
+            message: `Resource "${resource.name}" with id "${recordId}" not found`,
+        };
+    }
+    const decision = await resolveActionAccess(definition, record, gate);
+    if (decision.state === 'allowed')
+        return { ok: true, record, skipped: 0 };
+    const fallback = `Not authorized to ${ability} on resource "${resource.name}"`;
+    const result = await access(ability, record ?? undefined);
+    return {
+        ok: false,
+        status: 403,
+        message: decision.state === 'disabled' ? decision.message : denialMessage(result, fallback),
+    };
+}
+async function prepareBulkRun(ctx, resource, definition, ability, gate) {
+    const recordIds = (ctx.request.input('recordIds') ?? []);
+    if (!Array.isArray(recordIds) || recordIds.length === 0) {
+        return { ok: false, status: 400, message: 'Bulk action requires recordIds' };
+    }
+    // Unauthorized records are skipped. Bulk stays allowed-only.
+    const records = [];
+    let skipped = 0;
+    for (const id of recordIds) {
+        const row = await resource.source.find(id);
+        if (!row)
+            continue;
+        const decision = await resolveActionAccess(definition, row, gate);
+        if (decision.state === 'allowed')
+            records.push(row);
+        else
+            skipped += 1;
+    }
+    if (records.length === 0) {
+        return {
+            ok: false,
+            status: 403,
+            message: `Not authorized to ${ability} any of the selected records`,
+        };
+    }
+    return { ok: true, record: null, records, skipped };
+}
+/** JSON statuses for the form GET. The POST action flashes 403 and 404 instead. */
+function sendGate(ctx, gate) {
+    if (gate.status === 400)
+        return ctx.response.badRequest({ message: gate.message });
+    if (gate.status === 404)
+        return ctx.response.notFound({ message: gate.message });
+    return ctx.response.forbidden({ message: gate.message });
+}
+/**
+ * POST :prefix/:resource/actions/:name — an Inertia endpoint.
+ * Authorize first, then Vine. A validation failure is Adonis's own
+ * redirect: errors land in the session and the Inertia error bag.
+ * Success, denial, cancel, and an unknown record flash a toast and redirect.
+ */
+export async function handleAction(ctx, registry) {
+    const resource = requireResource(ctx, registry);
+    const definition = resource.actions?.().find((def) => def.name === ctx.params.name);
+    if (!definition?.handler) {
+        return ctx.response.notFound({
+            message: `Unknown action "${ctx.params.name}" on resource "${resource.name}"`,
+        });
+    }
+    const prepared = await prepareActionRun(ctx, resource, definition);
+    if (!prepared.ok) {
+        flashError(ctx, prepared.message);
+        return ctx.response.redirect().back();
+    }
+    const indexUrl = `${trimSlash(registry.prefix)}/${resource.name}`;
+    return runPreparedAction(ctx, definition, prepared, {
+        source: resource.source,
+        indexUrl,
+        resource: {
+            name: resource.name,
+            labels: resourceLabels(resource),
+            idKey: resource.idKey,
+            indexUrl,
+        },
+    });
+}
+/**
+ * GET :prefix/:resource/actions/:name/form?recordId=
+ * The same nodes the record page embeds, for one row's modal.
+ * Registered beside the POST action route, before any `/:id` route.
+ */
+export async function handleActionForm(ctx, registry) {
+    const resource = requireResource(ctx, registry);
+    const definition = resource.actions?.().find((def) => def.name === ctx.params.name);
+    if (!definition?.handler) {
+        return ctx.response.notFound({
+            message: `Unknown action "${ctx.params.name}" on resource "${resource.name}"`,
+        });
+    }
+    if (!definition.formDefs || definition.isBulk) {
+        return ctx.response.badRequest({
+            message: `Action "${definition.name}" on resource "${resource.name}" has no form`,
+        });
+    }
+    const prepared = await prepareActionRun(ctx, resource, definition);
+    if (!prepared.ok)
+        return sendGate(ctx, prepared);
+    if (!prepared.record) {
+        return ctx.response.badRequest({ message: 'Form action requires recordId' });
+    }
+    const prefix = trimSlash(registry.prefix);
+    const base = `${prefix}/${resource.name}`;
+    const form = await buildActionForm(definition, prepared.record, resource.source, base, prefix);
+    return ctx.response.json({ form });
+}
+function trimSlash(prefix) {
+    return prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
+}
+/**
+ * Form fields and relation filters can share a key and still scope their
+ * options differently, so each route reads its own definition and then
+ * calls this.
+ */
+async function readRelationOptions(ctx, resource, field, opts) {
+    const source = resource.source;
+    if (!source.options) {
+        ctx.response.badRequest({
+            message: `Resource "${resource.name}" source does not implement options()`,
+        });
+        return undefined;
+    }
+    return source.options(field, String(ctx.request.input('q', '')), {
+        ...opts,
+        limit: RELATION_OPTIONS_LIMIT,
+    });
+}
+export async function handleRelationOptions(ctx, registry) {
+    const resource = requireResource(ctx, registry);
+    if (!(await ensureAuthorized(ctx, resource, 'viewAny')))
+        return;
+    const options = await readRelationOptions(ctx, resource, ctx.params.field);
+    if (!options)
+        return;
+    return ctx.response.json(options);
+}
+/** Options for one relation filter, using that filter's scope and label. */
+export async function handleFilterRelationOptions(ctx, registry) {
+    const resource = requireResource(ctx, registry);
+    if (!(await ensureAuthorized(ctx, resource, 'viewAny')))
+        return;
+    const def = (resource.filters?.() ?? []).find((item) => item instanceof FilterDef && item.type === 'relation' && item.key === ctx.params.key);
+    if (!def) {
+        return ctx.response.notFound({
+            message: `Unknown relation filter "${ctx.params.key}" on resource "${resource.name}"`,
+        });
+    }
+    const options = await readRelationOptions(ctx, resource, def.key, {
+        ...(def.optionsQueryFn ? { scope: def.optionsQueryFn } : {}),
+        ...(def.optionLabelFn ? { label: def.optionLabelFn } : {}),
+    });
+    if (!options)
+        return;
+    // An upstream that ignores `limit` still cannot ship more than one page.
+    return ctx.response.json(options.slice(0, RELATION_OPTIONS_LIMIT));
+}
+function readGroupQuery(qs) {
+    const key = qs.group;
+    if (typeof key !== 'string' || key === '')
+        return null;
+    const dir = qs.groupDir;
+    return { key, dir: typeof dir === 'string' ? dir : '' };
+}
+export async function handleIndex(ctx, registry) {
+    const page = registry.page(ctx.params.resource);
+    if (page)
+        return handlePage(ctx, registry, page);
+    const resource = requireResource(ctx, registry);
+    if (!(await ensureAuthorized(ctx, resource, 'viewAny')))
+        return;
+    const qs = ctx.request.qs();
+    const dir = qs.dir === 'desc' ? 'desc' : 'asc';
+    // Raw qs.filter, including arrays and empty strings. buildTable parses it.
+    // group and groupDir are raw too. buildTable ignores an unknown key and
+    // treats any direction other than desc as asc.
+    const table = await buildTable(resource, {
+        page: Math.max(1, Number(qs.page) || 1),
+        perPage: Math.min(100, Number(qs.perPage) || 15),
+        sort: typeof qs.sort === 'string' && qs.sort !== '' ? { key: qs.sort, dir } : null,
+        group: readGroupQuery(qs),
+        search: typeof qs.q === 'string' && qs.q !== '' ? qs.q : null,
+        filters: rawFilterBag(qs.filter),
+        prefix: registry.prefix,
+        can: canFor(resource, ctx),
+        access: accessFor(resource, ctx),
+        http: ctx,
+    });
+    return inertiaOf(ctx).render('dashkit/index', { table, ...(await navProps(registry, ctx)) });
+}
+export async function handleCreate(ctx, registry) {
+    const resource = requireResource(ctx, registry);
+    if (!(await ensureAuthorized(ctx, resource, 'create')))
+        return;
+    const queryString = ctx.request.qs();
+    const input = Object.keys(queryString).length > 0 ? queryString : null;
+    const schema = await buildForm(resource, {
+        operation: 'create',
+        input,
+        prefix: registry.prefix,
+        can: canFor(resource, ctx),
+        access: accessFor(resource, ctx),
+        http: ctx,
+    });
+    return inertiaOf(ctx).render('dashkit/form', { schema, ...(await navProps(registry, ctx)) });
+}
+export async function handleStore(ctx, registry, uploads) {
+    const resource = requireResource(ctx, registry);
+    if (!(await ensureAuthorized(ctx, resource, 'create')))
+        return;
+    const payload = (await ctx.request.validateUsing(resource.validator));
+    await promoteFileFields(resource, payload, uploads);
+    const record = await resource.source.create(payload);
+    const id = record[resource.idKey];
+    flashSuccess(ctx, `${resourceLabels(resource).singular} created`);
+    return ctx.response
+        .redirect()
+        .toPath(`${registry.prefix}/${resource.name}/${String(id)}/edit`);
+}
+export async function handleShow(ctx, registry) {
+    const resource = requireResource(ctx, registry);
+    const record = await resource.source.find(ctx.params.id);
+    if (!record) {
+        return ctx.response.notFound({
+            message: `Resource "${resource.name}" with id "${ctx.params.id}" not found`,
+        });
+    }
+    if (!(await ensureAuthorized(ctx, resource, 'view', record)))
+        return;
+    const schema = await buildForm(resource, {
+        operation: 'view',
+        record,
+        prefix: registry.prefix,
+        can: canFor(resource, ctx),
+        access: accessFor(resource, ctx),
+        http: ctx,
+    });
+    const ownerId = record[resource.idKey];
+    const relations = await ownerRelations(ctx, registry, resource, ownerId, 'view', record);
+    return inertiaOf(ctx).render('dashkit/form', {
+        schema,
+        ...(relations && { relations }),
+        ...(await navProps(registry, ctx)),
+    });
+}
+export async function handleDestroy(ctx, registry) {
+    const resource = requireResource(ctx, registry);
+    const record = await resource.source.find(ctx.params.id);
+    if (!record) {
+        return ctx.response.notFound({
+            message: `Resource "${resource.name}" with id "${ctx.params.id}" not found`,
+        });
+    }
+    if (!(await ensureAuthorized(ctx, resource, 'delete', record)))
+        return;
+    await resource.source.delete(ctx.params.id);
+    flashSuccess(ctx, `${resourceLabels(resource).singular} deleted`);
+    return ctx.response.redirect().toPath(`${registry.prefix}/${resource.name}`);
+}
+export async function handleEdit(ctx, registry) {
+    const resource = requireResource(ctx, registry);
+    const record = await resource.source.find(ctx.params.id);
+    if (!record) {
+        return ctx.response.notFound({
+            message: `Resource "${resource.name}" with id "${ctx.params.id}" not found`,
+        });
+    }
+    if (!(await ensureAuthorized(ctx, resource, 'update', record)))
+        return;
+    // A reactive partial reload (router.reload({ only: ['schema'], data }))
+    // arrives as a GET with the client's current form state in the query
+    // string; visibleWhen predicates are re-evaluated against it.
+    const queryString = ctx.request.qs();
+    const input = formInputFromQuery(queryString);
+    const schema = await buildForm(resource, {
+        operation: 'edit',
+        record,
+        input,
+        prefix: registry.prefix,
+        can: canFor(resource, ctx),
+        access: accessFor(resource, ctx),
+        http: ctx,
+    });
+    const ownerId = record[resource.idKey];
+    const relations = await ownerRelations(ctx, registry, resource, ownerId, 'edit', record);
+    return inertiaOf(ctx).render('dashkit/form', {
+        schema,
+        ...(relations && { relations }),
+        ...(await navProps(registry, ctx)),
+    });
+}
+export async function handleUpdate(ctx, registry, uploads) {
+    const resource = requireResource(ctx, registry);
+    const existing = await resource.source.find(ctx.params.id);
+    if (!(await ensureAuthorized(ctx, resource, 'update', existing)))
+        return;
+    // VineJS is the validation authority — schema hints were advisory only
+    const payload = (await ctx.request.validateUsing(resource.validator));
+    const staleKeys = await promoteFileFields(resource, payload, uploads, existing ? resource.serialize(existing) : null);
+    await resource.source.update(ctx.params.id, payload);
+    // only after a successful persist do replaced/removed files get deleted
+    for (const key of staleKeys) {
+        await uploads.remove(key);
+    }
+    flashSuccess(ctx, `${resourceLabels(resource).singular} saved`);
+    return ctx.response
+        .redirect()
+        .toPath(`${registry.prefix}/${resource.name}/${ctx.params.id}/edit`);
+}

@@ -1,0 +1,15 @@
+import type { ResolvedComponent } from '@inertiajs/react';
+/**
+ * Dashkit's page map, keyed by the component names its controllers render.
+ * Spread into the app's resolver with local pages taking precedence:
+ *
+ *   resolve: (name) =>
+ *     resolvePageComponent([`./pages/${name}.tsx`, name], {
+ *       ...dashkitPages,
+ *       ...import.meta.glob<ResolvedComponent>('./pages/**\/*.tsx'),
+ *     }, layout)
+ *
+ * A local `./pages/dashkit/form.tsx` file resolves first — that's the
+ * override mechanism.
+ */
+export declare const dashkitPages: Record<string, () => Promise<ResolvedComponent>>;

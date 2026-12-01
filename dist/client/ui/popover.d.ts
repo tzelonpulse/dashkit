@@ -1,0 +1,10 @@
+import type { ComponentProps } from "react";
+import { Popover as PopoverPrimitive } from "radix-ui";
+declare function Popover({ ...props }: ComponentProps<typeof PopoverPrimitive.Root>): import("react").JSX.Element;
+declare function PopoverTrigger({ ...props }: ComponentProps<typeof PopoverPrimitive.Trigger>): import("react").JSX.Element;
+declare function PopoverContent({ className, align, sideOffset, ...props }: ComponentProps<typeof PopoverPrimitive.Content>): import("react").JSX.Element;
+declare function PopoverAnchor({ ...props }: ComponentProps<typeof PopoverPrimitive.Anchor>): import("react").JSX.Element;
+declare function PopoverHeader({ className, ...props }: ComponentProps<"div">): import("react").JSX.Element;
+declare function PopoverTitle({ className, ...props }: ComponentProps<"h2">): import("react").JSX.Element;
+declare function PopoverDescription({ className, ...props }: ComponentProps<"p">): import("react").JSX.Element;
+export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor, PopoverHeader, PopoverTitle, PopoverDescription, };
