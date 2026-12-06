@@ -1,5 +1,12 @@
 # @tzelonpulse/dashkit
 
+## 0.2.1
+
+### Patch Changes
+
+- 92f1261: Keep the table search field focused when a list refetches. Search, filter, sort, group, and pagination visits preserve component state and scroll position, and reload only the table.
+- 1166a2a: Build `@tzelonpulse/dashkit` with TypeScript 7. Runtime behavior is unchanged. Published `.js` and `.d.ts` differ from the TypeScript 6 emit only in quote style, import and union order, and `entry.custom`'s default type parameter printed as written (`K & string`).
+
 ## 0.2.0
 
 ### Minor Changes
