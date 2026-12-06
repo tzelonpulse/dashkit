@@ -142,11 +142,19 @@ function visitIndex(
   if (table.meta.embed) {
     // Only the child table. Replacing the whole page would rebuild the owner
     // form from the saved record and hide fields the user has not saved yet.
+    // router.reload already sets preserveState and preserveScroll.
     reloadRelation(table.meta.embed.relation, table.meta.embed.query, state)
     return
   }
 
-  router.get(table.meta.urls.index, state as Record<string, string>, { preserveScroll: true })
+  // A GET otherwise gets a new page key and the search input remounts.
+  // preserveState keeps the key. only reloads the table. Each query stays
+  // its own history entry, so back and forward restore it.
+  router.get(table.meta.urls.index, state as Record<string, string>, {
+    only: ['table'],
+    preserveScroll: true,
+    preserveState: true,
+  })
 }
 
 function CellValue({ column, row }: { column: TableColumn; row: TableRowData }) {
@@ -411,9 +419,15 @@ export function ResourceTable({
     key: rowIdsKey,
     ids: [],
   })
-  // A selection belongs to one page of row ids. A new page reads as empty
-  // without an effect copying the key into state.
-  const selected = selection.key === rowIdsKey ? selection.ids : []
+  // A selection belongs to one page of row ids. List visits keep this
+  // component mounted, so a different page stores an empty selection.
+  // Leaving the previous ids in state would check those rows again when
+  // the user came back to them.
+  if (selection.key !== rowIdsKey) {
+    setSelection({ key: rowIdsKey, ids: [] })
+  }
+  // The mismatch render is discarded, so the painted ids already belong to this page.
+  const selected = selection.ids
 
   function updateSelected(update: (current: Array<string | number>) => Array<string | number>) {
     setSelection((current) => {
@@ -438,6 +452,9 @@ export function ResourceTable({
 
   const { page, lastPage, total } = table.pagination
   const onApply: FilterVisit = (filters, options) => {
+    // Clear filters drops `q`. The visit preserves component state, so the
+    // input has to be cleared here. Reset leaves the search alone.
+    if (options?.search) setSearch('')
     visitIndex(table, { filter: filters, page: 1 }, options)
   }
   const { visibility, setVisible } = useColumnVisibility(
