@@ -90,6 +90,17 @@ function reloadRelation(
 
 const NO_GROUP = '\0'
 
+/**
+ * 15 is the default only when the resource declares none. A declared
+ * default is on the payload, with or without options. The default is
+ * omitted so a previous ?perPage= does not stick.
+ */
+function queryPerPage(table: TableSchema, overrides: Record<string, unknown>): number | undefined {
+  const fallback = table.pagination.defaultPerPage ?? 15
+  const next = overrides.perPage === undefined ? table.pagination.perPage : Number(overrides.perPage)
+  return next === fallback ? undefined : next
+}
+
 function tableState(table: TableSchema, overrides: Record<string, unknown> = {}) {
   const state = cleanQuery({
     page: table.pagination.page,
@@ -102,15 +113,9 @@ function tableState(table: TableSchema, overrides: Record<string, unknown> = {})
     ...(Object.keys(table.filters).length > 0 && { filter: table.filters }),
     ...overrides,
   })
-  // 15 is the default only when the resource declares none. A declared
-  // default is on the payload, with or without options. A non-default size
-  // stays in the query. The default is cleared so a previous ?perPage=
-  // does not stick. Inertia merges, and undefined drops the key. Set it
-  // after cleanQuery, which deletes undefined.
-  const defaultPerPage = table.pagination.defaultPerPage ?? 15
-  const next = overrides.perPage === undefined ? table.pagination.perPage : Number(overrides.perPage)
-  if (next === defaultPerPage) state.perPage = undefined
-  else state.perPage = next
+  // Set after cleanQuery, which deletes undefined. Inertia merges, and
+  // undefined drops the key.
+  state.perPage = queryPerPage(table, overrides)
   return state
 }
 

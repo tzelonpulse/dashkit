@@ -67,6 +67,10 @@ test.group('Dashkit per-page selector (browser)', (group) => {
     await page.screenshot({ path: '/opt/cursor/artifacts/per-page-select.png', fullPage: true })
 
     const perPage = page.getByRole('combobox', { name: 'Rows per page' })
+    await perPage.evaluate((node) => {
+      const view = globalThis as unknown as { __dashkitPerPage?: unknown }
+      view.__dashkitPerPage = node
+    })
     await perPage.click()
     const five = page.getByRole('option', { name: '5', exact: true })
     await five.waitFor()
@@ -75,6 +79,12 @@ test.group('Dashkit per-page selector (browser)', (group) => {
 
     await page.waitForURL((url) => url.search.includes('perPage=5') && url.search.includes('page=1'))
     assert.equal(await rows.count(), 5)
+    assert.isTrue(
+      await page.evaluate(() => {
+        const view = globalThis as unknown as { __dashkitPerPage?: { isConnected: boolean } }
+        return view.__dashkitPerPage?.isConnected === true
+      })
+    )
     await summary.getByText('$24.00').waitFor()
 
     await page.goBack()
