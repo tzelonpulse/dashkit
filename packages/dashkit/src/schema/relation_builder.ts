@@ -136,6 +136,7 @@ function tableOptions(
   const shared: BuildTableOptions = {
     page: options.query.page,
     perPage: options.query.perPage,
+    ...(Object.hasOwn(options.query, 'rawPerPage') ? { rawPerPage: options.query.rawPerPage } : {}),
     sort: options.query.sort,
     search: options.query.search,
     filters: options.query.filters,

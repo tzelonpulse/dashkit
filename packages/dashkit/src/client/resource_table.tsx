@@ -22,6 +22,7 @@ import {
   TableRow,
 } from './ui/table.js'
 import { PageHeader } from './page_header.js'
+import { PerPageSelect } from './per_page_select.js'
 import { humanizeTitle } from './title.js'
 import type { ColumnSummary, TableColumn, TableRow as TableRowData, TableSchema } from './types.js'
 
@@ -89,8 +90,19 @@ function reloadRelation(
 
 const NO_GROUP = '\0'
 
+/**
+ * 15 is the default only when the resource declares none. A declared
+ * default is on the payload, with or without options. The default is
+ * omitted so a previous ?perPage= does not stick.
+ */
+function queryPerPage(table: TableSchema, overrides: Record<string, unknown>): number | undefined {
+  const fallback = table.pagination.defaultPerPage ?? 15
+  const next = overrides.perPage === undefined ? table.pagination.perPage : Number(overrides.perPage)
+  return next === fallback ? undefined : next
+}
+
 function tableState(table: TableSchema, overrides: Record<string, unknown> = {}) {
-  return cleanQuery({
+  const state = cleanQuery({
     page: table.pagination.page,
     ...(table.sort && { sort: table.sort.key, dir: table.sort.dir }),
     ...(table.group && {
@@ -101,6 +113,10 @@ function tableState(table: TableSchema, overrides: Record<string, unknown> = {})
     ...(Object.keys(table.filters).length > 0 && { filter: table.filters }),
     ...overrides,
   })
+  // Set after cleanQuery, which deletes undefined. Inertia merges, and
+  // undefined drops the key.
+  state.perPage = queryPerPage(table, overrides)
+  return state
 }
 
 /**
@@ -545,23 +561,29 @@ export function ResourceTable({
         <span>
           {total} record{total === 1 ? '' : 's'} · page {page} of {lastPage}
         </span>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1}
-            onClick={() => visitIndex(table, { page: page - 1 })}
-          >
-            Previous
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= lastPage}
-            onClick={() => visitIndex(table, { page: page + 1 })}
-          >
-            Next
-          </Button>
+        <div className="flex items-center gap-3">
+          <PerPageSelect
+            table={table}
+            onChange={(perPage) => visitIndex(table, { perPage, page: 1 })}
+          />
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => visitIndex(table, { page: page - 1 })}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= lastPage}
+              onClick={() => visitIndex(table, { page: page + 1 })}
+            >
+              Next
+            </Button>
+          </div>
         </div>
       </div>
     </div>

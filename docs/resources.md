@@ -45,6 +45,9 @@ export default defineResource({
     description: 'Write your first post to get started.',
     icon: 'file-text',
   },
+  // footer page sizes. Omit both to keep default 15 and no selector.
+  perPageOptions: [10, 25, 50, 100],
+  defaultPerPage: 25,
   filters: (filter) => [ /* see tables.md#filters */ ],
   actions: () => [ /* see actions.md */ ],
   // child tables on the edit and view pages — see below
@@ -119,7 +122,7 @@ On the owner's edit and view pages the server compiles that into a tab plus a `T
 
 The view page is read-only: each embedded row's `view` follows the child policy, and `update`, `delete`, and row actions are forced off, so there is no Edit, no row action, and no New button. The edit page follows the child resource's policy per row (its actions, filters, and `authorize` hook). A child the user cannot `viewAny` is left out of the tab strip. Tab badges use `DataSource.count()` (one query per relation) and fall back to `list` when a source has no `count`. There is no `meta.count`.
 
-Table state is namespaced so it doesn't collide with the owner form's reactive query string: `?relation=comments&rel[q]=&rel[page]=&rel[filter][status]=`.
+Table state is namespaced so it doesn't collide with the owner form's reactive query string: `?relation=comments&rel[q]=&rel[page]=&rel[perPage]=&rel[filter][status]=`. `rel[perPage]` is resolved against the child resource's `perPageOptions`, not the owner's.
 
 | | URL |
 |---|---|
